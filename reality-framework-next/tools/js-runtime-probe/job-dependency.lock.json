@@ -1,0 +1,11 @@
+{
+  "coordinate": "net.java.dev.jna:jna:5.15.0",
+  "sourceKind": "previously cached Gradle artifact; no new network dependency retrieval",
+  "repositoryOrigin": "https://repo.maven.apache.org/maven2/net/java/dev/jna/jna/5.15.0/",
+  "licenses": ["Apache-2.0 OR LGPL-2.1-or-later; see imported POM and JAR notices"],
+  "guestClasspath": false,
+  "entries": [
+    {"file":"host-deps/jna-5.15.0.jar","sha256":"a564158d28ab5127fc6a958028ed54279fe0999662c46425b6a3b09a2a52094d"},
+    {"file":"host-deps/jna-5.15.0.pom","sha256":"276602ff367a4c39155daecc1e8cb54f4789e5d80df90a3a8b6603f1deb59e05"}
+  ]
+}

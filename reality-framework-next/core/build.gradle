@@ -1,0 +1,23 @@
+plugins {
+    id 'java-library'
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+}
+
+def realityVersionProperties = [
+        program_version        : project.property('program_version'),
+        data_version           : project.property('data_version'),
+        protocol_version       : project.property('protocol_version'),
+        resource_format_version: project.property('resource_format_version'),
+        mc_adapter_version     : project.property('mc_adapter_version')
+]
+
+tasks.named('processResources', ProcessResources).configure {
+    inputs.properties(realityVersionProperties)
+    filesMatching('reality-framework-version.properties') {
+        expand(realityVersionProperties)
+    }
+}

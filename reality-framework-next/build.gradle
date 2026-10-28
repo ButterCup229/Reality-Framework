@@ -1,0 +1,45 @@
+plugins {
+    id 'java'
+}
+
+allprojects {
+    group = project.findProperty('mod_group_id') ?: 'com.reality'
+    version = project.findProperty('program_version') ?: '0.1.0'
+
+    repositories {
+        maven { url = 'https://maven.aliyun.com/repository/public' }
+        mavenCentral()
+        maven {
+            name = 'NeoForged'
+            url = 'https://maven.neoforged.net/releases'
+            content {
+                includeGroupAndSubgroups('net.neoforged')
+                includeGroup('cpw.mods')
+            }
+        }
+        maven {
+            name = 'BlameJared'
+            url = 'https://maven.blamejared.com/'
+        }
+    }
+}
+
+subprojects {
+    apply plugin: 'java'
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(21)
+        }
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+    }
+
+    tasks.withType(Test).configureEach {
+        useJUnitPlatform()
+    }
+}
+
+apply from: 'build-logic/architecture.gradle'

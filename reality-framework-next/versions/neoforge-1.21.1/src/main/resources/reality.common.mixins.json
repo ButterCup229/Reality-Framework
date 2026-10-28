@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.reality.neoforge.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["BuildingBlockItemAccess", "BuildingPlacementLevelMixin", "BuildingPlacementServerMixin", "BuildingPlacementTicksMixin", "BuildingScenePacketMixin", "BuildingSceneMenuMixin", "BuildingSceneCollisionMixin", "BuildingSceneRayMixin", "BuildingSceneReadMixin", "BuildingSceneSupportMixin", "BuildingSceneEntityMixin", "PlayerActionUseMixin", "PlayerActionSprintMixin", "PlayerActionSneakMixin", "PlayerActionDropMixin", "PlayerActionMenuDropMixin", "PlayerActionJumpMixin", "PlayerActionMoveMixin", "PlayerActionPacketMixin", "PlayerActionItemMixin", "PlayerActionPlaceMixin", "PlayerInventoryDeathMixin", "PlayerContactBlockPickMixin", "PlayerContactStateMixin", "PlayerContactProjectileMixin", "PlayerContactPickingMixin", "PlayerContactAttackMixin", "PlayerContactSpinMixin", "PlayerContactCollisionMixin", "PlayerContactPushMixin", "PlayerContactBoatMixin", "PlayerContactMinecartMixin", "RealityItemFinishMixin", "BlueprintAttackMixin", "PlacementSettlementMixin", "DropSettlementMixin", "BlockBreakSettlementMixin", "ItemEntityDataAccessor", "BlueprintEquipmentSlotMixin", "BlueprintPotionImpactMixin", "BlueprintPotionPersistenceMixin", "NativePotionSplashEventsMixin", "NativePotionCloudEventsMixin", "NativeUseEventsMixin", "NativeCakeEventsMixin", "BlueprintEntityDeathMixin", "BlueprintEntityInteractMixin", "BlueprintEntitySpecificInteractMixin", "NativeEffectOriginMixin", "NativeLivingEffectOriginMixin", "NativeEffectEventOriginMixin", "DeferredHopperTransferMixin", "DeferredCapabilityTransferMixin"],
+  "injectors": {"defaultRequire": 1}
+}

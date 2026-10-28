@@ -1,0 +1,7 @@
+allprojects {
+    tasks.withType(Test).configureEach {
+        binaryResultsDirectory = layout.buildDirectory.dir('test-results/object-periodic-any-20261008/binary')
+        reports.junitXml.outputLocation = layout.buildDirectory.dir('test-results/object-periodic-any-20261008')
+        reports.html.outputLocation = layout.buildDirectory.dir('reports/tests/object-periodic-any-20261008')
+    }
+}

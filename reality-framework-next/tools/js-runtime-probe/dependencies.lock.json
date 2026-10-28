@@ -1,0 +1,379 @@
+{
+  "graalVersion": "24.1.2",
+  "gsonVersion": "2.10.1",
+  "retrievedUtc": "2026-09-30T05:19:14.5852994Z",
+  "entries": [
+    {
+      "licenses": [
+        {
+          "url": "http://opensource.org/licenses/MIT",
+          "name": "MIT License"
+        },
+        {
+          "url": "http://opensource.org/licenses/UPL",
+          "name": "Universal Permissive License, Version 1.0"
+        }
+      ],
+      "kind": "pom",
+      "coordinate": "org.graalvm.polyglot:js-community:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/polyglot/js-community/24.1.2/js-community-24.1.2.pom",
+      "file": "deps/org.graalvm.polyglot-js-community-24.1.2.pom",
+      "sha256": "8436fdc5877338865478f5d0298741f7b06eb163eb78fdda684c896d24da4678"
+    },
+    {
+      "licenses": [
+        {
+          "url": "http://opensource.org/licenses/UPL",
+          "name": "Universal Permissive License, Version 1.0"
+        },
+        {
+          "url": "http://opensource.org/licenses/MIT",
+          "name": "MIT License"
+        }
+      ],
+      "kind": "pom",
+      "coordinate": "org.graalvm.js:js-community:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/js/js-community/24.1.2/js-community-24.1.2.pom",
+      "file": "deps/org.graalvm.js-js-community-24.1.2.pom",
+      "sha256": "fc91ece45af6e8f20f7eb88cb348ba9dbcf9bb46feb76b5782e190c7e23f9a2a"
+    },
+    {
+      "licenses": [
+        {
+          "url": "http://opensource.org/licenses/UPL",
+          "name": "Universal Permissive License, Version 1.0"
+        },
+        {
+          "url": "http://opensource.org/licenses/MIT",
+          "name": "MIT License"
+        }
+      ],
+      "kind": "pom",
+      "coordinate": "org.graalvm.js:js-language:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/js/js-language/24.1.2/js-language-24.1.2.pom",
+      "file": "deps/org.graalvm.js-js-language-24.1.2.pom",
+      "sha256": "7ccf1115f91da7fded171b996be189b7f7afa28f6bb2c4cca0295804af670efc"
+    },
+    {
+      "licenses": [
+        {
+          "url": "http://opensource.org/licenses/UPL",
+          "name": "Universal Permissive License, Version 1.0"
+        },
+        {
+          "url": "http://opensource.org/licenses/MIT",
+          "name": "MIT License"
+        }
+      ],
+      "kind": "jar",
+      "coordinate": "org.graalvm.js:js-language:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/js/js-language/24.1.2/js-language-24.1.2.jar",
+      "file": "deps/org.graalvm.js-js-language-24.1.2.jar",
+      "sha256": "c5c8bc278119f818587ab07416717f10f855c43a6885ecf1e9c7cab70eb76b3c"
+    },
+    {
+      "licenses": [
+        {
+          "url": "http://opensource.org/licenses/UPL",
+          "name": "Universal Permissive License, Version 1.0"
+        }
+      ],
+      "kind": "pom",
+      "coordinate": "org.graalvm.regex:regex:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/regex/regex/24.1.2/regex-24.1.2.pom",
+      "file": "deps/org.graalvm.regex-regex-24.1.2.pom",
+      "sha256": "5e57642a96c477b563de1eeb4a91f4150bb1acc17350be799a03d6df52158052"
+    },
+    {
+      "licenses": [
+        {
+          "url": "http://opensource.org/licenses/UPL",
+          "name": "Universal Permissive License, Version 1.0"
+        }
+      ],
+      "kind": "jar",
+      "coordinate": "org.graalvm.regex:regex:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/regex/regex/24.1.2/regex-24.1.2.jar",
+      "file": "deps/org.graalvm.regex-regex-24.1.2.jar",
+      "sha256": "f54d2e8c04e457e14ea7ecabacef355af14f9dfd25259326b64aa5cbc53afcbb"
+    },
+    {
+      "licenses": [
+        {
+          "url": "http://opensource.org/licenses/UPL",
+          "name": "Universal Permissive License, Version 1.0"
+        }
+      ],
+      "kind": "pom",
+      "coordinate": "org.graalvm.truffle:truffle-api:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/truffle/truffle-api/24.1.2/truffle-api-24.1.2.pom",
+      "file": "deps/org.graalvm.truffle-truffle-api-24.1.2.pom",
+      "sha256": "fc51a8fad1565bf10a4b53409c61fdde98dd919ca23a96e02a72c36751392f36"
+    },
+    {
+      "licenses": [
+        {
+          "url": "http://opensource.org/licenses/UPL",
+          "name": "Universal Permissive License, Version 1.0"
+        }
+      ],
+      "kind": "jar",
+      "coordinate": "org.graalvm.truffle:truffle-api:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/truffle/truffle-api/24.1.2/truffle-api-24.1.2.jar",
+      "file": "deps/org.graalvm.truffle-truffle-api-24.1.2.jar",
+      "sha256": "fd884a7c6b2f8a09bc1bace45d8af42dab02dca38e11c92f43e408b490bd60a3"
+    },
+    {
+      "licenses": [
+        {
+          "url": "http://opensource.org/licenses/UPL",
+          "name": "Universal Permissive License, Version 1.0"
+        }
+      ],
+      "kind": "pom",
+      "coordinate": "org.graalvm.sdk:collections:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/sdk/collections/24.1.2/collections-24.1.2.pom",
+      "file": "deps/org.graalvm.sdk-collections-24.1.2.pom",
+      "sha256": "1a90f4a2521c17214b9bc07927c348e48183be633249074c2059139b4a9a25f4"
+    },
+    {
+      "licenses": [
+        {
+          "url": "http://opensource.org/licenses/UPL",
+          "name": "Universal Permissive License, Version 1.0"
+        }
+      ],
+      "kind": "jar",
+      "coordinate": "org.graalvm.sdk:collections:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/sdk/collections/24.1.2/collections-24.1.2.jar",
+      "file": "deps/org.graalvm.sdk-collections-24.1.2.jar",
+      "sha256": "cb4046c0ca469961b93d6159f87ae17ff449847a3677ffdde59ba09091bf1d84"
+    },
+    {
+      "licenses": [
+        {
+          "url": "http://opensource.org/licenses/UPL",
+          "name": "Universal Permissive License, Version 1.0"
+        }
+      ],
+      "kind": "pom",
+      "coordinate": "org.graalvm.sdk:nativeimage:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/sdk/nativeimage/24.1.2/nativeimage-24.1.2.pom",
+      "file": "deps/org.graalvm.sdk-nativeimage-24.1.2.pom",
+      "sha256": "ec5b3b0c68d94e99d86321381944192c1b62857b5441c195e5d0f38d80cb7fc7"
+    },
+    {
+      "licenses": [
+        {
+          "url": "http://opensource.org/licenses/UPL",
+          "name": "Universal Permissive License, Version 1.0"
+        }
+      ],
+      "kind": "jar",
+      "coordinate": "org.graalvm.sdk:nativeimage:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/sdk/nativeimage/24.1.2/nativeimage-24.1.2.jar",
+      "file": "deps/org.graalvm.sdk-nativeimage-24.1.2.jar",
+      "sha256": "3ceb688a0f75009d14c2f4b2f624420347acd3df824550144ba8f02dd247fcdd"
+    },
+    {
+      "licenses": [
+        {
+          "url": "http://opensource.org/licenses/UPL",
+          "name": "Universal Permissive License, Version 1.0"
+        }
+      ],
+      "kind": "pom",
+      "coordinate": "org.graalvm.sdk:word:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/sdk/word/24.1.2/word-24.1.2.pom",
+      "file": "deps/org.graalvm.sdk-word-24.1.2.pom",
+      "sha256": "e7064d7123c2558146d110193f7bb4aef9b503459183467b771afef02d67cd91"
+    },
+    {
+      "licenses": [
+        {
+          "url": "http://opensource.org/licenses/UPL",
+          "name": "Universal Permissive License, Version 1.0"
+        }
+      ],
+      "kind": "jar",
+      "coordinate": "org.graalvm.sdk:word:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/sdk/word/24.1.2/word-24.1.2.jar",
+      "file": "deps/org.graalvm.sdk-word-24.1.2.jar",
+      "sha256": "0531e93d6a60dda5313f480a969d1b4793fcaacf786798b240f7ded54eebf3cd"
+    },
+    {
+      "licenses": [
+        {
+          "url": "http://opensource.org/licenses/UPL",
+          "name": "Universal Permissive License, Version 1.0"
+        }
+      ],
+      "kind": "pom",
+      "coordinate": "org.graalvm.polyglot:polyglot:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/polyglot/polyglot/24.1.2/polyglot-24.1.2.pom",
+      "file": "deps/org.graalvm.polyglot-polyglot-24.1.2.pom",
+      "sha256": "240e3f4cd381c43a50ce2a3568ff01e6e664c724b58f3520eb8c3feb76ff725c"
+    },
+    {
+      "licenses": [
+        {
+          "url": "http://opensource.org/licenses/UPL",
+          "name": "Universal Permissive License, Version 1.0"
+        }
+      ],
+      "kind": "jar",
+      "coordinate": "org.graalvm.polyglot:polyglot:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/polyglot/polyglot/24.1.2/polyglot-24.1.2.jar",
+      "file": "deps/org.graalvm.polyglot-polyglot-24.1.2.jar",
+      "sha256": "6da3fe42a16a6d670c3458462df9a8b1f2198783e22819ffcb6f575ba19d5f6e"
+    },
+    {
+      "licenses": [
+        {
+          "url": "https://raw.githubusercontent.com/unicode-org/icu/main/LICENSE",
+          "name": "Unicode/ICU License"
+        }
+      ],
+      "kind": "pom",
+      "coordinate": "org.graalvm.shadowed:icu4j:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/shadowed/icu4j/24.1.2/icu4j-24.1.2.pom",
+      "file": "deps/org.graalvm.shadowed-icu4j-24.1.2.pom",
+      "sha256": "3f9ed7c4177eab0217aaff0a41b21f85da6effb7a7e86b93bf783353f298012a"
+    },
+    {
+      "licenses": [
+        {
+          "url": "https://raw.githubusercontent.com/unicode-org/icu/main/LICENSE",
+          "name": "Unicode/ICU License"
+        }
+      ],
+      "kind": "jar",
+      "coordinate": "org.graalvm.shadowed:icu4j:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/shadowed/icu4j/24.1.2/icu4j-24.1.2.jar",
+      "file": "deps/org.graalvm.shadowed-icu4j-24.1.2.jar",
+      "sha256": "94edfff5952b411837699810afa1efb3b5254ffecb752df8e12646d24e557970"
+    },
+    {
+      "licenses": [
+        {
+          "url": "http://opensource.org/licenses/UPL",
+          "name": "Universal Permissive License, Version 1.0"
+        }
+      ],
+      "kind": "pom",
+      "coordinate": "org.graalvm.truffle:truffle-runtime:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/truffle/truffle-runtime/24.1.2/truffle-runtime-24.1.2.pom",
+      "file": "deps/org.graalvm.truffle-truffle-runtime-24.1.2.pom",
+      "sha256": "b2e1bbb2be4b2ffbf5fb16b37470ed635a7a38901a2020f2bd215dc1132df20c"
+    },
+    {
+      "licenses": [
+        {
+          "url": "http://opensource.org/licenses/UPL",
+          "name": "Universal Permissive License, Version 1.0"
+        }
+      ],
+      "kind": "jar",
+      "coordinate": "org.graalvm.truffle:truffle-runtime:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/truffle/truffle-runtime/24.1.2/truffle-runtime-24.1.2.jar",
+      "file": "deps/org.graalvm.truffle-truffle-runtime-24.1.2.jar",
+      "sha256": "0b5fe8b4e54cbc7cb0b681191715f9e11aabd7cd9feb35aba162bf1a85795a05"
+    },
+    {
+      "licenses": [
+        {
+          "url": "http://opensource.org/licenses/UPL",
+          "name": "Universal Permissive License, Version 1.0"
+        }
+      ],
+      "kind": "pom",
+      "coordinate": "org.graalvm.sdk:jniutils:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/sdk/jniutils/24.1.2/jniutils-24.1.2.pom",
+      "file": "deps/org.graalvm.sdk-jniutils-24.1.2.pom",
+      "sha256": "60c730de73c0719274728aff8e9cc25cb4ccfad8e0c1648cda6daee0fc76c8c4"
+    },
+    {
+      "licenses": [
+        {
+          "url": "http://opensource.org/licenses/UPL",
+          "name": "Universal Permissive License, Version 1.0"
+        }
+      ],
+      "kind": "jar",
+      "coordinate": "org.graalvm.sdk:jniutils:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/sdk/jniutils/24.1.2/jniutils-24.1.2.jar",
+      "file": "deps/org.graalvm.sdk-jniutils-24.1.2.jar",
+      "sha256": "25bac2a7798624968c7c69056e1a2a61add1eb8a3dba608a2b1f636165f073f7"
+    },
+    {
+      "licenses": [
+        {
+          "url": "http://opensource.org/licenses/UPL",
+          "name": "Universal Permissive License, Version 1.0"
+        }
+      ],
+      "kind": "pom",
+      "coordinate": "org.graalvm.truffle:truffle-compiler:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/truffle/truffle-compiler/24.1.2/truffle-compiler-24.1.2.pom",
+      "file": "deps/org.graalvm.truffle-truffle-compiler-24.1.2.pom",
+      "sha256": "958472187d4b7a238f9640660ae40355f067493755af5be6539e2e1c55e25fa2"
+    },
+    {
+      "licenses": [
+        {
+          "url": "http://opensource.org/licenses/UPL",
+          "name": "Universal Permissive License, Version 1.0"
+        }
+      ],
+      "kind": "jar",
+      "coordinate": "org.graalvm.truffle:truffle-compiler:24.1.2",
+      "source": "https://repo.maven.apache.org/maven2/org/graalvm/truffle/truffle-compiler/24.1.2/truffle-compiler-24.1.2.jar",
+      "file": "deps/org.graalvm.truffle-truffle-compiler-24.1.2.jar",
+      "sha256": "1fbacc0daba9c68962e5e329955652f70551c9a11143249f7f65e272e891b95c"
+    },
+    {
+      "licenses": [
+        {
+          "url": "https://www.apache.org/licenses/LICENSE-2.0.txt",
+          "name": "Apache-2.0"
+        }
+      ],
+      "kind": "pom",
+      "coordinate": "com.google.code.gson:gson:2.10.1",
+      "source": "https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.10.1/gson-2.10.1.pom",
+      "file": "deps/com.google.code.gson-gson-2.10.1.pom",
+      "sha256": "d2b115634f5c085db4b9c9ffc2658e89e231fdbfbe2242121a1cd95d4d948dd7"
+    },
+    {
+      "licenses": [
+        {
+          "url": "https://www.apache.org/licenses/LICENSE-2.0.txt",
+          "name": "Apache-2.0"
+        }
+      ],
+      "kind": "jar",
+      "coordinate": "com.google.code.gson:gson:2.10.1",
+      "source": "https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.10.1/gson-2.10.1.jar",
+      "file": "deps/com.google.code.gson-gson-2.10.1.jar",
+      "sha256": "4241c14a7727c34feea6507ec801318a3d4a90f070e4525681079fb94ee4c593"
+    },
+    {
+      "sha256": "debb873656bea5a6e6a25c4dba0d2c47a8e31947b41b374e5bff840b7a8834a9",
+      "file": "reference/Context.java",
+      "source": "https://raw.githubusercontent.com/oracle/graal/vm-24.1.2/sdk/src/org.graalvm.polyglot/src/org/graalvm/polyglot/Context.java",
+      "kind": "reference"
+    },
+    {
+      "sha256": "3e12be53a5da46bb5f63d20b92fd6882b0a9dc35cd47448ffe48a0fc10854897",
+      "file": "reference/HostAccess.java",
+      "source": "https://raw.githubusercontent.com/oracle/graal/vm-24.1.2/sdk/src/org.graalvm.polyglot/src/org/graalvm/polyglot/HostAccess.java",
+      "kind": "reference"
+    },
+    {
+      "sha256": "7ff7119994c543050e91442cdcf80fafb2f0f63f4f0836b3b7c74afab4c193ee",
+      "file": "reference/IOAccess.java",
+      "source": "https://raw.githubusercontent.com/oracle/graal/vm-24.1.2/sdk/src/org.graalvm.polyglot/src/org/graalvm/polyglot/io/IOAccess.java",
+      "kind": "reference"
+    }
+  ]
+}

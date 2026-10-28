@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict'),G=require('./features/workspace/canvas-engine.cjs');
+const binding={enabled:true,id:'test:charge',name:'充能',value:{mode:'pause_ready',scope:'player',unit:'tick',interval:10,increment:1,threshold:1,capacity:1,cost:1,initial:0}};
+const object=(id,appearance)=>({id,type:'object',kind:'item',name:id,x:0,y:0,props:{appearance},slots:[],values:{}});
+const check={id:'check',type:'check',name:'充能检查',x:300,y:0,priority:10,mode:'all',conditions:[{source:'observer',ref:'timer:test:charge',op:'>=',right:'number',rightSource:'world',value:1}]};
+const held={id:'held',form:'held',ownerId:'item',name:'手持',camera:{x:0,y:0,zoom:1},nodes:[object('root','minecraft:stick'),{id:'t',type:'trigger',name:'使用',x:0,y:200,event:'use_air',mounts:{budget:binding}}],edges:[{from:'root',to:'t',port:'next'}]};
+const ground={id:'ground',form:'ground',ownerId:'item',name:'地面',camera:{x:0,y:0,zoom:1},nodes:[object('base','minecraft:dirt'),check,object('full','minecraft:diamond')],edges:[{from:'base',to:'check',port:'next'},{from:'check',to:'full',port:'yes'}]};
+for(const b of [held,ground])b.edges.forEach((e,i)=>e.id=b.id+'edge'+i);
+assert.doesNotThrow(()=>G.validate(ground,[],[held,ground]));
+assert.throws(()=>G.validate(ground,[],[{...held,ownerId:'other'},ground]),/无效检查条件/);
+let serial=0;const paste=G.paste(ground,G.copy(ground,['check']),()=>`copied${++serial}`,[],[held,ground]);
+assert.equal(paste.nodes[0].conditions[0].ref,'timer:test:charge','copying a check keeps its bound source');
+const selected=balance=>G.evaluate(ground,()=>balance).objects[0]?.node.props.appearance;
+assert.equal(selected(0),'minecraft:dirt');assert.equal(selected(1),'minecraft:diamond');
+const all={...held,nodes:[...held.nodes,structuredClone(check)]};all.edges=[...held.edges,{id:'new-check-edge',from:'root',to:'check',port:'next'}];
+const fullCopy=G.paste(all,G.copy(all,all.nodes.map(n=>n.id)),()=>`all${++serial}`,[]);
+assert.notEqual(fullCopy.nodes.find(n=>n.type==='trigger').mounts.budget.id,'test:charge');
+assert.equal(fullCopy.nodes.find(n=>n.type==='check').conditions[0].ref,'timer:'+fullCopy.nodes.find(n=>n.type==='trigger').mounts.budget.id);
+console.log('ITEM_BUDGET_VISUAL_GRAPH_PASS linked ground validation, foreign refusal, copy references and timer identity remap');

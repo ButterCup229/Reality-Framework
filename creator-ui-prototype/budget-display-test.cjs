@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const B=require('./features/triggers/time-budget-engine.cjs'),G=require('./features/workspace/canvas-engine.cjs'),M=require('./features/triggers/trigger-mount-engine.cjs');
+const value={mode:'pause_ready',scope:'player',unit:'tick',interval:10,increment:.1,threshold:.5,capacity:2,cost:1,initial:.5};
+const binding={enabled:true,id:'test:charge',name:'储量',value};
+assert.equal(B.presentation(binding,B.start(value)),null,'author defaults to private');
+binding.display=true;let s=B.start(value),before=structuredClone(s);
+assert.deepEqual(B.presentation(binding,s),{name:'储量',shared:false,balance:.5,capacity:2,ready:false});assert.deepEqual(s,before,'presentation cannot debit or advance');
+for(const display of ['true',null,1,{}])assert.throws(()=>B.binding({...binding,display}));
+assert.equal(B.presentation({...binding,enabled:false},s),null);
+const board={id:'shown',form:'held',nodes:[{id:'root',type:'object',kind:'item',props:{}},{id:'t',type:'trigger',event:'use_air',mounts:{budget:binding}},{id:'out',type:'effect',effect:'add',target:'world',ref:'test:world',value:1}],edges:[{from:'root',to:'t',port:'next'},{from:'t',to:'out',port:'next'}],triggerRuntime:{saved:'progress'},timerElapsed:0};
+const changes=[];const env={RFGraph:G,RFTriggerMounts:M,RFTimeBudget:B,model:{actor:'a',observer:'a'},cBoard:()=>board,cCurrent:()=>board.nodes[1],cTargetPlayer:()=> 'a',cRefOptions:()=>'',variable:()=>null,clone:structuredClone,uid:()=>Math.random().toString(36).slice(2),cCommit:fn=>fn(),esc:String,opts:()=>'',document:{addEventListener(type,fn){if(type==='change')changes.push(fn);}}};
+env.cRead=()=>0;env.cRead.acceptTrigger=()=>true;vm.createContext(env);for(const file of ['features/triggers/canvas-trigger-mounts.js','features/triggers/canvas-time-budget.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+file,'utf8'),env);
+const markup=vm.runInContext('cBudgetFields(cCurrent())',env);assert.match(markup,/data-c-budget="display" checked/);assert.match(markup,/当前模拟展示/);assert.match(markup,/我的状态 → 计时储量/);
+const next={dataset:{cBudget:'display'},type:'checkbox',checked:false,hasAttribute:key=>key==='data-c-budget',setCustomValidity:message=>assert.equal(message,''),reportValidity(){throw Error('unexpected validation failure');}};
+changes.at(-1)({target:next,stopImmediatePropagation(){}});assert.equal(board.nodes[1].mounts.budget.display,false);assert.deepEqual(board.triggerRuntime,{saved:'progress'},'display toggle retains simulated action and balance state');
+assert.doesNotMatch(vm.runInContext('cBudgetFields(cCurrent())',env),/当前模拟展示/);
+for(const [i,node]of board.nodes.entries()){node.name=node.id;node.x=i*100;node.y=0;}
+board.name='展示';board.camera={x:0,y:0,zoom:1};board.nodes[0].slots=[];Object.assign(board.nodes[2],{text:'',enabled:true,color:'#ffffff'});board.edges.forEach((edge,i)=>edge.id='edge'+i);
+const clip=G.copy(board,['root','t','out']);const copy=G.paste(board,clip,()=>Math.random().toString(36).slice(2),[{id:'test:world',domain:'world'}]);
+const copied=copy.nodes.find(n=>n.mounts?.budget);assert.equal(copied.mounts.budget.display,false);assert.notEqual(copied.mounts.budget.id,board.nodes[1].mounts.budget.id);
+console.log('BUDGET_DISPLAY_UI_PASS explicit opt-in, own preview, pure display, strict types, toggle retains simulation and copy keeps author intent');

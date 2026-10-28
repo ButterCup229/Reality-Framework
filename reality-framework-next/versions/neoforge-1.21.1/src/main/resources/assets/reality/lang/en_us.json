@@ -1,0 +1,23 @@
+{
+  "key.categories.reality": "Reality Framework",
+  "key.reality.open_editor": "My status / Creator entry",
+  "item.reality.crafted_item": "Unbound Creator Item",
+  "item.reality.timepiece": "Rift Timepiece",
+  "reality.gui.editor.title": "Reality Framework - Variable Manager",
+  "reality.hud.san": "SAN: %s / %s",
+  "reality.hud.fear": "Fear: %s / %s",
+  "reality.configuration.buildingRefreshIntervalTicks": "Repeated refresh interval (ticks)",
+  "reality.configuration.buildingRefreshIntervalTicks.tooltip": "Coalesce repeated section changes instead of replaying old states. Default: 4 client ticks.",
+  "reality.configuration.automaticWorkAllocation": "Device-adaptive background work allocation",
+  "reality.configuration.automaticWorkAllocation.tooltip": "Admit 1-2 building composition tasks from available logical processors and render pressure; yield preview work to a busy renderer. Does not pin cores, resize Sodium workers or change quality. Disabled uses one composition task.",
+  "reality.configuration.buildingRefreshOrder": "Progressive refresh order",
+  "reality.configuration.buildingRefreshApplyWaitTicks": "Section application refresh wait (ticks)",
+  "reality.configuration.buildingRefreshApplyWaitTicks.tooltip": "Stage only our cache application's visual notifications until that section completes. Default maximum 2 ticks from the first change, never extended by edits. 0 disables staging. World data/collision/machines never wait.",
+  "reality.configuration.buildingRefreshOrder.tooltip": "VISIBLE_FIRST prioritizes the camera frustum with slower offscreen completion. NEAR_FIRST uses distance; FIFO preserves insertion order. All retain fairness. Unknown visibility falls back to distance. Progressive only.",
+  "reality.configuration.buildingRefreshBackgroundSectionsPerTick": "Offscreen entries per tick",
+  "reality.configuration.buildingRefreshBackgroundSectionsPerTick.tooltip": "VISIBLE_FIRST only. Default 16, including oldest work and first-mesh polling, within the total limit, not extra. Lower values limit notifications/polling and may extend completion. They do not cap GPU uploads or turn-time mesh generation.",
+  "reality.configuration.buildingRefreshSectionsPerTick": "Refresh entries per tick",
+  "reality.configuration.buildingRefreshSectionsPerTick.tooltip": "Maximum queue entries dispatched each client tick, not chunk generation or renderer worker count.",
+  "reality.configuration.buildingRefreshDispatchMillis": "Refresh dispatch soft budget (ms)",
+  "reality.configuration.buildingRefreshDispatchMillis.tooltip": "Dispatch only; one call cannot be preempted. Excludes mesh compilation, GPU upload and lighting, and is not the total scene transition time."
+}

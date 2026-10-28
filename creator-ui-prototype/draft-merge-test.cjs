@@ -1,0 +1,11 @@
+const {merge}=require('./features/workspace/draft-merge.cjs'),assert=require('node:assert/strict');
+const base={privateContent:{studio:{view:'library',canvas:{boardId:'a',boards:[{id:'a',name:'A',nodes:[{id:'n',x:1,value:2},{id:'m',x:1,value:3}]}]}}}};
+const a=structuredClone(base),b=structuredClone(base);a.privateContent.studio.canvas.boards[0].nodes[0].value=4;b.privateContent.studio.canvas.boards[0].nodes[1].value=8;
+let result=merge(base,a,b);assert.deepEqual(result.privateContent.studio.canvas.boards[0].nodes.map(n=>n.value),[4,8]);
+b.privateContent.studio.canvas.boards[0].nodes[0].value=5;assert.throws(()=>merge(base,a,b),/共同编辑冲突/);
+b.privateContent.studio.canvas.boards[0].nodes[0].value=4;assert.equal(merge(base,a,b).privateContent.studio.canvas.boards[0].nodes[0].value,4);
+const c=structuredClone(base),d=structuredClone(base);c.privateContent.studio.canvas.boards.push({id:'c',name:'C'});d.privateContent.studio.canvas.boards.push({id:'d',name:'D'});assert.equal(merge(base,c,d).privateContent.studio.canvas.boards.length,3);
+c.privateContent.studio.view='canvas';d.privateContent.studio.view='database';assert.equal(merge(base,c,d).privateContent.studio.view,'canvas');
+const e=structuredClone(base),f=structuredClone(base);e.privateContent.studio.canvas.boards[0].nodes.splice(0,1);f.privateContent.studio.canvas.boards[0].nodes[0].value=50;assert.throws(()=>merge(base,e,f),/共同编辑冲突/);
+assert.deepEqual(merge(base,e,base),e);assert.deepEqual(base.privateContent.studio.canvas.boards[0].nodes.map(n=>n.value),[2,3]);
+console.log('DRAFT_MERGE_PASS disjoint edits, additions, identical edits, conflicting deletion, field conflicts, personal navigation');

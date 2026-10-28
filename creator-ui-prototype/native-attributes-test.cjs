@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict'),N=require('./features/effects/native-attributes.cjs'),G=require('./features/workspace/canvas-engine.cjs'),F=require('./features/effects/effect-groups.cjs');
+const node=(id,effect,extra={})=>({id,type:'effect',effect,target:'actor',name:id,x:0,y:0,value:2,text:'',enabled:true,color:'#ffffff',...extra});
+const root={id:'root',type:'object',kind:'block',name:'block',x:0,y:0};
+const trigger={id:'trigger',type:'trigger',event:'interact',name:'right click',x:0,y:0};
+const board=(...effects)=>({id:'board',kind:'block',name:'test',camera:{x:0,y:0,zoom:1},nodes:[root,trigger,...effects],edges:[{id:'r',from:'root',to:'trigger',port:'next'},...effects.map(n=>({id:'t-'+n.id,from:'trigger',to:n.id,port:'next'}))]});
+const damage=node('d','native_value',{nativeOperation:'damage'}),food=node('f','native_value',{nativeOperation:'food_add',value:-3}),attr=node('a','attribute',{attribute:'block_interaction_range',attributeMode:'set',value:6});
+let b=board(damage,food,attr);assert.equal(G.validate(b,[]),true);assert.equal(G.evaluate(b,()=>0,'interact').chosen.length,3);
+let i=0;F.attach(b,food,damage,()=>String(++i));F.attach(b,attr,damage,()=>String(++i));assert.equal(F.family(attr),'status');F.validate(b);
+assert.equal(G.validate(JSON.parse(JSON.stringify(b)),[]),true);
+const copied=G.copy(b,['d']);assert.ok(copied.nodes.some(n=>n.id==='a'));const pasted=G.paste({...b,nodes:[],edges:[]},copied,()=>String(++i),[]);F.validate(pasted);
+b=board(damage,node('d2','native_value',{nativeOperation:'damage',value:3}));assert.equal(G.evaluate(b,()=>0,'interact').chosen.length,2);assert.equal(G.conflicts(b).length,0);
+b=board(damage,node('h','native_value',{nativeOperation:'heal'}));assert.equal(G.evaluate(b,()=>0,'interact').blocked.length,1);
+for(const target of ['world','observer','self'])assert.throws(()=>N.validate({...damage,target},{kind:'block'}));
+for(const value of [0,-1,NaN,Infinity])assert.throws(()=>N.validate({...damage,value},{}));
+assert.throws(()=>N.validate({...food,value:.5},{}));assert.throws(()=>N.validate({...attr,value:65},{}));
+assert.equal(N.same(attr,{...attr,attribute:'entity_interaction_range'}),false);
+console.log('PASS Buff native values/attributes: shared shell, round-trip/copy, real block event, same operation merge, conflict and native bounds');

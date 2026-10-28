@@ -1,0 +1,8 @@
+{
+  "workdir": "D:\\Codex\\恐怖mod\\reality-framework-next",
+  "started": "2026-10-29T02:55:34.5663017+08:00",
+  "ended": "2026-10-29T02:58:21.2758281+08:00",
+  "command": "./gradlew.bat build --offline --console=plain",
+  "javaHome": "C:/Users/13651/.jdks/temurin-21.0.11",
+  "exitCode": 0
+}

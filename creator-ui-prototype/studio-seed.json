@@ -1,0 +1,2555 @@
+{
+  "version": 4,
+  "view": "canvas",
+  "objectId": "fruit",
+  "form": "held",
+  "stateId": "base",
+  "eventId": null,
+  "dbDomain": "all",
+  "variableId": "player.sanity",
+  "density": "normal",
+  "layout": "cards",
+  "variables": [
+    {
+      "id": "player.sanity",
+      "name": "理智",
+      "domain": "player",
+      "initial": 30
+    },
+    {
+      "id": "player.health",
+      "name": "生命",
+      "domain": "player",
+      "initial": 20
+    },
+    {
+      "id": "world.pollution",
+      "name": "污染",
+      "domain": "world",
+      "initial": 10
+    },
+    {
+      "id": "item.energy",
+      "name": "能量",
+      "domain": "item",
+      "initial": 3
+    },
+    {
+      "id": "block.energy",
+      "name": "能量",
+      "domain": "block",
+      "initial": 3
+    },
+    {
+      "id": "entity.energy",
+      "name": "能量",
+      "domain": "entity",
+      "initial": 3
+    },
+    {
+      "id": "player.sight",
+      "name": "阴阳眼",
+      "domain": "player",
+      "initial": 1
+    },
+    {
+      "id": "player.power",
+      "name": "力量属性",
+      "domain": "player",
+      "initial": 1
+    },
+    {
+      "id": "player.nether",
+      "name": "地狱印记",
+      "domain": "player",
+      "initial": 1
+    }
+  ],
+  "values": {
+    "player.sanity": 30,
+    "player.health": 20,
+    "world.pollution": 10,
+    "player.sight": 1,
+    "player.power": 1
+  },
+  "otherValues": {
+    "player.sanity": 70
+  },
+  "actor": "a",
+  "observer": "a",
+  "sourceItemId": "fruit",
+  "sourceStateId": "ripe",
+  "dimensions": {
+    "a": "minecraft:overworld",
+    "b": "minecraft:overworld"
+  },
+  "day": 0,
+  "grants": {
+    "a": {},
+    "b": {}
+  },
+  "objects": [
+    {
+      "id": "fruit",
+      "name": "异变果实",
+      "kind": "item",
+      "ownValues": {},
+      "forms": {
+        "held": {},
+        "ground": {
+          "inherit": true
+        }
+      }
+    },
+    {
+      "id": "chest",
+      "name": "变幻箱",
+      "kind": "block",
+      "ownValues": {},
+      "forms": {
+        "base": {}
+      }
+    },
+    {
+      "id": "traveler",
+      "name": "迷途旅人",
+      "kind": "entity",
+      "ownValues": {},
+      "forms": {
+        "base": {}
+      }
+    }
+  ],
+  "rules": [],
+  "playerEffects": [],
+  "ruleId": null,
+  "playerEffectId": null,
+  "playerDisplayVersion": 1,
+  "canvas": {
+    "version": 1,
+    "boardId": "a5702580-9dc1-4b23-9673-617aeeb40d4f",
+    "boards": [
+      {
+        "id": "a5702580-9dc1-4b23-9673-617aeeb40d4f",
+        "name": "异变果实 · 背包 / 手持",
+        "enabled": true,
+        "nodes": [
+          {
+            "id": "c48755dd-0e44-4dc3-84f9-996cea1a848e",
+            "type": "object",
+            "name": "异变果实",
+            "x": 20,
+            "y": 80,
+            "kind": "item",
+            "props": {
+              "appearance": "dirt",
+              "handSkin": "dirt"
+            },
+            "slots": [],
+            "entry": true,
+            "collapsed": false,
+            "values": {},
+            "groupId": "c48755dd-0e44-4dc3-84f9-996cea1a848e",
+            "functionDefaults": {
+              "eat": {
+                "food": 6
+              }
+            }
+          },
+          {
+            "id": "41441fc2-9b9d-4c73-a962-b645f77ff066",
+            "type": "check",
+            "name": "成熟 · 检查",
+            "x": 310,
+            "y": 30,
+            "priority": 2,
+            "mode": "all",
+            "conditions": [
+              {
+                "ref": "player.sanity",
+                "op": "<",
+                "right": "number",
+                "value": 40,
+                "source": "actor",
+                "rightSource": "self"
+              },
+              {
+                "ref": "item.energy",
+                "op": ">",
+                "right": "number",
+                "value": 0,
+                "source": "self",
+                "rightSource": "self"
+              }
+            ]
+          },
+          {
+            "id": "bb443351-67fb-4957-9bba-c829120025e9",
+            "type": "object",
+            "name": "成熟 · 对象状态",
+            "x": 610,
+            "y": 30,
+            "target": "self",
+            "ref": "player.sanity",
+            "value": 1,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#ffffff",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false,
+            "kind": "item",
+            "props": {
+              "appearance": "apple",
+              "handSkin": "apple"
+            },
+            "slots": [],
+            "stateName": "成熟",
+            "entry": false,
+            "groupId": "c48755dd-0e44-4dc3-84f9-996cea1a848e",
+            "collapsed": false,
+            "values": {},
+            "functionDefaults": {}
+          },
+          {
+            "id": "4b77749b-8d37-4623-aaff-32900f430e88",
+            "type": "trigger",
+            "name": "成熟 · 吃完",
+            "x": 890,
+            "y": 240,
+            "event": "eat",
+            "watchMode": "selected",
+            "watches": [],
+            "ticks": 20
+          },
+          {
+            "id": "3bb4a24e-8ff8-4878-b814-0118fd5669f4",
+            "type": "effect",
+            "name": "玩家 · 理智 · 增减已有值 -5",
+            "x": 920,
+            "y": 480,
+            "effect": "add",
+            "target": "actor",
+            "ref": "player.sanity",
+            "value": -5,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#ffffff",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false
+          },
+          {
+            "id": "39b7c6ec-2d3a-410f-a65b-a0045f62fe96",
+            "type": "effect",
+            "name": "世界 · 污染 · 增减已有值 -1",
+            "x": 920,
+            "y": 730,
+            "effect": "add",
+            "target": "world",
+            "ref": "world.pollution",
+            "value": -1,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#ffffff",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false
+          },
+          {
+            "id": "b9e50aad-bba4-44c1-86dd-3bc1375a9cfb",
+            "type": "effect",
+            "name": "物品 · 能量 · 增减已有值 -1",
+            "x": 920,
+            "y": 980,
+            "effect": "add",
+            "target": "self",
+            "ref": "item.energy",
+            "value": -1,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#ffffff",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false
+          },
+          {
+            "id": "7f3b72c5-b8d2-48a2-bf03-97bd4aeec231",
+            "type": "trigger",
+            "name": "成熟 · 放置时",
+            "x": 890,
+            "y": 1230,
+            "event": "place",
+            "watchMode": "selected",
+            "watches": []
+          },
+          {
+            "id": "f253e660-efb5-4df2-8ae3-1fde6921ec54",
+            "type": "function",
+            "name": "放置 → 后续方块",
+            "x": 920,
+            "y": 1470,
+            "target": "self",
+            "ref": "player.sanity",
+            "value": 1,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#ffffff",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false,
+            "ability": "place",
+            "routeChoice": "156789ae-1399-47d5-843a-dc75ae61523c",
+            "params": {}
+          },
+          {
+            "id": "e7db09ba-58a2-4c69-ae0c-77d949801c09",
+            "type": "check",
+            "name": "其他变化均不满足",
+            "x": 310,
+            "y": 1090,
+            "priority": 1,
+            "mode": "all",
+            "conditions": []
+          },
+          {
+            "id": "5ee5b597-1932-4a7b-b98f-29d7baecf150",
+            "type": "object",
+            "name": "默认 · 对象状态",
+            "x": 610,
+            "y": 1090,
+            "target": "self",
+            "ref": "player.sanity",
+            "value": 1,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#ffffff",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false,
+            "kind": "item",
+            "props": {
+              "appearance": "dirt",
+              "handSkin": "dirt"
+            },
+            "slots": [],
+            "stateName": "默认",
+            "entry": false,
+            "groupId": "c48755dd-0e44-4dc3-84f9-996cea1a848e",
+            "collapsed": false,
+            "values": {},
+            "functionDefaults": {
+              "eat": {
+                "food": 6
+              }
+            }
+          },
+          {
+            "id": "415d3c86-6ba2-4fe3-a3c5-f3c6e647dd9d",
+            "type": "function",
+            "name": "食用功能",
+            "x": 610,
+            "y": 240,
+            "ability": "eat",
+            "enabled": true,
+            "parentId": "bb443351-67fb-4957-9bba-c829120025e9",
+            "params": {
+              "food": 6,
+              "saturation": 0,
+              "useTicks": 32,
+              "alwaysEdible": false,
+              "consumeItem": true
+            }
+          },
+          {
+            "id": "b3c5f258-68fb-4892-9886-a36dd5673ffe",
+            "type": "function",
+            "name": "放置功能",
+            "x": 610,
+            "y": 810,
+            "ability": "place",
+            "enabled": true,
+            "parentId": "bb443351-67fb-4957-9bba-c829120025e9",
+            "params": {}
+          },
+          {
+            "id": "156789ae-1399-47d5-843a-dc75ae61523c",
+            "type": "object",
+            "name": "放置后 · 果实 · 岩化流程",
+            "x": 1240,
+            "y": 860,
+            "kind": "block",
+            "props": {
+              "appearance": "dirt"
+            },
+            "slots": [],
+            "entry": false,
+            "collapsed": false,
+            "values": {},
+            "groupId": "1195612b-3bf6-41a5-bf74-a532c52f46d6",
+            "phaseStart": true,
+            "functionDefaults": {}
+          },
+          {
+            "id": "2be4bb02-eebb-41af-b06b-6dc50fff00b3",
+            "type": "check",
+            "name": "能量凝结 · 检查",
+            "x": 1530,
+            "y": 810,
+            "priority": 2,
+            "mode": "all",
+            "conditions": [
+              {
+                "ref": "item.energy",
+                "op": ">",
+                "right": "number",
+                "value": 0,
+                "source": "self",
+                "rightSource": "self"
+              },
+              {
+                "ref": "world.pollution",
+                "op": ">=",
+                "right": "number",
+                "value": 10,
+                "source": "world",
+                "rightSource": "self"
+              }
+            ]
+          },
+          {
+            "id": "22ce63ef-fec3-4201-8327-f77435582c1d",
+            "type": "object",
+            "name": "能量凝结 · 对象状态",
+            "x": 1830,
+            "y": 810,
+            "target": "self",
+            "ref": "player.sanity",
+            "value": 1,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#ffffff",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false,
+            "kind": "block",
+            "props": {
+              "appearance": "stone"
+            },
+            "slots": [],
+            "stateName": "能量凝结",
+            "entry": false,
+            "groupId": "1195612b-3bf6-41a5-bf74-a532c52f46d6",
+            "collapsed": false,
+            "values": {},
+            "functionDefaults": {}
+          },
+          {
+            "id": "6738edf8-a2c7-48a6-bf15-a258be6ca2fb",
+            "type": "trigger",
+            "name": "能量凝结 · 挖掉",
+            "x": 1830,
+            "y": 1200,
+            "event": "break",
+            "watchMode": "selected",
+            "watches": [],
+            "ticks": 20
+          },
+          {
+            "id": "77af063b-51fb-40ad-8d15-ee7f80484dec",
+            "type": "effect",
+            "name": "世界 · 污染 · 增减已有值 -2",
+            "x": 2140,
+            "y": 1020,
+            "effect": "add",
+            "target": "world",
+            "ref": "world.pollution",
+            "value": -2,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#ffffff",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false
+          },
+          {
+            "id": "d133f925-ad8d-44fc-8bdc-378deb8d25c0",
+            "type": "check",
+            "name": "其他变化均不满足",
+            "x": 1530,
+            "y": 1310,
+            "priority": 1,
+            "mode": "all",
+            "conditions": []
+          },
+          {
+            "id": "a928f944-b145-4c37-93f9-286939605754",
+            "type": "object",
+            "name": "默认 · 对象状态",
+            "x": 1830,
+            "y": 1490,
+            "target": "self",
+            "ref": "player.sanity",
+            "value": 1,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#ffffff",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false,
+            "kind": "block",
+            "props": {
+              "appearance": "dirt"
+            },
+            "slots": [],
+            "stateName": "默认",
+            "entry": false,
+            "groupId": "1195612b-3bf6-41a5-bf74-a532c52f46d6",
+            "collapsed": false,
+            "values": {},
+            "functionDefaults": {}
+          },
+          {
+            "id": "b461d247-57ee-4c36-8f7c-b352d7527cb4",
+            "type": "function",
+            "name": "攻击能力",
+            "ability": "attack",
+            "enabled": true,
+            "x": 20,
+            "y": 80,
+            "parentId": "c48755dd-0e44-4dc3-84f9-996cea1a848e",
+            "params": {
+              "damage": 2
+            }
+          },
+          {
+            "id": "2873ab00-d236-4f2b-98e8-59d6c4e97b27",
+            "type": "function",
+            "name": "耐久",
+            "ability": "durability",
+            "enabled": true,
+            "x": 20,
+            "y": 80,
+            "parentId": "c48755dd-0e44-4dc3-84f9-996cea1a848e",
+            "params": {
+              "durability": 100,
+              "attackCost": 1,
+              "breakCost": 1
+            }
+          },
+          {
+            "id": "dee1fb22-5e96-4a8a-af82-7c48ce745512",
+            "type": "function",
+            "name": "攻击能力",
+            "ability": "attack",
+            "enabled": true,
+            "x": 610,
+            "y": 30,
+            "parentId": "bb443351-67fb-4957-9bba-c829120025e9",
+            "params": {
+              "damage": 2
+            }
+          },
+          {
+            "id": "58092a59-a14f-432a-8337-24849bb8d34b",
+            "type": "function",
+            "name": "耐久",
+            "ability": "durability",
+            "enabled": true,
+            "x": 610,
+            "y": 30,
+            "parentId": "bb443351-67fb-4957-9bba-c829120025e9",
+            "params": {
+              "durability": 100,
+              "attackCost": 1,
+              "breakCost": 1
+            }
+          },
+          {
+            "id": "9ac51420-f897-45b6-adb0-1fb548193022",
+            "type": "function",
+            "name": "攻击能力",
+            "ability": "attack",
+            "enabled": true,
+            "x": 610,
+            "y": 1090,
+            "parentId": "5ee5b597-1932-4a7b-b98f-29d7baecf150",
+            "params": {
+              "damage": 2
+            }
+          },
+          {
+            "id": "b9fef599-df5e-4a9b-a7d7-fe099de4e353",
+            "type": "function",
+            "name": "耐久",
+            "ability": "durability",
+            "enabled": true,
+            "x": 610,
+            "y": 1090,
+            "parentId": "5ee5b597-1932-4a7b-b98f-29d7baecf150",
+            "params": {
+              "durability": 100,
+              "attackCost": 1,
+              "breakCost": 1
+            }
+          },
+          {
+            "id": "347fc2e1-f994-49cb-ae03-460a0df3dbaf",
+            "type": "function",
+            "name": "挖掘",
+            "ability": "mining",
+            "enabled": true,
+            "x": 1240,
+            "y": 860,
+            "parentId": "156789ae-1399-47d5-843a-dc75ae61523c",
+            "params": {
+              "hardness": 3,
+              "unbreakable": false
+            }
+          },
+          {
+            "id": "65ccf0b4-223d-455d-b99f-c09e58926259",
+            "type": "function",
+            "name": "可见与碰撞",
+            "ability": "physics",
+            "enabled": true,
+            "x": 1240,
+            "y": 860,
+            "parentId": "156789ae-1399-47d5-843a-dc75ae61523c",
+            "params": {
+              "visible": true,
+              "interactable": true,
+              "passable": false
+            }
+          },
+          {
+            "id": "5283642d-3fe1-4438-a169-4e0ba8f0d31f",
+            "type": "function",
+            "name": "掉落配置",
+            "ability": "loot",
+            "enabled": true,
+            "x": 1240,
+            "y": 860,
+            "parentId": "156789ae-1399-47d5-843a-dc75ae61523c",
+            "params": {
+              "drop": "inherit"
+            }
+          },
+          {
+            "id": "8fd70c36-5c19-40c6-8397-7c20c7493bf1",
+            "type": "function",
+            "name": "容器",
+            "ability": "container",
+            "enabled": true,
+            "x": 1240,
+            "y": 860,
+            "parentId": "156789ae-1399-47d5-843a-dc75ae61523c",
+            "params": {
+              "container": false
+            },
+            "slots": []
+          },
+          {
+            "id": "12f3cb87-f69d-4e49-adae-2952bd61a9a3",
+            "type": "function",
+            "name": "挖掘",
+            "ability": "mining",
+            "enabled": true,
+            "x": 1830,
+            "y": 810,
+            "parentId": "22ce63ef-fec3-4201-8327-f77435582c1d",
+            "params": {
+              "hardness": -1,
+              "unbreakable": false
+            }
+          },
+          {
+            "id": "877d79d6-7f37-421b-9b17-52e39a691bb9",
+            "type": "function",
+            "name": "可见与碰撞",
+            "ability": "physics",
+            "enabled": true,
+            "x": 1830,
+            "y": 810,
+            "parentId": "22ce63ef-fec3-4201-8327-f77435582c1d",
+            "params": {
+              "visible": true,
+              "interactable": true,
+              "passable": false
+            }
+          },
+          {
+            "id": "1401f8df-b545-44e4-a525-bea7c8c131b3",
+            "type": "function",
+            "name": "掉落配置",
+            "ability": "loot",
+            "enabled": true,
+            "x": 1830,
+            "y": 810,
+            "parentId": "22ce63ef-fec3-4201-8327-f77435582c1d",
+            "params": {
+              "drop": "diamond"
+            }
+          },
+          {
+            "id": "b09a074e-99cc-43dd-84eb-1c7a01b0ec6d",
+            "type": "function",
+            "name": "容器",
+            "ability": "container",
+            "enabled": true,
+            "x": 1830,
+            "y": 810,
+            "parentId": "22ce63ef-fec3-4201-8327-f77435582c1d",
+            "params": {
+              "container": false
+            },
+            "slots": []
+          },
+          {
+            "id": "cd9cfae8-6b3f-4362-99e9-5d92d9afa83e",
+            "type": "function",
+            "name": "挖掘",
+            "ability": "mining",
+            "enabled": true,
+            "x": 1830,
+            "y": 1490,
+            "parentId": "a928f944-b145-4c37-93f9-286939605754",
+            "params": {
+              "hardness": 3,
+              "unbreakable": false
+            }
+          },
+          {
+            "id": "b8cc7e7e-23b2-4df6-9808-3ad7748cc445",
+            "type": "function",
+            "name": "可见与碰撞",
+            "ability": "physics",
+            "enabled": true,
+            "x": 1830,
+            "y": 1490,
+            "parentId": "a928f944-b145-4c37-93f9-286939605754",
+            "params": {
+              "visible": true,
+              "interactable": true,
+              "passable": false
+            }
+          },
+          {
+            "id": "3a85e6f0-3ef6-4b7f-be11-e9599818eaf3",
+            "type": "function",
+            "name": "掉落配置",
+            "ability": "loot",
+            "enabled": true,
+            "x": 1830,
+            "y": 1490,
+            "parentId": "a928f944-b145-4c37-93f9-286939605754",
+            "params": {
+              "drop": "inherit"
+            }
+          },
+          {
+            "id": "8e8f07d5-3558-4348-a38b-2efe0463698b",
+            "type": "function",
+            "name": "容器",
+            "ability": "container",
+            "enabled": true,
+            "x": 1830,
+            "y": 1490,
+            "parentId": "a928f944-b145-4c37-93f9-286939605754",
+            "params": {
+              "container": false
+            },
+            "slots": []
+          }
+        ],
+        "edges": [
+          {
+            "id": "83ec4cb7-cacd-4e80-ab88-72f5af74bfed",
+            "from": "c48755dd-0e44-4dc3-84f9-996cea1a848e",
+            "to": "41441fc2-9b9d-4c73-a962-b645f77ff066",
+            "port": "next"
+          },
+          {
+            "id": "db56fc53-857a-4053-8415-14412dc616b7",
+            "from": "41441fc2-9b9d-4c73-a962-b645f77ff066",
+            "to": "bb443351-67fb-4957-9bba-c829120025e9",
+            "port": "yes"
+          },
+          {
+            "id": "7878d4aa-0c78-40e0-a834-683de37250a2",
+            "from": "bb443351-67fb-4957-9bba-c829120025e9",
+            "to": "415d3c86-6ba2-4fe3-a3c5-f3c6e647dd9d",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "3a65fb21-13eb-429e-be1f-c689109865f4",
+            "from": "4b77749b-8d37-4623-aaff-32900f430e88",
+            "to": "3bb4a24e-8ff8-4878-b814-0118fd5669f4",
+            "port": "next"
+          },
+          {
+            "id": "7be5b1ce-1d5a-45d9-ab46-a21c96bf5975",
+            "from": "4b77749b-8d37-4623-aaff-32900f430e88",
+            "to": "39b7c6ec-2d3a-410f-a65b-a0045f62fe96",
+            "port": "next"
+          },
+          {
+            "id": "8e773dc6-9740-4d7f-b8f4-180c89f4c231",
+            "from": "4b77749b-8d37-4623-aaff-32900f430e88",
+            "to": "b9e50aad-bba4-44c1-86dd-3bc1375a9cfb",
+            "port": "next"
+          },
+          {
+            "id": "52d7b003-d1e9-438b-b414-64487ed82db5",
+            "from": "bb443351-67fb-4957-9bba-c829120025e9",
+            "to": "b3c5f258-68fb-4892-9886-a36dd5673ffe",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "7fcf92e8-3fac-4c50-a7b4-709d47bc7820",
+            "from": "7f3b72c5-b8d2-48a2-bf03-97bd4aeec231",
+            "to": "f253e660-efb5-4df2-8ae3-1fde6921ec54",
+            "port": "next"
+          },
+          {
+            "id": "3fc1688a-6f21-4a2e-be2c-b0dc9365229e",
+            "from": "41441fc2-9b9d-4c73-a962-b645f77ff066",
+            "to": "e7db09ba-58a2-4c69-ae0c-77d949801c09",
+            "port": "no"
+          },
+          {
+            "id": "d07011ef-e123-41fa-9852-0abb14d3a2d3",
+            "from": "e7db09ba-58a2-4c69-ae0c-77d949801c09",
+            "to": "5ee5b597-1932-4a7b-b98f-29d7baecf150",
+            "port": "yes"
+          },
+          {
+            "id": "f9dfd601-bab9-4cc0-97a3-31583ec6e9f6",
+            "from": "415d3c86-6ba2-4fe3-a3c5-f3c6e647dd9d",
+            "to": "4b77749b-8d37-4623-aaff-32900f430e88",
+            "port": "next"
+          },
+          {
+            "id": "891e06a9-5e56-4701-8cc1-a5b2f5056d57",
+            "from": "b3c5f258-68fb-4892-9886-a36dd5673ffe",
+            "to": "7f3b72c5-b8d2-48a2-bf03-97bd4aeec231",
+            "port": "next"
+          },
+          {
+            "id": "958f997e-cdf0-4ddb-9ae9-1b51f973f13f",
+            "from": "f253e660-efb5-4df2-8ae3-1fde6921ec54",
+            "to": "156789ae-1399-47d5-843a-dc75ae61523c",
+            "port": "next"
+          },
+          {
+            "id": "dcba889c-c99f-4c47-bad0-49924ff8a82f",
+            "from": "156789ae-1399-47d5-843a-dc75ae61523c",
+            "to": "2be4bb02-eebb-41af-b06b-6dc50fff00b3",
+            "port": "next"
+          },
+          {
+            "id": "4d09472f-7819-4219-873d-0b835a394c37",
+            "from": "2be4bb02-eebb-41af-b06b-6dc50fff00b3",
+            "to": "22ce63ef-fec3-4201-8327-f77435582c1d",
+            "port": "yes"
+          },
+          {
+            "id": "ba05ec34-54a2-46a7-9458-e2c0fb030036",
+            "from": "22ce63ef-fec3-4201-8327-f77435582c1d",
+            "to": "6738edf8-a2c7-48a6-bf15-a258be6ca2fb",
+            "port": "next"
+          },
+          {
+            "id": "de72dee9-0785-4a60-9aac-e0f61cf02353",
+            "from": "6738edf8-a2c7-48a6-bf15-a258be6ca2fb",
+            "to": "77af063b-51fb-40ad-8d15-ee7f80484dec",
+            "port": "next"
+          },
+          {
+            "id": "934a62a3-c80f-4af1-b6a9-fa5651c82980",
+            "from": "2be4bb02-eebb-41af-b06b-6dc50fff00b3",
+            "to": "d133f925-ad8d-44fc-8bdc-378deb8d25c0",
+            "port": "no"
+          },
+          {
+            "id": "2b32aa61-8afc-4020-99a7-cde3e39ab2d5",
+            "from": "d133f925-ad8d-44fc-8bdc-378deb8d25c0",
+            "to": "a928f944-b145-4c37-93f9-286939605754",
+            "port": "yes"
+          },
+          {
+            "id": "54486c65-433b-411e-a034-2c55f2c24917",
+            "from": "c48755dd-0e44-4dc3-84f9-996cea1a848e",
+            "to": "b461d247-57ee-4c36-8f7c-b352d7527cb4",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "873e35e9-4c5d-4b98-a55e-55ffc73047a9",
+            "from": "c48755dd-0e44-4dc3-84f9-996cea1a848e",
+            "to": "2873ab00-d236-4f2b-98e8-59d6c4e97b27",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "a2fd8aaf-ca9e-4a3b-83dd-b3ce32404da1",
+            "from": "bb443351-67fb-4957-9bba-c829120025e9",
+            "to": "dee1fb22-5e96-4a8a-af82-7c48ce745512",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "0a30abd5-0ac2-40bc-a91f-aaf6dcc07e60",
+            "from": "bb443351-67fb-4957-9bba-c829120025e9",
+            "to": "58092a59-a14f-432a-8337-24849bb8d34b",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "a7eac75d-171a-4f27-ba2a-5ba6fb16e2bc",
+            "from": "5ee5b597-1932-4a7b-b98f-29d7baecf150",
+            "to": "9ac51420-f897-45b6-adb0-1fb548193022",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "d0fb0266-5420-4d55-91d8-16e8fbb2fb28",
+            "from": "5ee5b597-1932-4a7b-b98f-29d7baecf150",
+            "to": "b9fef599-df5e-4a9b-a7d7-fe099de4e353",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "aac36658-a370-4aaa-ba02-6fad4776994f",
+            "from": "156789ae-1399-47d5-843a-dc75ae61523c",
+            "to": "347fc2e1-f994-49cb-ae03-460a0df3dbaf",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "452f0ecd-b038-4474-ae98-7461c34d5d72",
+            "from": "156789ae-1399-47d5-843a-dc75ae61523c",
+            "to": "65ccf0b4-223d-455d-b99f-c09e58926259",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "6576271e-3ab6-4f4d-9496-6484d9077292",
+            "from": "156789ae-1399-47d5-843a-dc75ae61523c",
+            "to": "5283642d-3fe1-4438-a169-4e0ba8f0d31f",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "6961f5af-13de-44ec-ae98-1c04adcc3712",
+            "from": "156789ae-1399-47d5-843a-dc75ae61523c",
+            "to": "8fd70c36-5c19-40c6-8397-7c20c7493bf1",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "d4f5f7bb-781a-436c-97ab-4ef05988e351",
+            "from": "22ce63ef-fec3-4201-8327-f77435582c1d",
+            "to": "12f3cb87-f69d-4e49-adae-2952bd61a9a3",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "483ee81b-c0d1-47d6-98a5-07a4b3b68f7b",
+            "from": "22ce63ef-fec3-4201-8327-f77435582c1d",
+            "to": "877d79d6-7f37-421b-9b17-52e39a691bb9",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "02ed0b25-40cb-494d-8bdc-65099524f899",
+            "from": "22ce63ef-fec3-4201-8327-f77435582c1d",
+            "to": "1401f8df-b545-44e4-a525-bea7c8c131b3",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "8794ac93-baa4-4b03-94d5-4eb6bc980fb4",
+            "from": "22ce63ef-fec3-4201-8327-f77435582c1d",
+            "to": "b09a074e-99cc-43dd-84eb-1c7a01b0ec6d",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "cb503864-cc72-4ea8-8a82-d431f98fd1b7",
+            "from": "a928f944-b145-4c37-93f9-286939605754",
+            "to": "cd9cfae8-6b3f-4362-99e9-5d92d9afa83e",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "0cef471c-a974-479c-9acb-ce6ce8a4b849",
+            "from": "a928f944-b145-4c37-93f9-286939605754",
+            "to": "b8cc7e7e-23b2-4df6-9808-3ad7748cc445",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "346eb2ff-28c2-49a9-bfd7-512ca2858a20",
+            "from": "a928f944-b145-4c37-93f9-286939605754",
+            "to": "3a85e6f0-3ef6-4b7f-be11-e9599818eaf3",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "211dd88d-4b94-416f-a024-bd26c2c90d05",
+            "from": "a928f944-b145-4c37-93f9-286939605754",
+            "to": "8e8f07d5-3558-4348-a38b-2efe0463698b",
+            "port": "next",
+            "mount": true
+          }
+        ],
+        "camera": {
+          "x": 20,
+          "y": 20,
+          "zoom": 0.72
+        },
+        "values": {
+          "item.energy": 3
+        },
+        "event": "change",
+        "ownerId": "fruit",
+        "form": "held",
+        "kind": "item",
+        "sourceLabel": "异变果实",
+        "placementOnly": false,
+        "unassignedEvents": [],
+        "inheritBoardId": null
+      },
+      {
+        "id": "34d82755-72ee-4283-a7e7-c3de9538df53",
+        "name": "异变果实 · 丢在地上",
+        "enabled": true,
+        "nodes": [],
+        "edges": [],
+        "camera": {
+          "x": 20,
+          "y": 20,
+          "zoom": 0.72
+        },
+        "values": {
+          "item.energy": 3
+        },
+        "event": "change",
+        "ownerId": "fruit",
+        "form": "ground",
+        "kind": "item",
+        "sourceLabel": "异变果实",
+        "placementOnly": false,
+        "unassignedEvents": [],
+        "inheritBoardId": "a5702580-9dc1-4b23-9673-617aeeb40d4f"
+      },
+      {
+        "id": "3c0aeb3f-43e0-42c0-b284-ca2529d661f0",
+        "name": "变幻箱 · 本体",
+        "enabled": true,
+        "nodes": [
+          {
+            "id": "f5c360d3-6b35-4022-b085-18521e6d4816",
+            "type": "object",
+            "name": "变幻箱",
+            "x": 20,
+            "y": 80,
+            "kind": "block",
+            "props": {
+              "appearance": "chest"
+            },
+            "slots": [],
+            "entry": true,
+            "collapsed": false,
+            "values": {},
+            "groupId": "f5c360d3-6b35-4022-b085-18521e6d4816",
+            "functionDefaults": {}
+          },
+          {
+            "id": "4adbaa34-ec12-4bce-a377-49686e5bc943",
+            "type": "check",
+            "name": "隐藏宝藏 · 检查",
+            "x": 310,
+            "y": 30,
+            "priority": 2,
+            "mode": "all",
+            "conditions": [
+              {
+                "ref": "player.sanity",
+                "op": "<",
+                "right": "number",
+                "value": 40,
+                "source": "actor",
+                "rightSource": "self"
+              }
+            ]
+          },
+          {
+            "id": "60c0ef45-b23d-473b-88a5-d718d8c3e408",
+            "type": "object",
+            "name": "隐藏宝藏 · 对象状态",
+            "x": 610,
+            "y": 30,
+            "target": "self",
+            "ref": "player.sanity",
+            "value": 1,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#ffffff",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false,
+            "kind": "block",
+            "props": {
+              "appearance": "chest"
+            },
+            "slots": [],
+            "stateName": "隐藏宝藏",
+            "entry": false,
+            "groupId": "f5c360d3-6b35-4022-b085-18521e6d4816",
+            "collapsed": false,
+            "values": {},
+            "functionDefaults": {}
+          },
+          {
+            "id": "c2dc34d6-b21a-4478-a035-746e77ea774d",
+            "type": "trigger",
+            "name": "隐藏宝藏 · 打开 / 右键互动",
+            "x": 890,
+            "y": 240,
+            "event": "interact",
+            "watchMode": "selected",
+            "watches": [],
+            "ticks": 20
+          },
+          {
+            "id": "f4957e7b-c4b2-41de-bcec-3c78564a7a99",
+            "type": "effect",
+            "name": "世界 · 污染 · 增减已有值 1",
+            "x": 920,
+            "y": 480,
+            "effect": "add",
+            "target": "world",
+            "ref": "world.pollution",
+            "value": 1,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#ffffff",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false
+          },
+          {
+            "id": "855c142c-bff9-4fe4-b04b-d01e2efa1ae6",
+            "type": "check",
+            "name": "其他变化均不满足",
+            "x": 310,
+            "y": 530,
+            "priority": 1,
+            "mode": "all",
+            "conditions": []
+          },
+          {
+            "id": "dd4baa56-3de8-4240-b97e-3c831ba8bed1",
+            "type": "object",
+            "name": "默认 · 对象状态",
+            "x": 610,
+            "y": 530,
+            "target": "self",
+            "ref": "player.sanity",
+            "value": 1,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#ffffff",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false,
+            "kind": "block",
+            "props": {
+              "appearance": "chest"
+            },
+            "slots": [],
+            "stateName": "默认",
+            "entry": false,
+            "groupId": "f5c360d3-6b35-4022-b085-18521e6d4816",
+            "collapsed": false,
+            "values": {},
+            "functionDefaults": {}
+          },
+          {
+            "id": "8dc5fa81-44b8-4e91-b9b1-d078f978ef47",
+            "type": "function",
+            "name": "互动功能",
+            "x": 610,
+            "y": 240,
+            "ability": "interact",
+            "enabled": true,
+            "parentId": "60c0ef45-b23d-473b-88a5-d718d8c3e408",
+            "params": {}
+          },
+          {
+            "id": "a68523ce-ac23-4580-ab4e-d7f976c81298",
+            "type": "function",
+            "name": "挖掘",
+            "ability": "mining",
+            "enabled": true,
+            "x": 20,
+            "y": 80,
+            "parentId": "f5c360d3-6b35-4022-b085-18521e6d4816",
+            "params": {
+              "hardness": 3,
+              "unbreakable": false
+            }
+          },
+          {
+            "id": "986d3954-de47-46ba-afa0-612f79d00493",
+            "type": "function",
+            "name": "可见与碰撞",
+            "ability": "physics",
+            "enabled": true,
+            "x": 20,
+            "y": 80,
+            "parentId": "f5c360d3-6b35-4022-b085-18521e6d4816",
+            "params": {
+              "visible": true,
+              "interactable": true,
+              "passable": false
+            }
+          },
+          {
+            "id": "ebc5e016-0a2f-4ae4-a0bd-7b80ef488da9",
+            "type": "function",
+            "name": "掉落配置",
+            "ability": "loot",
+            "enabled": true,
+            "x": 20,
+            "y": 80,
+            "parentId": "f5c360d3-6b35-4022-b085-18521e6d4816",
+            "params": {
+              "drop": "inherit"
+            }
+          },
+          {
+            "id": "cf79ee5b-2aad-4cff-9ede-5465f6f291a9",
+            "type": "function",
+            "name": "容器",
+            "ability": "container",
+            "enabled": true,
+            "x": 20,
+            "y": 80,
+            "parentId": "f5c360d3-6b35-4022-b085-18521e6d4816",
+            "params": {
+              "container": true
+            },
+            "slots": []
+          },
+          {
+            "id": "80c790b5-b706-4ba8-b35a-fedec5a38258",
+            "type": "function",
+            "name": "挖掘",
+            "ability": "mining",
+            "enabled": true,
+            "x": 610,
+            "y": 30,
+            "parentId": "60c0ef45-b23d-473b-88a5-d718d8c3e408",
+            "params": {
+              "hardness": 3,
+              "unbreakable": false
+            }
+          },
+          {
+            "id": "1eacbfec-63fd-4616-b7b9-6339ba515825",
+            "type": "function",
+            "name": "可见与碰撞",
+            "ability": "physics",
+            "enabled": true,
+            "x": 610,
+            "y": 30,
+            "parentId": "60c0ef45-b23d-473b-88a5-d718d8c3e408",
+            "params": {
+              "visible": true,
+              "interactable": true,
+              "passable": false
+            }
+          },
+          {
+            "id": "adf38ed8-862e-48df-bc02-c5d365f8b5a3",
+            "type": "function",
+            "name": "掉落配置",
+            "ability": "loot",
+            "enabled": true,
+            "x": 610,
+            "y": 30,
+            "parentId": "60c0ef45-b23d-473b-88a5-d718d8c3e408",
+            "params": {
+              "drop": "inherit"
+            }
+          },
+          {
+            "id": "3a813d79-dd56-4497-a7d0-350fe2d3b659",
+            "type": "function",
+            "name": "容器",
+            "ability": "container",
+            "enabled": true,
+            "x": 610,
+            "y": 30,
+            "parentId": "60c0ef45-b23d-473b-88a5-d718d8c3e408",
+            "params": {
+              "container": true
+            },
+            "slots": [
+              {
+                "slot": 0,
+                "item": "minecraft:diamond",
+                "count": 2
+              },
+              {
+                "slot": 8,
+                "item": "minecraft:iron_ingot",
+                "count": 6
+              }
+            ]
+          },
+          {
+            "id": "31e376b5-58c6-4f39-90f7-1c98b93ff13f",
+            "type": "function",
+            "name": "挖掘",
+            "ability": "mining",
+            "enabled": true,
+            "x": 610,
+            "y": 530,
+            "parentId": "dd4baa56-3de8-4240-b97e-3c831ba8bed1",
+            "params": {
+              "hardness": 3,
+              "unbreakable": false
+            }
+          },
+          {
+            "id": "a0b40f7b-bd5a-4d6d-b73a-ac8c5794437d",
+            "type": "function",
+            "name": "可见与碰撞",
+            "ability": "physics",
+            "enabled": true,
+            "x": 610,
+            "y": 530,
+            "parentId": "dd4baa56-3de8-4240-b97e-3c831ba8bed1",
+            "params": {
+              "visible": true,
+              "interactable": true,
+              "passable": false
+            }
+          },
+          {
+            "id": "df31d429-374e-4c30-bfb9-cf171ef3858d",
+            "type": "function",
+            "name": "掉落配置",
+            "ability": "loot",
+            "enabled": true,
+            "x": 610,
+            "y": 530,
+            "parentId": "dd4baa56-3de8-4240-b97e-3c831ba8bed1",
+            "params": {
+              "drop": "inherit"
+            }
+          },
+          {
+            "id": "ce08b08a-c8b1-45de-9c35-251b65924de0",
+            "type": "function",
+            "name": "容器",
+            "ability": "container",
+            "enabled": true,
+            "x": 610,
+            "y": 530,
+            "parentId": "dd4baa56-3de8-4240-b97e-3c831ba8bed1",
+            "params": {
+              "container": true
+            },
+            "slots": [
+              {
+                "slot": 0,
+                "item": "minecraft:apple",
+                "count": 3
+              },
+              {
+                "slot": 1,
+                "item": "minecraft:bread",
+                "count": 2
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "f6206584-fcd9-4478-b493-8c41bedd583d",
+            "from": "f5c360d3-6b35-4022-b085-18521e6d4816",
+            "to": "4adbaa34-ec12-4bce-a377-49686e5bc943",
+            "port": "next"
+          },
+          {
+            "id": "ce6df3ad-b2da-4c95-a278-19aa5f82baec",
+            "from": "4adbaa34-ec12-4bce-a377-49686e5bc943",
+            "to": "60c0ef45-b23d-473b-88a5-d718d8c3e408",
+            "port": "yes"
+          },
+          {
+            "id": "55bcc5e0-bf55-430f-9875-9b9f80442c4c",
+            "from": "60c0ef45-b23d-473b-88a5-d718d8c3e408",
+            "to": "8dc5fa81-44b8-4e91-b9b1-d078f978ef47",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "a661a54a-502a-4a48-b737-31d782bc8212",
+            "from": "c2dc34d6-b21a-4478-a035-746e77ea774d",
+            "to": "f4957e7b-c4b2-41de-bcec-3c78564a7a99",
+            "port": "next"
+          },
+          {
+            "id": "332b90bf-9c2c-4479-ab76-3cbfd074fd50",
+            "from": "4adbaa34-ec12-4bce-a377-49686e5bc943",
+            "to": "855c142c-bff9-4fe4-b04b-d01e2efa1ae6",
+            "port": "no"
+          },
+          {
+            "id": "923ac924-2859-4959-bee4-5b64c0bb48df",
+            "from": "855c142c-bff9-4fe4-b04b-d01e2efa1ae6",
+            "to": "dd4baa56-3de8-4240-b97e-3c831ba8bed1",
+            "port": "yes"
+          },
+          {
+            "id": "dc54dea5-3639-400f-8ca1-49390514bcc5",
+            "from": "8dc5fa81-44b8-4e91-b9b1-d078f978ef47",
+            "to": "c2dc34d6-b21a-4478-a035-746e77ea774d",
+            "port": "next"
+          },
+          {
+            "id": "d621cd65-4fc8-43ad-bf9c-cd0f00c742c9",
+            "from": "f5c360d3-6b35-4022-b085-18521e6d4816",
+            "to": "a68523ce-ac23-4580-ab4e-d7f976c81298",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "a345cfaf-3c58-4352-b314-24841e483559",
+            "from": "f5c360d3-6b35-4022-b085-18521e6d4816",
+            "to": "986d3954-de47-46ba-afa0-612f79d00493",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "bbeb5518-564b-42b3-aeb9-6997b97ca567",
+            "from": "f5c360d3-6b35-4022-b085-18521e6d4816",
+            "to": "ebc5e016-0a2f-4ae4-a0bd-7b80ef488da9",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "007a8b7b-d837-435a-816b-35ab0de0b596",
+            "from": "f5c360d3-6b35-4022-b085-18521e6d4816",
+            "to": "cf79ee5b-2aad-4cff-9ede-5465f6f291a9",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "404cb598-64b6-4bc6-8de3-27125bad7363",
+            "from": "60c0ef45-b23d-473b-88a5-d718d8c3e408",
+            "to": "80c790b5-b706-4ba8-b35a-fedec5a38258",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "24b7f4b9-47a8-4993-8947-3fc3a75d8f2e",
+            "from": "60c0ef45-b23d-473b-88a5-d718d8c3e408",
+            "to": "1eacbfec-63fd-4616-b7b9-6339ba515825",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "aa9cf33b-91bd-4c2d-8f76-18e2b4af4bd9",
+            "from": "60c0ef45-b23d-473b-88a5-d718d8c3e408",
+            "to": "adf38ed8-862e-48df-bc02-c5d365f8b5a3",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "cefa182e-894b-4dba-a218-15cfc8cb7818",
+            "from": "60c0ef45-b23d-473b-88a5-d718d8c3e408",
+            "to": "3a813d79-dd56-4497-a7d0-350fe2d3b659",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "56b72e7e-d863-488e-bfd5-f6442db797fa",
+            "from": "dd4baa56-3de8-4240-b97e-3c831ba8bed1",
+            "to": "31e376b5-58c6-4f39-90f7-1c98b93ff13f",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "3de9851f-d3e4-485f-ba98-ad6dc5d4c635",
+            "from": "dd4baa56-3de8-4240-b97e-3c831ba8bed1",
+            "to": "a0b40f7b-bd5a-4d6d-b73a-ac8c5794437d",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "31d5c0c0-8d93-4163-a279-83bcb5b43915",
+            "from": "dd4baa56-3de8-4240-b97e-3c831ba8bed1",
+            "to": "df31d429-374e-4c30-bfb9-cf171ef3858d",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "68eb9d5a-127e-4743-b6fe-0356de7da6ea",
+            "from": "dd4baa56-3de8-4240-b97e-3c831ba8bed1",
+            "to": "ce08b08a-c8b1-45de-9c35-251b65924de0",
+            "port": "next",
+            "mount": true
+          }
+        ],
+        "camera": {
+          "x": 20,
+          "y": 20,
+          "zoom": 0.72
+        },
+        "values": {},
+        "event": "change",
+        "ownerId": "chest",
+        "form": "base",
+        "kind": "block",
+        "sourceLabel": "变幻箱",
+        "placementOnly": false,
+        "unassignedEvents": [],
+        "inheritBoardId": null
+      },
+      {
+        "id": "19774b2f-862d-491e-b4d0-dcec2a85c227",
+        "name": "迷途旅人 · 本体",
+        "enabled": true,
+        "nodes": [
+          {
+            "id": "72224f1f-791a-4257-8b25-e4cf8bea13c9",
+            "type": "object",
+            "name": "迷途旅人",
+            "x": 20,
+            "y": 80,
+            "kind": "entity",
+            "props": {
+              "appearance": "villager"
+            },
+            "slots": [],
+            "entry": true,
+            "collapsed": false,
+            "values": {},
+            "groupId": "72224f1f-791a-4257-8b25-e4cf8bea13c9",
+            "functionDefaults": {}
+          },
+          {
+            "id": "a28be63a-b5f0-456a-a035-a7d14b7147a8",
+            "type": "check",
+            "name": "敌意 · 检查",
+            "x": 310,
+            "y": 30,
+            "priority": 2,
+            "mode": "all",
+            "conditions": [
+              {
+                "ref": "player.sanity",
+                "op": "<",
+                "right": "number",
+                "value": 40,
+                "source": "actor",
+                "rightSource": "self"
+              }
+            ]
+          },
+          {
+            "id": "2a1e8d0d-65c1-45d5-b3cb-31ba7ef917c5",
+            "type": "object",
+            "name": "敌意 · 对象状态",
+            "x": 610,
+            "y": 30,
+            "target": "self",
+            "ref": "player.sanity",
+            "value": 1,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#ffffff",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false,
+            "kind": "entity",
+            "props": {
+              "appearance": "wolf"
+            },
+            "slots": [],
+            "stateName": "敌意",
+            "entry": false,
+            "groupId": "72224f1f-791a-4257-8b25-e4cf8bea13c9",
+            "collapsed": false,
+            "values": {},
+            "functionDefaults": {}
+          },
+          {
+            "id": "dd36eb2f-9395-4730-b5d0-e3caf7c0197b",
+            "type": "check",
+            "name": "其他变化均不满足",
+            "x": 310,
+            "y": 320,
+            "priority": 1,
+            "mode": "all",
+            "conditions": []
+          },
+          {
+            "id": "1d240d9b-2007-40a3-947a-4e591fb12dba",
+            "type": "object",
+            "name": "默认 · 对象状态",
+            "x": 610,
+            "y": 440,
+            "target": "self",
+            "ref": "player.sanity",
+            "value": 1,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#ffffff",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false,
+            "kind": "entity",
+            "props": {
+              "appearance": "villager"
+            },
+            "slots": [],
+            "stateName": "默认",
+            "entry": false,
+            "groupId": "72224f1f-791a-4257-8b25-e4cf8bea13c9",
+            "collapsed": false,
+            "values": {},
+            "functionDefaults": {}
+          },
+          {
+            "id": "19afaa58-d5ed-407d-bc10-d4e6a1c6e5ca",
+            "type": "function",
+            "name": "攻击能力",
+            "ability": "attack",
+            "enabled": true,
+            "x": 20,
+            "y": 80,
+            "parentId": "72224f1f-791a-4257-8b25-e4cf8bea13c9",
+            "params": {
+              "damage": 3
+            }
+          },
+          {
+            "id": "01d11861-8dff-4826-aed8-2367f94ba8f0",
+            "type": "function",
+            "name": "掉落配置",
+            "ability": "loot",
+            "enabled": true,
+            "x": 20,
+            "y": 80,
+            "parentId": "72224f1f-791a-4257-8b25-e4cf8bea13c9",
+            "params": {
+              "drop": "inherit"
+            }
+          },
+          {
+            "id": "1e236b91-a5ed-466b-90e5-0ec97deada0c",
+            "type": "function",
+            "name": "生命",
+            "ability": "health",
+            "enabled": true,
+            "x": 20,
+            "y": 80,
+            "parentId": "72224f1f-791a-4257-8b25-e4cf8bea13c9",
+            "params": {
+              "health": 20
+            }
+          },
+          {
+            "id": "01fe1423-b13f-4524-8a1f-7fb4e352eb66",
+            "type": "function",
+            "name": "攻击能力",
+            "ability": "attack",
+            "enabled": true,
+            "x": 610,
+            "y": 30,
+            "parentId": "2a1e8d0d-65c1-45d5-b3cb-31ba7ef917c5",
+            "params": {
+              "damage": 6
+            }
+          },
+          {
+            "id": "12ff1aa9-6305-4c47-b675-3bc849828004",
+            "type": "function",
+            "name": "掉落配置",
+            "ability": "loot",
+            "enabled": true,
+            "x": 610,
+            "y": 30,
+            "parentId": "2a1e8d0d-65c1-45d5-b3cb-31ba7ef917c5",
+            "params": {
+              "drop": "inherit"
+            }
+          },
+          {
+            "id": "d8abe055-c6ba-4077-b84f-375179b5b98c",
+            "type": "function",
+            "name": "生命",
+            "ability": "health",
+            "enabled": true,
+            "x": 610,
+            "y": 30,
+            "parentId": "2a1e8d0d-65c1-45d5-b3cb-31ba7ef917c5",
+            "params": {
+              "health": 20
+            }
+          },
+          {
+            "id": "40e7058b-cc07-4204-8258-91ccb9575cc1",
+            "type": "function",
+            "name": "攻击能力",
+            "ability": "attack",
+            "enabled": true,
+            "x": 610,
+            "y": 440,
+            "parentId": "1d240d9b-2007-40a3-947a-4e591fb12dba",
+            "params": {
+              "damage": 3
+            }
+          },
+          {
+            "id": "44eca7d6-6f81-4c3b-aa62-c6f7c5ff6c9f",
+            "type": "function",
+            "name": "掉落配置",
+            "ability": "loot",
+            "enabled": true,
+            "x": 610,
+            "y": 440,
+            "parentId": "1d240d9b-2007-40a3-947a-4e591fb12dba",
+            "params": {
+              "drop": "inherit"
+            }
+          },
+          {
+            "id": "a26dee28-c899-420b-bf36-60be38300ce5",
+            "type": "function",
+            "name": "生命",
+            "ability": "health",
+            "enabled": true,
+            "x": 610,
+            "y": 440,
+            "parentId": "1d240d9b-2007-40a3-947a-4e591fb12dba",
+            "params": {
+              "health": 20
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "8c125815-3119-46be-b661-d1d69e9c7757",
+            "from": "72224f1f-791a-4257-8b25-e4cf8bea13c9",
+            "to": "a28be63a-b5f0-456a-a035-a7d14b7147a8",
+            "port": "next"
+          },
+          {
+            "id": "be514e5d-33f6-4f29-9d1d-1bb37422eb58",
+            "from": "a28be63a-b5f0-456a-a035-a7d14b7147a8",
+            "to": "2a1e8d0d-65c1-45d5-b3cb-31ba7ef917c5",
+            "port": "yes"
+          },
+          {
+            "id": "182c030b-b07d-4c6a-8bd8-9ac3359e9169",
+            "from": "a28be63a-b5f0-456a-a035-a7d14b7147a8",
+            "to": "dd36eb2f-9395-4730-b5d0-e3caf7c0197b",
+            "port": "no"
+          },
+          {
+            "id": "11e27104-c0fa-4ba1-8182-b947fdf93e50",
+            "from": "dd36eb2f-9395-4730-b5d0-e3caf7c0197b",
+            "to": "1d240d9b-2007-40a3-947a-4e591fb12dba",
+            "port": "yes"
+          },
+          {
+            "id": "dbf751c4-d581-4703-9c18-0c94112d6f87",
+            "from": "72224f1f-791a-4257-8b25-e4cf8bea13c9",
+            "to": "19afaa58-d5ed-407d-bc10-d4e6a1c6e5ca",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "6511ef5c-4bf5-402d-ac08-153799333a01",
+            "from": "72224f1f-791a-4257-8b25-e4cf8bea13c9",
+            "to": "01d11861-8dff-4826-aed8-2367f94ba8f0",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "4afd24ca-1e99-4421-9a41-511bb30dff2e",
+            "from": "72224f1f-791a-4257-8b25-e4cf8bea13c9",
+            "to": "1e236b91-a5ed-466b-90e5-0ec97deada0c",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "8d9d8d56-d28d-4544-b559-c4c13075cbb4",
+            "from": "2a1e8d0d-65c1-45d5-b3cb-31ba7ef917c5",
+            "to": "01fe1423-b13f-4524-8a1f-7fb4e352eb66",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "6df83dd4-ef89-427d-8b36-d51914925192",
+            "from": "2a1e8d0d-65c1-45d5-b3cb-31ba7ef917c5",
+            "to": "12ff1aa9-6305-4c47-b675-3bc849828004",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "29b9b848-e112-47c6-bdc3-e53b861da495",
+            "from": "2a1e8d0d-65c1-45d5-b3cb-31ba7ef917c5",
+            "to": "d8abe055-c6ba-4077-b84f-375179b5b98c",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "2913e6e9-bf42-4d58-90d2-e68871dd9198",
+            "from": "1d240d9b-2007-40a3-947a-4e591fb12dba",
+            "to": "40e7058b-cc07-4204-8258-91ccb9575cc1",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "ae4da024-a34a-4fa5-b3e8-823ea9c56434",
+            "from": "1d240d9b-2007-40a3-947a-4e591fb12dba",
+            "to": "44eca7d6-6f81-4c3b-aa62-c6f7c5ff6c9f",
+            "port": "next",
+            "mount": true
+          },
+          {
+            "id": "b5334a9c-f98d-4117-9164-0b167fcfc839",
+            "from": "1d240d9b-2007-40a3-947a-4e591fb12dba",
+            "to": "a26dee28-c899-420b-bf36-60be38300ce5",
+            "port": "next",
+            "mount": true
+          }
+        ],
+        "camera": {
+          "x": 20,
+          "y": 20,
+          "zoom": 0.72
+        },
+        "values": {},
+        "event": "change",
+        "ownerId": "traveler",
+        "form": "base",
+        "kind": "entity",
+        "sourceLabel": "迷途旅人",
+        "placementOnly": false,
+        "unassignedEvents": [],
+        "inheritBoardId": null
+      },
+      {
+        "id": "710149af-b158-48a3-9d28-3b0f96e8eecf",
+        "name": "全局 · 每天减少理智",
+        "enabled": true,
+        "nodes": [
+          {
+            "id": "80a05535-041e-480c-a8b0-d8ca6098c3a2",
+            "type": "object",
+            "name": "每天减少理智",
+            "x": 20,
+            "y": 100,
+            "kind": "world",
+            "props": {},
+            "slots": [],
+            "entry": true,
+            "collapsed": false,
+            "values": {},
+            "groupId": "80a05535-041e-480c-a8b0-d8ca6098c3a2",
+            "functionDefaults": {}
+          },
+          {
+            "id": "f4c00383-fbe1-450e-961b-152d0238d4b9",
+            "type": "trigger",
+            "name": "每过一个游戏日",
+            "x": 300,
+            "y": 100,
+            "event": "day",
+            "watchMode": "selected",
+            "watches": [],
+            "dimension": "minecraft:the_nether",
+            "ticks": 20
+          },
+          {
+            "id": "7a627cc8-c26f-4a6e-9556-8badd8251040",
+            "type": "check",
+            "name": "触发后的条件",
+            "x": 580,
+            "y": 100,
+            "priority": 10,
+            "mode": "all",
+            "conditions": []
+          },
+          {
+            "id": "a6f8afeb-b3b8-4965-a715-f42dbef1c098",
+            "type": "effect",
+            "name": "玩家 · 理智 · 增减已有值 -1",
+            "x": 900,
+            "y": 40,
+            "effect": "add",
+            "target": "actor",
+            "ref": "player.sanity",
+            "value": -1,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#ffffff",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false
+          }
+        ],
+        "edges": [
+          {
+            "id": "14417132-74b5-446e-9b58-a9d376e76e31",
+            "from": "80a05535-041e-480c-a8b0-d8ca6098c3a2",
+            "to": "f4c00383-fbe1-450e-961b-152d0238d4b9",
+            "port": "next"
+          },
+          {
+            "id": "93a803cb-ac46-46ef-b066-f66b642dcbb3",
+            "from": "f4c00383-fbe1-450e-961b-152d0238d4b9",
+            "to": "7a627cc8-c26f-4a6e-9556-8badd8251040",
+            "port": "next"
+          },
+          {
+            "id": "8ff16905-6189-4e76-9012-4a1298366e75",
+            "from": "7a627cc8-c26f-4a6e-9556-8badd8251040",
+            "to": "a6f8afeb-b3b8-4965-a715-f42dbef1c098",
+            "port": "yes"
+          }
+        ],
+        "camera": {
+          "x": 20,
+          "y": 20,
+          "zoom": 0.72
+        },
+        "values": {},
+        "event": "day",
+        "scope": "all",
+        "grants": {},
+        "kind": "world",
+        "sourceRuleId": "daily"
+      },
+      {
+        "id": "533a32f2-2c3b-40fb-96a5-9d78cb476734",
+        "name": "全局 · 进入地狱给予印记",
+        "enabled": true,
+        "nodes": [
+          {
+            "id": "a2a01640-a48e-42b2-9f37-0ca5c2cb5e58",
+            "type": "object",
+            "name": "进入地狱给予印记",
+            "x": 20,
+            "y": 100,
+            "kind": "world",
+            "props": {},
+            "slots": [],
+            "entry": true,
+            "collapsed": false,
+            "values": {},
+            "groupId": "a2a01640-a48e-42b2-9f37-0ca5c2cb5e58",
+            "functionDefaults": {}
+          },
+          {
+            "id": "f9937251-e749-4e48-ac26-332f12057ec3",
+            "type": "trigger",
+            "name": "进入维度",
+            "x": 300,
+            "y": 100,
+            "event": "enter",
+            "watchMode": "selected",
+            "watches": [],
+            "dimension": "minecraft:the_nether",
+            "ticks": 20
+          },
+          {
+            "id": "d0df3b4f-b2ad-45e0-97c5-46cb9d2fc700",
+            "type": "check",
+            "name": "触发后的条件",
+            "x": 580,
+            "y": 100,
+            "priority": 10,
+            "mode": "all",
+            "conditions": []
+          },
+          {
+            "id": "36369e69-1f53-4099-9512-c371db01cd29",
+            "type": "effect",
+            "name": "玩家 · 地狱印记 · 首次给予 1",
+            "x": 900,
+            "y": 40,
+            "effect": "grant",
+            "target": "actor",
+            "ref": "player.nether",
+            "value": 1,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#ffffff",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false
+          }
+        ],
+        "edges": [
+          {
+            "id": "f566cd25-d674-45bb-8016-670d1b13c4a6",
+            "from": "a2a01640-a48e-42b2-9f37-0ca5c2cb5e58",
+            "to": "f9937251-e749-4e48-ac26-332f12057ec3",
+            "port": "next"
+          },
+          {
+            "id": "324bba88-6eea-44e0-8c3d-68997c8dd397",
+            "from": "f9937251-e749-4e48-ac26-332f12057ec3",
+            "to": "d0df3b4f-b2ad-45e0-97c5-46cb9d2fc700",
+            "port": "next"
+          },
+          {
+            "id": "7bc8a446-e2ef-4aec-b805-5ba2de15654b",
+            "from": "d0df3b4f-b2ad-45e0-97c5-46cb9d2fc700",
+            "to": "36369e69-1f53-4099-9512-c371db01cd29",
+            "port": "yes"
+          }
+        ],
+        "camera": {
+          "x": 20,
+          "y": 20,
+          "zoom": 0.72
+        },
+        "values": {},
+        "event": "enter",
+        "scope": "event",
+        "grants": {},
+        "kind": "world",
+        "sourceRuleId": "enter"
+      },
+      {
+        "id": "080f8801-0937-46d6-aacb-64e0c0710921",
+        "name": "全局 · 离开地狱收回临时印记",
+        "enabled": true,
+        "nodes": [
+          {
+            "id": "4db2ad44-64be-4c71-ba0e-15cf342f6295",
+            "type": "object",
+            "name": "离开地狱收回临时印记",
+            "x": 20,
+            "y": 100,
+            "kind": "world",
+            "props": {},
+            "slots": [],
+            "entry": true,
+            "collapsed": false,
+            "values": {},
+            "groupId": "4db2ad44-64be-4c71-ba0e-15cf342f6295",
+            "functionDefaults": {}
+          },
+          {
+            "id": "2951e67c-d045-4c3c-915a-2e7d0989ba33",
+            "type": "trigger",
+            "name": "离开维度",
+            "x": 300,
+            "y": 100,
+            "event": "leave",
+            "watchMode": "selected",
+            "watches": [],
+            "dimension": "minecraft:the_nether",
+            "ticks": 20
+          },
+          {
+            "id": "4f0ded67-28cc-4330-ad30-8a639dd5ac2c",
+            "type": "check",
+            "name": "触发后的条件",
+            "x": 580,
+            "y": 100,
+            "priority": 10,
+            "mode": "all",
+            "conditions": []
+          },
+          {
+            "id": "db91afea-6884-494f-8391-9e992d9d3f78",
+            "type": "effect",
+            "name": "玩家 · 地狱印记 · 收回本次入境给予",
+            "x": 900,
+            "y": 40,
+            "effect": "revoke",
+            "target": "actor",
+            "ref": "player.nether",
+            "value": 0,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#ffffff",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false
+          }
+        ],
+        "edges": [
+          {
+            "id": "9003d515-7ece-44b9-b85d-78ef38911e6b",
+            "from": "4db2ad44-64be-4c71-ba0e-15cf342f6295",
+            "to": "2951e67c-d045-4c3c-915a-2e7d0989ba33",
+            "port": "next"
+          },
+          {
+            "id": "b6e63369-6e33-44da-b707-96094df3fc82",
+            "from": "2951e67c-d045-4c3c-915a-2e7d0989ba33",
+            "to": "4f0ded67-28cc-4330-ad30-8a639dd5ac2c",
+            "port": "next"
+          },
+          {
+            "id": "2330e369-786e-41a0-8843-067884d3d11c",
+            "from": "4f0ded67-28cc-4330-ad30-8a639dd5ac2c",
+            "to": "db91afea-6884-494f-8391-9e992d9d3f78",
+            "port": "yes"
+          }
+        ],
+        "camera": {
+          "x": 20,
+          "y": 20,
+          "zoom": 0.72
+        },
+        "values": {},
+        "event": "leave",
+        "scope": "event",
+        "grants": {},
+        "kind": "world",
+        "sourceRuleId": "leave"
+      },
+      {
+        "id": "41f18021-bc4f-42b0-a3c0-c947350f6ca4",
+        "name": "玩家 · 他人显示 · 数值与轮廓",
+        "enabled": true,
+        "nodes": [
+          {
+            "id": "1fdf6853-6166-4bdf-8efc-2b7b12e1ceec",
+            "type": "object",
+            "name": "他人显示 · 数值与轮廓",
+            "x": 20,
+            "y": 100,
+            "kind": "player",
+            "props": {},
+            "slots": [],
+            "entry": true,
+            "collapsed": false,
+            "values": {},
+            "groupId": "1fdf6853-6166-4bdf-8efc-2b7b12e1ceec",
+            "functionDefaults": {}
+          },
+          {
+            "id": "7186c706-b2dd-4ac9-9785-1bb15bc5c655",
+            "type": "trigger",
+            "name": "相关数值改变",
+            "x": 280,
+            "y": 100,
+            "event": "change",
+            "watchMode": "selected",
+            "watches": [
+              {
+                "source": "observer",
+                "ref": "player.sight"
+              },
+              {
+                "source": "target",
+                "ref": "player.sanity"
+              }
+            ]
+          },
+          {
+            "id": "46ad61bc-ee8b-4c3c-a9e0-08bb44b76646",
+            "type": "check",
+            "name": "观看者资格",
+            "x": 560,
+            "y": 100,
+            "priority": 10,
+            "mode": "all",
+            "conditions": [
+              {
+                "ref": "player.sight",
+                "op": "has",
+                "right": "number",
+                "value": 0,
+                "source": "observer",
+                "rightSource": "self"
+              }
+            ]
+          },
+          {
+            "id": "08df326d-30bd-4cf2-826f-48d13a491555",
+            "type": "check",
+            "name": "低值显示（示例） · 检查",
+            "x": 860,
+            "y": 30,
+            "priority": 3,
+            "mode": "all",
+            "conditions": [
+              {
+                "ref": "player.sanity",
+                "op": "<",
+                "right": "number",
+                "value": 35,
+                "source": "target",
+                "rightSource": "self"
+              }
+            ]
+          },
+          {
+            "id": "a2fb846b-906a-4040-9955-741802957684",
+            "type": "effect",
+            "name": "低值显示（示例） · 轮廓",
+            "x": 1160,
+            "y": 30,
+            "effect": "glow",
+            "target": "target",
+            "ref": "player.sanity",
+            "value": 1,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#ed6262",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false
+          },
+          {
+            "id": "cf3a16fb-825a-4161-98a7-df2f9264863e",
+            "type": "effect",
+            "name": "低值显示（示例） · 显示数值",
+            "x": 1440,
+            "y": 30,
+            "effect": "value",
+            "target": "target",
+            "ref": "player.sanity",
+            "value": 1,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#ffffff",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false
+          },
+          {
+            "id": "57c63039-50b0-440a-bb9d-5ca9b71dd1ff",
+            "type": "check",
+            "name": "中值显示（示例） · 检查",
+            "x": 860,
+            "y": 290,
+            "priority": 2,
+            "mode": "all",
+            "conditions": [
+              {
+                "ref": "player.sanity",
+                "op": ">=",
+                "right": "number",
+                "value": 35,
+                "source": "target",
+                "rightSource": "self"
+              },
+              {
+                "ref": "player.sanity",
+                "op": "<",
+                "right": "number",
+                "value": 65,
+                "source": "target",
+                "rightSource": "self"
+              }
+            ]
+          },
+          {
+            "id": "1acda987-762a-412c-b60c-9575ab991616",
+            "type": "effect",
+            "name": "中值显示（示例） · 轮廓",
+            "x": 1160,
+            "y": 290,
+            "effect": "glow",
+            "target": "target",
+            "ref": "player.sanity",
+            "value": 1,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#e4b34e",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false
+          },
+          {
+            "id": "830da801-5d5a-4bef-a141-676ad36a9b8e",
+            "type": "effect",
+            "name": "中值显示（示例） · 显示数值",
+            "x": 1440,
+            "y": 290,
+            "effect": "value",
+            "target": "target",
+            "ref": "player.sanity",
+            "value": 1,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#ffffff",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false
+          },
+          {
+            "id": "d0c96145-2df8-4224-9ec8-095359a38faa",
+            "type": "check",
+            "name": "默认显示 · 检查",
+            "x": 860,
+            "y": 550,
+            "priority": 1,
+            "mode": "all",
+            "conditions": []
+          },
+          {
+            "id": "694f26ef-2204-4012-9dd0-a92d27969570",
+            "type": "effect",
+            "name": "默认显示 · 轮廓",
+            "x": 1160,
+            "y": 550,
+            "effect": "glow",
+            "target": "target",
+            "ref": "player.sanity",
+            "value": 1,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#45b8a2",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false
+          },
+          {
+            "id": "a77f3dfe-cd65-4379-b994-f3d260141ec8",
+            "type": "effect",
+            "name": "默认显示 · 显示数值",
+            "x": 1440,
+            "y": 550,
+            "effect": "value",
+            "target": "target",
+            "ref": "player.sanity",
+            "value": 1,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#ffffff",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false
+          }
+        ],
+        "edges": [
+          {
+            "id": "152f7ec8-116b-47de-9394-cf5aaa148228",
+            "from": "1fdf6853-6166-4bdf-8efc-2b7b12e1ceec",
+            "to": "7186c706-b2dd-4ac9-9785-1bb15bc5c655",
+            "port": "next"
+          },
+          {
+            "id": "5d6f8dd6-7d44-41db-b7d2-311644763b02",
+            "from": "7186c706-b2dd-4ac9-9785-1bb15bc5c655",
+            "to": "46ad61bc-ee8b-4c3c-a9e0-08bb44b76646",
+            "port": "next"
+          },
+          {
+            "id": "b2b6f014-a634-4ed3-8363-b36ba6db6f2a",
+            "from": "46ad61bc-ee8b-4c3c-a9e0-08bb44b76646",
+            "to": "08df326d-30bd-4cf2-826f-48d13a491555",
+            "port": "yes"
+          },
+          {
+            "id": "7fff9461-4375-483b-8542-23309fd5133a",
+            "from": "08df326d-30bd-4cf2-826f-48d13a491555",
+            "to": "a2fb846b-906a-4040-9955-741802957684",
+            "port": "yes"
+          },
+          {
+            "id": "ed37dd11-0f7d-4df9-84ab-40e45648c28c",
+            "from": "08df326d-30bd-4cf2-826f-48d13a491555",
+            "to": "cf3a16fb-825a-4161-98a7-df2f9264863e",
+            "port": "yes"
+          },
+          {
+            "id": "7b32f7ed-d239-40ed-87c6-1c3ef2bf7885",
+            "from": "08df326d-30bd-4cf2-826f-48d13a491555",
+            "to": "57c63039-50b0-440a-bb9d-5ca9b71dd1ff",
+            "port": "no"
+          },
+          {
+            "id": "672ff725-4166-4521-b0a1-7a499066159b",
+            "from": "57c63039-50b0-440a-bb9d-5ca9b71dd1ff",
+            "to": "1acda987-762a-412c-b60c-9575ab991616",
+            "port": "yes"
+          },
+          {
+            "id": "9e8d60ca-1d92-4e30-bef9-1c2670dc9f30",
+            "from": "57c63039-50b0-440a-bb9d-5ca9b71dd1ff",
+            "to": "830da801-5d5a-4bef-a141-676ad36a9b8e",
+            "port": "yes"
+          },
+          {
+            "id": "08cd2c21-dbe9-4e1c-a28b-9c9b2243b7a0",
+            "from": "57c63039-50b0-440a-bb9d-5ca9b71dd1ff",
+            "to": "d0c96145-2df8-4224-9ec8-095359a38faa",
+            "port": "no"
+          },
+          {
+            "id": "eb5d0a5c-86ae-4a0d-9e30-05c2227510d0",
+            "from": "d0c96145-2df8-4224-9ec8-095359a38faa",
+            "to": "694f26ef-2204-4012-9dd0-a92d27969570",
+            "port": "yes"
+          },
+          {
+            "id": "1902aa44-5846-4146-add5-0713efa6fe2d",
+            "from": "d0c96145-2df8-4224-9ec8-095359a38faa",
+            "to": "a77f3dfe-cd65-4379-b994-f3d260141ec8",
+            "port": "yes"
+          }
+        ],
+        "camera": {
+          "x": 20,
+          "y": 20,
+          "zoom": 0.72
+        },
+        "values": {},
+        "event": "change",
+        "kind": "player",
+        "sourcePlayerRuleId": "sight"
+      },
+      {
+        "id": "6d80719f-bdad-48b0-994f-6c2488a9e9b9",
+        "name": "玩家 · 力量属性 · 力量效果",
+        "enabled": true,
+        "nodes": [
+          {
+            "id": "947c114e-9ef5-4a99-8401-e713557b7085",
+            "type": "object",
+            "name": "力量属性 · 力量效果",
+            "x": 20,
+            "y": 100,
+            "kind": "player",
+            "props": {},
+            "slots": [],
+            "entry": true,
+            "collapsed": false,
+            "values": {},
+            "groupId": "947c114e-9ef5-4a99-8401-e713557b7085",
+            "functionDefaults": {}
+          },
+          {
+            "id": "ea3f2c8d-acc0-4613-9e2c-acc380f5cb17",
+            "type": "trigger",
+            "name": "相关数值改变",
+            "x": 280,
+            "y": 100,
+            "event": "change",
+            "watchMode": "selected",
+            "watches": [
+              {
+                "source": "target",
+                "ref": "player.power"
+              }
+            ]
+          },
+          {
+            "id": "d3bcf4f6-a360-4df4-9abb-4bccf463b3ea",
+            "type": "check",
+            "name": "效果接收者条件",
+            "x": 560,
+            "y": 100,
+            "priority": 10,
+            "mode": "all",
+            "conditions": [
+              {
+                "ref": "player.power",
+                "op": "has",
+                "right": "number",
+                "value": 0,
+                "source": "target",
+                "rightSource": "self"
+              }
+            ]
+          },
+          {
+            "id": "23761653-927b-4072-9a13-c34209747d9d",
+            "type": "effect",
+            "name": "给予状态效果",
+            "x": 860,
+            "y": 100,
+            "effect": "status",
+            "target": "target",
+            "ref": "player.sanity",
+            "value": 1,
+            "text": "minecraft:strength",
+            "enabled": true,
+            "color": "#ffffff",
+            "audience": "observer",
+            "range": "loaded",
+            "distance": 32,
+            "requireSight": false
+          }
+        ],
+        "edges": [
+          {
+            "id": "e2a3ca99-ed77-4d77-97d3-4f717590ada4",
+            "from": "947c114e-9ef5-4a99-8401-e713557b7085",
+            "to": "ea3f2c8d-acc0-4613-9e2c-acc380f5cb17",
+            "port": "next"
+          },
+          {
+            "id": "21c06082-78c5-4efb-8dba-597adbc45238",
+            "from": "ea3f2c8d-acc0-4613-9e2c-acc380f5cb17",
+            "to": "d3bcf4f6-a360-4df4-9abb-4bccf463b3ea",
+            "port": "next"
+          },
+          {
+            "id": "a37b5150-b783-4ec9-8b15-66c2bf4c60c2",
+            "from": "d3bcf4f6-a360-4df4-9abb-4bccf463b3ea",
+            "to": "23761653-927b-4072-9a13-c34209747d9d",
+            "port": "yes"
+          }
+        ],
+        "camera": {
+          "x": 20,
+          "y": 20,
+          "zoom": 0.72
+        },
+        "values": {},
+        "event": "change",
+        "kind": "player",
+        "sourcePlayerRuleId": "power"
+      }
+    ],
+    "schemaVersion": 1
+  }
+}

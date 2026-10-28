@@ -1,0 +1,22 @@
+.gradle/
+build/
+bin/
+run/
+run-*/
+run-client2/
+run-entity-test/
+out/
+*.log
+logs/
+**/logs/
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local temporary launchers and scripts
+*.bat
+!gradlew.bat

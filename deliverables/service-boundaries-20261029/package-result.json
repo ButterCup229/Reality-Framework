@@ -1,0 +1,9 @@
+{
+  "timestamp": "2026-10-29T02:59:40.0881986+08:00",
+  "status": "packaged",
+  "backup": "D:/Codex/恐怖mod/deliverables/service-boundaries-20261029/before/deliverables/reality framework.jar",
+  "beforeSha256": "e237123550853fe0da0de816f1a39350569a0dbb5ea3aceb46505f2d7e53562d",
+  "target": "D:/Codex/恐怖mod/deliverables/reality framework.jar",
+  "sha256": "30ad0e2eff99f261d94ea8620ab6ec9a03b987ac4222fe366ba64db7460f29c2",
+  "source": "D:\\Codex\\恐怖mod\\reality-framework-next\\versions\\neoforge-1.21.1\\build\\libs\\neoforge-1.21.1-0.1.0.jar"
+}

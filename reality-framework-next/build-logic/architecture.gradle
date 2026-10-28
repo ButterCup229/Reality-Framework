@@ -1,0 +1,64 @@
+import groovy.json.JsonSlurper
+
+// These checks are part of build, not an optional audit command.
+tasks.register('verifyArchitectureBoundaries') {
+    def roots = [core: 'core/src/main/java', common: 'common/src/main/java', worker: 'script-worker/src/main/java']
+    roots.values().each { inputs.files(fileTree(it) { include '**/*.java' }) }
+    doLast {
+        roots.each { layer, directory ->
+            fileTree(directory).matching { include '**/*.java' }.each { source ->
+                // Include qualified references in method bodies, not just import declarations.
+                def code = source.getText('UTF-8').replaceAll(/(?s)\/\*.*?\*\//, '').replaceAll(/(?m)\/\/.*$/, '')
+                code.readLines().each { line ->
+                    boolean platform = line =~ /\b(net\.minecraft|net\.neoforged|com\.mojang|com\.reality\.neoforge)\./
+                    boolean inverted = layer == 'core' && line =~ /\b(com\.google\.gson|com\.reality\.(common|scriptworker)|org\.graalvm)\./
+                    boolean workerCoupling = layer == 'worker' && line =~ /\bcom\.reality\.(core|common|neoforge)\./
+                    if (platform || inverted || workerCoupling) throw new GradleException("Architecture boundary: ${source}: ${line}")
+                }
+            }
+        }
+    }
+}
+tasks.named('check') { dependsOn tasks.named('verifyArchitectureBoundaries') }
+
+tasks.register('testFeatureModuleGuard', Exec) {
+    commandLine 'node', 'tools/verify-feature-modules-test.cjs'
+}
+tasks.register('verifyFeatureModules', Exec) {
+    dependsOn tasks.named('testFeatureModuleGuard')
+    commandLine 'node', 'tools/verify-feature-modules.cjs'
+}
+tasks.named('check') { dependsOn tasks.named('verifyFeatureModules') }
+
+def ui = file('../creator-ui-prototype')
+def manifestFile = new File(ui, 'ui-modules.json')
+def manifest = new JsonSlurper().parse(manifestFile)
+def sources = [manifest.entry] + manifest.engines + manifest.authoring + manifest.sections.values() + manifest.styles + manifest.support
+tasks.register('testCreatorUi', Exec) {
+    inputs.files(fileTree(ui) { include '*-test.cjs', '*.js', '*.cjs', '*.json', 'graph/*.cjs', 'features/**/*.js', 'features/**/*.cjs', 'features/**/*.json', 'features/**/*.css'; exclude 'node_modules/**' })
+    inputs.files(file('tools/test-editor.cjs'), new File(ui, 'editor-host-template.html'), file('common/src/main/java/com/reality/common/creator/editor/EditorDocumentFormat.java'))
+    def report = layout.buildDirectory.file('editor-tests/summary.json')
+    outputs.file(report)
+    commandLine 'node', 'tools/test-editor.cjs', '--report', report.get().asFile.absolutePath
+}
+tasks.named('check') { dependsOn tasks.named('testCreatorUi') }
+tasks.register('buildCreatorUi', Exec) {
+    inputs.file(manifestFile)
+    inputs.files(sources.collect { new File(ui, it.toString()) })
+    outputs.files(new File(ui, 'index.html'), new File(ui, 'studio-generated.html'))
+    workingDir ui
+    commandLine 'node', 'build-ui.cjs'
+}
+tasks.register('bundleExternalEditor', Exec) {
+    dependsOn tasks.named('buildCreatorUi')
+    inputs.file(new File(ui, 'index.html'))
+    inputs.files(file('tools/bundle-external-editor.cjs'), file('tools/editor-runtime-diagnostics.cjs'))
+    outputs.file(file('versions/neoforge-1.21.1/src/main/resources/assets/reality/editor/index.html'))
+    commandLine 'node', 'tools/bundle-external-editor.cjs'
+}
+project(':versions:neoforge-1.21.1').tasks.named('processResources') {
+    dependsOn rootProject.tasks.named('bundleExternalEditor')
+}
+project(':versions:neoforge-1.21.1').tasks.named('check') {
+    dependsOn rootProject.tasks.named('verifyArchitectureBoundaries'), rootProject.tasks.named('verifyFeatureModules'), rootProject.tasks.named('testCreatorUi')
+}

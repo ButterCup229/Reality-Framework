@@ -1,0 +1,20 @@
+{
+  "status": "passed",
+  "checkedAt": "2026-10-29T03:01:10.3007415+08:00",
+  "sourceFilesVerified": 2115,
+  "artifacts": [
+    {
+      "path": "D:\\Codex\\恐怖mod\\reality-framework-next\\versions\\neoforge-1.21.1\\build\\libs\\neoforge-1.21.1-0.1.0.jar",
+      "sha256": "30ad0e2eff99f261d94ea8620ab6ec9a03b987ac4222fe366ba64db7460f29c2"
+    },
+    {
+      "path": "D:/Codex/恐怖mod/deliverables/reality framework.jar",
+      "sha256": "30ad0e2eff99f261d94ea8620ab6ec9a03b987ac4222fe366ba64db7460f29c2"
+    },
+    {
+      "path": "G:/Games/MC/.minecraft/versions/深空孤舰-建筑精修-v4/mods/reality framework.jar",
+      "sha256": "30ad0e2eff99f261d94ea8620ab6ec9a03b987ac4222fe366ba64db7460f29c2"
+    }
+  ],
+  "sourceDrift": []
+}

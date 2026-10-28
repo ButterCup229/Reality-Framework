@@ -1,0 +1,8 @@
+// Keep this targeted batch separate from earlier timing evidence.
+allprojects {
+    tasks.withType(Test).configureEach {
+        binaryResultsDirectory = layout.buildDirectory.dir('test-results/peek-render-20261007/binary')
+        reports.junitXml.outputLocation = layout.buildDirectory.dir('test-results/peek-render-20261007')
+        reports.html.outputLocation = layout.buildDirectory.dir('reports/tests/peek-render-20261007')
+    }
+}

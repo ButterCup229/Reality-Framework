@@ -1,0 +1,46 @@
+const assert=require('node:assert/strict'),path=require('node:path'),{pathToFileURL}=require('node:url');
+const {chromium}=require(process.env.REALITY_PLAYWRIGHT||'C:/Users/13651/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+(async()=>{
+  const browser=await chromium.launch({headless:true,channel:'msedge'});
+  try{
+    const context=await browser.newContext({viewport:{width:1650,height:1150}});await context.route(/^https?:\/\//,r=>r.abort());
+    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.stack||e.message));
+    await page.goto(pathToFileURL(path.join(__dirname,'index.html')).href);
+    const ui=page.frameLocator('#codex-visualization'),frame=()=>page.frames().find(f=>f.parentFrame());
+    const state=async()=>{const f=frame();try{await f.waitForFunction(()=>window.openai?.widgetState?.privateContent?.studio,{},{timeout:10000});}catch(error){console.error('Save diagnostic:',await ui.locator('#rf-status').textContent(),errors);throw error;}return f.evaluate(()=>window.openai.widgetState.privateContent.studio);};
+    await ui.locator('[data-c-nav=library]').last().click();await ui.locator('[data-c-new-content=library]').click();
+    await ui.locator('#rf-new-kind').selectOption('item');await ui.locator('#rf-new-name').fill('素材时间窗联调');await ui.locator('#rf-create-confirm').click();
+    let s=await state();const boardId=s.canvas.boardId,rootId=s.canvas.boards.find(b=>b.id===boardId).nodes.find(n=>n.type==='object').id;
+    await ui.locator(`[data-c-select="${rootId}"]`).click();await ui.locator(`[data-asset-library="${rootId}"]`).click();
+    const encoded=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=4;c.height=4;const x=c.getContext('2d');x.fillStyle='rgba(220,30,90,.5)';x.fillRect(0,0,2,4);return c.toDataURL('image/webp',1).split(',')[1];});
+    await ui.locator('#rf-asset-files').setInputFiles({name:'transparent.webp',mimeType:'image/webp',buffer:Buffer.from(encoded,'base64')});
+    await ui.locator('#rf-asset-message').filter({hasText:'1 份 WebP 已转为 PNG／帧图集'}).waitFor();
+    s=await state();const asset=s.assets.find(a=>a.name==='transparent.png');assert.ok(asset);assert.match(asset.data,/^data:image\/png;base64,/);
+    await ui.locator(`[data-asset-use="${asset.id}"]`).click();await ui.locator('#rf-save').click();await page.reload();
+    await ui.locator('#rf-canvas-stage').waitFor();s=await state();assert.equal(s.canvas.boards.find(b=>b.id===boardId).nodes.find(n=>n.id===rootId).props.textureAsset,asset.id);
+    await ui.locator(`[data-c-select="${rootId}"]`).click();
+    await ui.locator('#rf-c-inspector img[src^="data:image/png;base64,"]').first().waitFor();
+    const stage=await ui.locator('#rf-canvas-stage').boundingBox();await page.mouse.click(stage.x+stage.width-6,stage.y+stage.height-6,{button:'right'});
+    await ui.locator('[data-c-menu="add:trigger"]').click();await ui.locator('[data-c-field=event]').selectOption('eat');
+    await ui.locator('[data-c-trigger-add=timer]').click();await ui.locator('[data-c-trigger-param=mode]').waitFor();
+    assert.equal(await ui.locator('[data-c-trigger-param=mode]').inputValue(),'delay');
+    assert.equal(await ui.locator('[data-c-window-param=startTick]').inputValue(),'0');assert.equal(await ui.locator('[data-c-window-param=endTick]').inputValue(),'23999');
+    assert.equal(await ui.locator('[data-c-window-param=enabled]').isChecked(),false);
+    assert.match(await ui.locator('#rf-c-inspector').textContent(),/时段不是经过时间，也不是等待时长/);
+    await page.mouse.click(stage.x+stage.width-6,stage.y+stage.height-6,{button:'right'});
+    await ui.locator('[data-c-menu="add:effect"]').click();
+    assert.equal(await ui.locator('[data-c-field=effect]').inputValue(),'glow');
+    assert.equal(await ui.locator('[data-c-field=color]').inputValue(),'#ffffff');
+    assert.match(await ui.locator('#rf-c-inspector').textContent(),/原版轮廓发光/);
+    assert.equal(await ui.locator('[data-c-field=ref]').count(),0,'threshold belongs to a check card, not the glow output');
+    await ui.locator('[data-c-field=color]').fill('#12ab34');
+    await ui.locator('[data-c-field=requireSight]').check();
+    await ui.locator('#rf-save').click();await page.reload();
+    await ui.locator('#rf-canvas-stage').waitFor();s=await state();
+    const glow=s.canvas.boards.find(b=>b.id===boardId).nodes.find(n=>n.type==='effect');
+    assert.equal(glow.color,'#12ab34');assert.equal(glow.requireSight,true);assert.equal(glow.enabled,true);
+    await ui.locator(`[data-c-select="${glow.id}"]`).click();
+    assert.equal(await ui.locator('[data-c-field=color]').inputValue(),'#12ab34');assert.deepEqual(errors,[]);
+    console.log('PASS built standalone editor: library, WebP import/PNG preview/persistence, independent daily window and event delay, editable vanilla-white glow/color/occlusion persistence with separate checks, no page errors');
+  }finally{await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});

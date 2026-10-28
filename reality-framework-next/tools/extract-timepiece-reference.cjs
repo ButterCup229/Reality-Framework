@@ -1,0 +1,11 @@
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
+const {chromium}=require(path.join(process.env.USERPROFILE,'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));
+const dir=path.resolve(__dirname,'../evidence/timepiece-v3/references'),out=path.join(dir,'video-frames');fs.mkdirSync(out,{recursive:true});
+const video=fs.readFileSync(path.join(dir,'gameplay-reference.mp4'));
+const server=http.createServer((q,r)=>{if(q.url==='/v.mp4'){const m=/bytes=(\d+)-(\d*)/.exec(q.headers.range||'');if(m){let start=+m[1],end=m[2]?+m[2]:video.length-1;r.writeHead(206,{'Content-Type':'video/mp4','Content-Length':end-start+1,'Content-Range':`bytes ${start}-${end}/${video.length}`,'Accept-Ranges':'bytes'});r.end(video.subarray(start,end+1));}else{r.writeHead(200,{'Content-Type':'video/mp4','Content-Length':video.length,'Accept-Ranges':'bytes'});r.end(video);}}else{r.writeHead(200,{'Content-Type':'text/html'});r.end('<video id="v" src="/v.mp4" preload="auto" muted></video><canvas id="c"></canvas>')}});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;
+try{browser=await chromium.launch({headless:true,channel:'msedge'});const page=await browser.newPage();await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>document.getElementById('v').readyState>=2);
+console.log(await page.evaluate(()=>({duration:v.duration,width:v.videoWidth,height:v.videoHeight})));
+const times=process.argv.length>2?JSON.parse(process.argv[2]):Array.from({length:33},(_,i)=>i);
+for(const t of times){const data=await page.evaluate(async t=>{if(Math.abs(v.currentTime-t)>.001){const p=new Promise(r=>v.addEventListener('seeked',r,{once:true}));v.currentTime=t;await p;}await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);return c.toDataURL('image/png').split(',')[1]},t);fs.writeFileSync(path.join(out,t.toFixed(3)+'.png'),Buffer.from(data,'base64'));}
+console.log('Extracted '+times.length+' frames');}finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),bounds=require('./features/variables/variable-bounds.cjs');
+const definition={initial:5,min:0,max:10};
+bounds.validate(definition);
+assert.equal(bounds.clamp(definition,-1),0);
+assert.equal(bounds.clamp(definition,50),10);
+assert.equal(bounds.clamp(definition,Infinity),10);
+assert.equal(bounds.clamp(definition,NaN),5);
+assert.equal(bounds.clamp({initial:0,min:-5},1e100),1e100);
+assert.equal(bounds.clamp({initial:0,max:5},-1e100),-1e100);
+assert.equal(bounds.clamp({initial:0,min:null,max:null},2.5),2.5);
+assert.throws(()=>bounds.clamp({initial:0},Infinity),/存储/);
+for(const v of [{initial:0,min:1,max:1},{initial:0,min:2,max:1},{initial:0,max:-1},{initial:0,min:'1'},{initial:0,max:Infinity}])assert.throws(()=>bounds.validate(v));
+console.log('VARIABLE_BOUNDS_PASS optional sides, clamp, finite limits, invalid range/default rejection');

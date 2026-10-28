@@ -1,0 +1,21 @@
+// Offline build tool only. Does not start Minecraft or add classes to the mod JAR.
+allprojects { p ->
+    if (p.path == ':versions:neoforge-1.21.1') {
+        p.afterEvaluate {
+            def output = p.layout.buildDirectory.dir('entity-preview-tool')
+            def compile = p.tasks.register('compileEntityPreviewTool', JavaCompile) {
+                source p.rootProject.file('tools/entity-preview/ExportEntityModels.java')
+                classpath = p.sourceSets.main.compileClasspath
+                destinationDirectory = output
+                options.encoding = 'UTF-8'
+            }
+            p.tasks.register('exportEntityPreviewModels', JavaExec) {
+                dependsOn compile
+                classpath = p.files(output) + p.sourceSets.main.runtimeClasspath
+                mainClass = 'ExportEntityModels'
+                args p.rootProject.file('../creator-ui-prototype/entity-models.json').absolutePath
+                systemProperty 'java.awt.headless', 'true'
+            }
+        }
+    }
+}

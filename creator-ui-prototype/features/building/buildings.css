@@ -1,0 +1,40 @@
+#rf-studio-preview.rf-buildings .rf-shell{grid-template-columns:165px minmax(340px,1fr) 310px}
+#rf-studio-preview.rf-buildings .rf-main{padding:14px;min-width:0}
+#rf-studio-preview.rf-buildings .rf-shell>.rf-inspector{max-height:calc(100vh - 90px);overflow:auto}
+#rf-studio-preview .rf-b-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+#rf-studio-preview .rf-b-heading h2{margin:3px 0;font-size:18px}
+#rf-studio-preview .rf-b-toolbar-main,#rf-studio-preview .rf-b-game-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:9px}
+#rf-studio-preview .rf-b-toolbar-main>select{width:auto;max-width:200px;min-width:110px}
+#rf-studio-preview .rf-b-toolbar-spacer{flex:1}
+#rf-studio-preview .rf-b-toolbar-main button,#rf-studio-preview .rf-b-game-actions button{padding:6px 9px;font-size:11px}
+#rf-studio-preview .rf-b-game-actions .rf-secondary{margin-left:auto;font-size:11px;color:var(--rf-muted)}
+#rf-studio-preview #rf-b-zoom{font-size:11px;min-width:34px;text-align:center}
+#rf-studio-preview #rf-b-canvas-stage{height:clamp(480px,calc(100vh - 300px),780px)}
+#rf-studio-preview #rf-b-transform{position:absolute;left:0;top:0;transform-origin:0 0;width:0;height:0}
+#rf-studio-preview #rf-b-wires{position:absolute;left:0;top:0;width:1px;max-width:none;height:1px;overflow:visible;pointer-events:none;z-index:1}
+#rf-studio-preview .rf-b-card{z-index:2}
+#rf-studio-preview #rf-b-wires path{fill:none;stroke:var(--rf-accent);stroke-opacity:.45;stroke-width:2}
+#rf-studio-preview #rf-b-wires .selected,#rf-studio-preview #rf-b-wires .rf-b-wire-preview{stroke-opacity:1;stroke-width:3}
+#rf-studio-preview #rf-b-wires .rf-b-wire-hit{stroke:transparent;stroke-width:14;pointer-events:stroke;cursor:pointer}
+#rf-studio-preview #rf-b-wires .rf-b-wire-end{fill:var(--rf-accent);stroke:var(--rf-panel);stroke-width:2;pointer-events:all;cursor:crosshair}
+#rf-studio-preview .rf-b-port{position:absolute;top:29px;width:14px;height:14px;border-radius:50%;padding:0;background:var(--rf-accent);border:2px solid var(--rf-panel);cursor:crosshair;z-index:3}
+#rf-studio-preview .rf-b-in{left:-8px}
+#rf-studio-preview .rf-b-out{right:-8px}
+#rf-studio-preview .rf-b-check{border-color:#b89550}
+#rf-studio-preview .rf-b-card .rf-c-node-body{display:grid;gap:6px;min-height:0;color:var(--rf-muted);font-size:11px;max-height:none;overflow:visible}
+#rf-studio-preview .rf-b-card .rf-c-node-body small{font-size:10px}
+#rf-studio-preview .rf-b-card .rf-c-node-head small{font-size:10px}
+#rf-studio-preview .rf-b-card .rf-c-node-head strong{font-size:13px}
+#rf-studio-preview .rf-b-card-foot{padding:6px 10px;font-size:10px;color:var(--rf-muted);border-top:1px solid var(--rf-line)}
+#rf-studio-preview #rf-b-marquee{position:absolute;pointer-events:none;border:1px solid var(--rf-accent);background:color-mix(in srgb,var(--rf-accent) 13%,transparent)}
+#rf-studio-preview .rf-b-status{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:11px;color:var(--rf-muted);margin-top:10px;overflow-wrap:anywhere}
+#rf-studio-preview .rf-b-error{color:var(--rf-warn)}
+#rf-studio-preview .rf-b-xyz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#rf-studio-preview .rf-b-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#rf-studio-preview .rf-b-notes{margin-top:12px;color:var(--rf-muted);font-size:11px;line-height:1.8}
+#rf-studio-preview .rf-b-notes p{margin-top:10px}
+#rf-studio-preview.rf-buildings #rf-inspector-content{display:block}
+#rf-studio-preview.rf-buildings #rf-inspector-content .rf-section-title{margin:6px 0}
+@media(max-width:1100px){#rf-studio-preview.rf-buildings .rf-shell{grid-template-columns:140px minmax(300px,1fr) 270px}}
+@media(max-width:850px){#rf-studio-preview.rf-buildings .rf-shell{grid-template-columns:130px minmax(0,1fr)}#rf-studio-preview.rf-buildings .rf-shell>.rf-inspector{grid-column:2;max-height:none;border-top:1px solid var(--rf-line)}}
+@media(max-width:550px){#rf-studio-preview.rf-buildings .rf-shell{display:block}#rf-studio-preview .rf-b-heading{align-items:flex-start;flex-direction:column}#rf-studio-preview .rf-b-toolbar-main>select{max-width:none;flex:1}#rf-studio-preview #rf-b-canvas-stage{height:480px}}

@@ -1,0 +1,150 @@
+<div id="rf-studio-preview" aria-label="Reality 创作室交互样稿">
+  <header class="rf-topbar">
+    <div class="rf-brand"><i data-lucide="panels-top-left" aria-hidden="true"></i><strong>Reality 创作室</strong><span class="rf-prototype">独立 UI 样稿</span></div>
+    <div class="rf-actions"><button type="button" data-c-instance="read" data-c-instance-kind="item" class="rf-instance-open">编辑主手这一件</button><button type="button" data-c-instance="read" data-c-instance-kind="block" class="rf-instance-open">编辑准星方块实例</button><button type="button" data-c-instance="read" data-c-instance-kind="entity" class="rf-instance-open">编辑准星生物实例</button><label class="rf-scale">界面 <select id="rf-scale" aria-label="界面大小"><option value="compact">紧凑</option><option value="normal" selected>标准</option><option value="large">宽松</option></select></label><button type="button" id="rf-undo" disabled>撤销</button><button type="button" id="rf-save">保存备份记录</button><button type="button" data-editor-backups>备份记录</button></div>
+  </header>
+  <div class="rf-shell">
+    <aside class="rf-library" aria-label="内容库">
+      <button type="button" data-c-nav="library" class="rf-db-nav">内容库</button>
+      <div id="rf-library-list"></div>
+      <button type="button" data-asset-library="" class="rf-db-nav">素材库 · 材质与模型</button><button type="button" id="rf-database" class="rf-db-nav">数值数据库</button><div id="rf-variable-list" class="rf-db-mini"></div>
+      <section id="rf-building-library-nav" aria-label="建筑库"><button type="button" data-c-nav="building-library" class="rf-db-nav">建筑库</button><div id="rf-building-list"></div></section>
+      <button type="button" id="rf-global" hidden class="rf-db-nav">全局规则</button>
+      <button type="button" id="rf-player-effects" hidden class="rf-db-nav">玩家效果</button>
+      <div class="rf-library-foot">仅编辑样稿数据<br>不连接游戏或 Mod</div>
+    </aside>
+    <main class="rf-main"><div id="rf-load-warning" class="rf-notice" hidden></div><section id="rf-buildings-view" hidden></section><section id="rf-database-view" hidden></section><section id="rf-rules-view" hidden></section><div id="rf-object-view">
+      <div class="rf-object-heading"><div><div class="rf-eyebrow" id="rf-kind-label">物品</div><h2 id="rf-object-title">异变果实</h2></div><span class="rf-id" id="rf-object-id">fruit</span></div>
+      <div id="rf-form-bar" class="rf-form-bar"></div><div id="rf-form-options"></div><div id="rf-legacy-events"></div><section class="rf-states-section" aria-label="外观与能力变化">
+        <div class="rf-section-title"><h3>它有哪些变化？</h3><button type="button" id="rf-add-state">＋ 添加变化</button></div>
+        <div class="rf-rule-caption"><span class="rf-dot"></span>数值改变时重新判断<span>符合条件就切换，否则回到默认</span></div>
+        <div class="rf-state-board" id="rf-state-board" aria-label="变化卡片"></div>
+      </section>
+      <section id="rf-placement-links" class="rf-events-section" hidden></section>
+      <section class="rf-events-section" aria-label="事件与效果">
+        <div class="rf-section-title"><h3 id="rf-events-heading">这个变化发生事情后做什么？</h3><button type="button" id="rf-add-event">＋ 添加事件</button></div>
+        <div id="rf-event-list"></div>
+      </section>
+      <section id="rf-container-editor" class="rf-container-editor" hidden></section><section class="rf-simulator" aria-label="模拟预览">
+        <div class="rf-section-title"><h3><i data-lucide="play" aria-hidden="true"></i>即刻试一试</h3><span class="rf-secondary">只影响这里的预览</span></div>
+        <div class="rf-test-controls" id="rf-test-controls"></div>
+        <div class="rf-preview-line"><div id="rf-preview-art" class="rf-preview-art"></div><div class="rf-preview-description" aria-live="polite"><strong id="rf-preview-name"></strong><span id="rf-preview-reason"></span></div><div class="rf-sim-event"><select id="rf-sim-event" aria-label="当前生效变化的模拟事件"></select><button type="button" id="rf-trigger" class="rf-primary">模拟触发</button></div></div>
+        <div id="rf-container-preview" class="rf-container-preview" hidden></div><div class="rf-test-result" id="rf-test-result" aria-live="polite">样稿模拟 · 不代表游戏内效果</div>
+      </section>
+    </div></main>
+    <aside class="rf-inspector" aria-label="直接编辑选中内容">
+      <div class="rf-inspector-heading"><span id="rf-inspector-type">正在编辑变化</span><span class="rf-secondary">无需离开画布</span></div>
+      <div id="rf-inspector-content"></div>
+    </aside>
+  </div>
+  <details id="rf-diagnostics" class="rf-diagnostics"><summary>诊断 / 报错</summary><textarea id="rf-error-report" readonly rows="6" aria-label="可复制的界面诊断信息"></textarea><button type="button" id="rf-select-report">选中报错文字（然后 Ctrl+C）</button></details>
+  <footer class="rf-status"><span id="rf-status" role="status">交互样稿已就绪</span><span>外观、数值和事件均为示例，可直接修改</span></footer>
+</div>
+<style>
+#rf-studio-preview{--rf-bg:light-dark(#f5f6f8,#1c2025);--rf-panel:light-dark(#ffffff,#252a30);--rf-chrome:light-dark(#eef0f3,#20252b);--rf-text:light-dark(#202830,#e3e8ee);--rf-muted:light-dark(#5d6975,#a4aeb9);--rf-line:light-dark(#dce1e7,#3a434c);--rf-accent:light-dark(#096e65,#73d9c4);--rf-selected:light-dark(#e6f3ef,#263e3b);--rf-button:light-dark(#167767,#aadccc);--rf-button-text:light-dark(#ffffff,#143d33);--rf-warn:light-dark(#9a4524,#f5ba9c);--rf-pad:14px;--rf-font:13px;color-scheme:light dark;color:var(--rf-text);background:var(--rf-bg);font:400 var(--rf-font)/1.5 system-ui,"Microsoft YaHei",sans-serif;border:1px solid var(--rf-line);border-radius:10px;overflow:clip;width:100%;box-sizing:border-box}
+#rf-studio-preview *{box-sizing:border-box}
+#rf-studio-preview [hidden]{display:none!important}
+#rf-studio-preview h2,#rf-studio-preview h3,#rf-studio-preview p{margin:0}
+#rf-studio-preview h2{font-size:21px;font-weight:500;letter-spacing:-.4px}
+#rf-studio-preview h3{font-size:var(--rf-font);font-weight:500;display:flex;align-items:center;gap:7px}
+#rf-studio-preview strong{font-weight:500}
+#rf-studio-preview button,#rf-studio-preview input,#rf-studio-preview select{font:inherit;color:var(--rf-text);min-width:0;max-width:100%}
+#rf-studio-preview button{display:inline-flex;align-items:center;justify-content:center;gap:5px;background:var(--rf-panel);border:1px solid var(--rf-line);border-radius:5px;padding:6px 9px;white-space:normal}
+#rf-studio-preview button:hover:not(:disabled){background:var(--rf-selected);border-color:var(--rf-accent)}
+#rf-studio-preview button:disabled{opacity:.45}
+#rf-studio-preview button.rf-primary{background:var(--rf-button);color:var(--rf-button-text);border-color:transparent}
+#rf-studio-preview input,#rf-studio-preview select{width:100%;background:var(--rf-panel);border:1px solid var(--rf-line);padding:6px 7px;border-radius:4px}
+#rf-studio-preview input[type=checkbox]{width:auto;accent-color:var(--rf-accent)}
+#rf-studio-preview label{display:grid;gap:5px;color:var(--rf-muted);min-width:0}
+#rf-studio-preview label.rf-check{display:flex;align-items:center;gap:8px;color:var(--rf-text)}
+#rf-studio-preview .rf-topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:var(--rf-panel);border-bottom:1px solid var(--rf-line)}
+#rf-studio-preview .rf-brand,#rf-studio-preview .rf-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#rf-studio-preview .rf-brand strong{font-size:15px}
+#rf-studio-preview .rf-prototype{font-size:11px;color:var(--rf-muted);padding:2px 6px;background:var(--rf-chrome);border-radius:4px}
+#rf-studio-preview .rf-scale{display:flex;align-items:center;gap:6px}
+#rf-studio-preview .rf-scale select{width:auto}
+#rf-studio-preview .rf-shell{display:grid;grid-template-columns:145px minmax(0,1fr) 270px;align-items:stretch}
+#rf-studio-preview .rf-library{background:var(--rf-panel);border-right:1px solid var(--rf-line);padding:var(--rf-pad) 10px;min-width:0}
+#rf-studio-preview .rf-section-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+#rf-studio-preview .rf-section-title>button{border-color:transparent;background:transparent;color:var(--rf-accent);padding:3px 1px}
+#rf-studio-preview .rf-category{font-size:11px;color:var(--rf-muted);margin:17px 7px 6px}
+#rf-studio-preview .rf-object-button{width:100%;justify-content:flex-start;text-align:left;border-color:transparent;background:transparent;margin:2px 0;padding:8px;overflow-wrap:anywhere}
+#rf-studio-preview .rf-object-button[aria-pressed=true]{background:var(--rf-selected);color:var(--rf-accent)}
+#rf-studio-preview .rf-var-library{border-top:1px solid var(--rf-line);margin-top:24px;padding-top:13px}
+#rf-studio-preview summary{color:var(--rf-muted)}
+#rf-studio-preview .rf-var-label{font-size:11px;color:var(--rf-muted);margin-top:13px}
+#rf-studio-preview .rf-var-line{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:5px 0}
+#rf-studio-preview .rf-var-line span:last-child{font-size:11px;color:var(--rf-muted)}
+#rf-studio-preview .rf-library-foot{font-size:11px;color:var(--rf-muted);margin:28px 6px 4px;line-height:1.8}
+#rf-studio-preview #rf-create{display:grid;gap:10px;margin:12px 0;padding-bottom:12px;border-bottom:1px solid var(--rf-line)}
+#rf-studio-preview .rf-main{min-width:0;padding:18px var(--rf-pad) 20px}
+#rf-studio-preview .rf-object-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
+#rf-studio-preview .rf-eyebrow{color:var(--rf-muted);font-size:11px;margin-bottom:2px}
+#rf-studio-preview .rf-id{font:11px ui-monospace,monospace;color:var(--rf-muted);overflow-wrap:anywhere}
+#rf-studio-preview .rf-rule-caption{font-size:11px;color:var(--rf-muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+#rf-studio-preview .rf-rule-caption>span:last-child{margin-left:auto}
+#rf-studio-preview .rf-dot{width:6px;height:6px;background:var(--rf-accent);border-radius:50%;display:inline-block}
+#rf-studio-preview .rf-state-board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;position:relative;align-items:start}
+#rf-studio-preview .rf-state-board.rf-lanes{grid-template-columns:1fr}
+#rf-studio-preview .rf-state-node{background:var(--rf-panel);border:1px solid var(--rf-line);border-radius:7px;min-width:0;position:relative}
+#rf-studio-preview .rf-state-node.rf-editing{border-color:var(--rf-accent);box-shadow:0 0 0 1px var(--rf-accent)}
+#rf-studio-preview .rf-node-select{width:100%;border:0;border-radius:6px;text-align:left;display:grid;justify-content:stretch;padding:12px;gap:9px;background:transparent;min-height:169px}
+#rf-studio-preview .rf-node-top{display:flex;justify-content:space-between;gap:5px;align-items:center}
+#rf-studio-preview .rf-node-title{font-weight:500;overflow-wrap:anywhere}
+#rf-studio-preview .rf-node-ordinal{color:var(--rf-muted);font-size:11px}
+#rf-studio-preview .rf-node-appearance{display:flex;gap:9px;align-items:center;margin:3px 0;min-width:0}
+#rf-studio-preview .rf-node-appearance svg{width:25px;height:25px;flex:none;color:var(--rf-accent)}
+#rf-studio-preview .rf-node-appearance small{display:block;color:var(--rf-muted);font-size:11px;margin-top:3px}
+#rf-studio-preview .rf-condition-summary{font-size:11px;color:var(--rf-muted);min-height:34px;border-top:1px solid var(--rf-line);padding-top:9px;white-space:pre-line;overflow-wrap:anywhere}
+#rf-studio-preview .rf-node-footer{padding:0 12px 10px;display:flex;justify-content:space-between;gap:4px;min-height:25px;font-size:11px;color:var(--rf-muted)}
+#rf-studio-preview .rf-live-tag{color:var(--rf-accent);display:inline-flex;align-items:center;gap:5px}
+#rf-studio-preview .rf-events-section{margin-top:24px}
+#rf-studio-preview .rf-event-button{width:100%;display:flex;justify-content:flex-start;text-align:left;gap:12px;padding:12px;margin-bottom:8px}
+#rf-studio-preview .rf-event-button[aria-pressed=true]{border-color:var(--rf-accent);background:var(--rf-selected)}
+#rf-studio-preview .rf-event-name{white-space:nowrap;font-weight:500}
+#rf-studio-preview .rf-event-effects{font-size:11px;color:var(--rf-muted);line-height:1.8;overflow-wrap:anywhere}
+#rf-studio-preview .rf-arrow{color:var(--rf-muted);font-size:18px}
+#rf-studio-preview .rf-simulator{margin-top:24px;padding-top:16px;border-top:1px solid var(--rf-line)}
+#rf-studio-preview .rf-secondary{font-size:11px;color:var(--rf-muted)}
+#rf-studio-preview .rf-test-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+#rf-studio-preview .rf-test-controls label{font-size:11px}
+#rf-studio-preview .rf-preview-line{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--rf-panel);border-radius:7px;padding:12px;border:1px solid var(--rf-line)}
+#rf-studio-preview .rf-preview-art{display:flex;align-items:center;justify-content:center;width:42px;height:42px;background:var(--rf-selected);color:var(--rf-accent);border-radius:6px;flex:none}
+#rf-studio-preview .rf-preview-art svg{width:26px;height:26px}
+#rf-studio-preview .rf-preview-description{flex:1;min-width:100px;display:grid;gap:3px}
+#rf-studio-preview .rf-preview-description span{font-size:11px;color:var(--rf-muted)}
+#rf-studio-preview .rf-test-result{color:var(--rf-muted);font-size:11px;min-height:24px;margin-top:8px}
+#rf-studio-preview .rf-inspector{background:var(--rf-panel);border-left:1px solid var(--rf-line);min-width:0;padding:var(--rf-pad)}
+#rf-studio-preview .rf-inspector-heading{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;font-size:11px;padding-bottom:12px;border-bottom:1px solid var(--rf-line);color:var(--rf-accent)}
+#rf-studio-preview .rf-inspector-section{padding:15px 0;border-bottom:1px solid var(--rf-line);display:grid;gap:11px}
+#rf-studio-preview .rf-inspector-section:last-child{border:0}
+#rf-studio-preview .rf-inspector-section h3{font-size:12px}
+#rf-studio-preview .rf-inline-heading{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#rf-studio-preview .rf-inline-heading select{width:auto;max-width:140px;font-size:11px;padding:3px}
+#rf-studio-preview .rf-condition-edit{display:grid;gap:6px;border-bottom:1px solid var(--rf-line);padding-bottom:11px}
+#rf-studio-preview .rf-condition-edit:last-of-type{border-bottom:0;padding-bottom:0}
+#rf-studio-preview .rf-condition-head{display:flex;align-items:center;gap:5px}
+#rf-studio-preview .rf-condition-head select{flex:1}
+#rf-studio-preview .rf-remove{padding:4px 7px!important;border-color:transparent!important;color:var(--rf-muted)!important}
+#rf-studio-preview .rf-compare{display:grid;grid-template-columns:82px minmax(0,1fr);gap:6px}
+#rf-studio-preview .rf-operand{display:grid;gap:5px;min-width:0}
+#rf-studio-preview .rf-operand select{font-size:11px;padding:4px}
+#rf-studio-preview .rf-add-inline{justify-content:flex-start;border-color:transparent;background:transparent;padding:2px;color:var(--rf-accent)}
+#rf-studio-preview .rf-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#rf-studio-preview .rf-fields label{font-size:11px}
+#rf-studio-preview .rf-help{font-size:11px;color:var(--rf-muted)}
+#rf-studio-preview .rf-effect-edit{display:grid;gap:6px;padding-bottom:10px;border-bottom:1px solid var(--rf-line)}
+#rf-studio-preview .rf-effect-edit:last-of-type{border-bottom:0}
+#rf-studio-preview .rf-danger{color:var(--rf-warn)}
+#rf-studio-preview .rf-status{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:11px;color:var(--rf-muted);background:var(--rf-chrome);border-top:1px solid var(--rf-line);padding:7px 14px}
+#rf-studio-preview .rf-empty{font-size:12px;color:var(--rf-muted);padding:10px 0}
+#rf-studio-preview .rf-preview-art.rf-changed{animation:rf-preview-change .24s ease-out}
+@keyframes rf-preview-change{from{transform:scale(.85) rotate(-6deg)}to{transform:scale(1) rotate(0)}}
+@media(prefers-reduced-motion:reduce){#rf-studio-preview .rf-preview-art.rf-changed{animation:none}}
+@media(min-width:1250px){#rf-studio-preview .rf-shell{grid-template-columns:180px minmax(0,1fr) 310px}#rf-studio-preview .rf-main{padding:24px}#rf-studio-preview .rf-node-select{min-height:190px}}
+@media(max-width:900px){#rf-studio-preview .rf-shell{grid-template-columns:135px minmax(0,1fr)}#rf-studio-preview .rf-library{grid-row:span 2}#rf-studio-preview .rf-inspector{border-left:0;border-top:1px solid var(--rf-line)}#rf-studio-preview #rf-inspector-content{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px}#rf-studio-preview .rf-inspector-heading{padding-top:2px}}
+@media(max-width:550px){#rf-studio-preview .rf-shell{display:block}#rf-studio-preview .rf-library{border-right:0;border-bottom:1px solid var(--rf-line)}#rf-studio-preview #rf-library-list{display:flex;flex-wrap:wrap;gap:5px}#rf-studio-preview .rf-object-button{width:auto}#rf-studio-preview .rf-category{display:none}#rf-studio-preview .rf-var-library{margin-top:8px;padding-top:8px}#rf-studio-preview .rf-library-foot{display:none}#rf-studio-preview #rf-inspector-content{display:block}#rf-studio-preview .rf-rule-caption>span:last-child{margin-left:0}#rf-studio-preview .rf-topbar{padding:12px}#rf-studio-preview .rf-state-board{grid-template-columns:1fr}#rf-studio-preview .rf-node-select{min-height:0}#rf-studio-preview .rf-test-controls{grid-template-columns:1fr}#rf-studio-preview .rf-test-controls label{grid-template-columns:1fr 100px;align-items:center}#rf-studio-preview .rf-status>span:last-child{display:none}}
+@media(pointer:coarse){#rf-studio-preview button,#rf-studio-preview select,#rf-studio-preview input{min-height:44px}#rf-studio-preview input,#rf-studio-preview select{font-size:16px}}
+</style>
+<!-- RF_EXTRA_STYLE -->
+<!-- RF_SCRIPT -->

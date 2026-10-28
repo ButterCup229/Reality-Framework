@@ -1,0 +1,92 @@
+// Original Minecraft Java geometry and deterministic pixel atlas; no external art assets.
+const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib');
+const root = path.resolve(__dirname, '../versions/neoforge-1.21.1/src/main/resources/assets/reality');
+if (fs.existsSync(path.join(root, 'geo/item/timepiece.geo.json'))) {
+  throw new Error('Animated timepiece already exists. Legacy static generator must not overwrite its model entry or texture.');
+}
+const colors = [[155,105,49],[225,180,93],[46,51,54],[23,34,39],[60,137,150],[138,215,216],[211,198,161],[99,66,36]];
+const size=64, raw=Buffer.alloc((size*4+1)*size);
+for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
+  const tile=Math.floor(x/16)+Math.floor(y/16)*4, base=colors[tile%8];
+  const noise=((x*17+y*31+x*y*7)%9)-4;
+  const edge=(x%16===0||y%16===0)?-14:((x%16===1||y%16===1)?12:0);
+  const p=y*(size*4+1)+1+x*4;
+  for(let c=0;c<3;c++)raw[p+c]=Math.max(0,Math.min(255,base[c]+noise+edge));
+  raw[p+3]=255;
+}
+function crc(b){let c=0xffffffff;for(const v of b){c^=v;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;}
+function chunk(type,b){const t=Buffer.from(type),n=Buffer.alloc(4),c=Buffer.alloc(4);n.writeUInt32BE(b.length);c.writeUInt32BE(crc(Buffer.concat([t,b])));return Buffer.concat([n,t,b,c]);}
+const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(size,0);ihdr.writeUInt32BE(size,4);ihdr[8]=8;ihdr[9]=6;
+const png=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('IDAT',zlib.deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]);
+const elements=[];
+function box(name,from,to,swatch,rotation){
+  const u=(swatch%4)*4,v=Math.floor(swatch/4)*4;
+  const faces=Object.fromEntries(['north','south','east','west','up','down'].map(d=>[d,{uv:[u,v,u+4,v+4],texture:'#atlas'}]));
+  elements.push({name,from,to,faces,...(rotation?{rotation}: {})});
+}
+function octagon(name,cx,cy,r,z0,z1,swatch){
+  const shoulder=r*.42;
+  box(name+' center',[cx-r,cy-shoulder,z0],[cx+r,cy+shoulder,z1],swatch);
+  box(name+' top',[cx-shoulder,cy+shoulder,z0],[cx+shoulder,cy+r,z1],swatch);
+  box(name+' bottom',[cx-shoulder,cy-r,z0],[cx+shoulder,cy-shoulder,z1],swatch);
+  for(const sx of [-1,1])for(const sy of [-1,1]) {
+    const px=cx+sx*r*.59,py=cy+sy*r*.59;
+    box(name+' bevel',[px-r*.285,py-r*.285,z0],[px+r*.285,py+r*.285,z1],swatch,{origin:[px,py,(z0+z1)/2],axis:'z',angle:45});
+  }
+}
+// Low, substantial clock body with stepped octagonal brass bezel.
+octagon('gunmetal back',8,5.1,3.75,7.15,8.5,2);
+octagon('brass case',8,5.1,3.55,6.65,7.7,0);
+octagon('polished bezel',8,5.1,3.18,6.35,6.7,1);
+octagon('recessed dark dial',8,5.1,2.78,6.22,6.36,3);
+// Twelve raised indices; no flat icon masquerading as a 3D dial.
+for(let i=0;i<12;i++){
+  const a=i*Math.PI/6,x=8+Math.sin(a)*2.35,y=5.1+Math.cos(a)*2.35;
+  const major=i%3===0;
+  box('hour '+i,[x-.10,y-(major?.3:.17),6.08],[x+.10,y+(major?.3:.17),6.2],major?1:6);
+}
+box('minute hand',[7.92,5.05,5.98],[8.08,7.03,6.08],6,{origin:[8,5.1,6],axis:'z',angle:-22.5});
+box('hour hand',[7.86,5.02,5.88],[8.14,6.4,5.98],1,{origin:[8,5.1,6],axis:'z',angle:45});
+box('pivot jewel',[7.75,4.85,5.75],[8.25,5.35,5.9],5);
+// A small winding crown and knurled mechanical shoulders.
+box('crown stem',[11.55,4.75,7.3],[12.15,5.45,8],2);
+box('winding crown',[12.05,4.45,7],[12.65,5.75,8.3],0);
+for(let i=0;i<4;i++)box('crown ridge',[12,4.55+i*.3,6.94],[12.72,4.66+i*.3,8.35],1);
+box('hinge foot',[6.45,8.15,6.8],[9.55,9.15,8.35],2);
+box('hinge spindle',[5.8,8.5,6.65],[10.2,8.95,7.25],1);
+// Unfolded three-panel optical cage. Side panels are folded about their hinges.
+function panel(name,x0,x1,y0,y1,hinge,angle){
+  const rot=angle?{origin:[hinge,10,7],axis:'y',angle}:undefined;
+  const b=(label,f,t,c)=>box(name+' '+label,f,t,c,rot);
+  b('dark backing',[x0,y0,7.05],[x1,y1,7.35],2);
+  b('blue optical insert',[x0+.28,y0+.38,6.93],[x1-.28,y1-.38,7.06],4);
+  b('left brass rail',[x0-.13,y0-.15,6.6],[x0+.22,y1+.15,7.48],0);
+  b('right brass rail',[x1-.22,y0-.15,6.6],[x1+.13,y1+.15,7.48],0);
+  b('top cap',[x0-.13,y1-.18,6.55],[x1+.13,y1+.16,7.5],1);
+  b('bottom cap',[x0-.13,y0-.16,6.55],[x1+.13,y0+.18,7.5],1);
+  b('optical highlight',[x0+.38,y0+.7,6.86],[x0+.56,y1-.7,6.93],5);
+  b('etched line',[x0+.25,(y0+y1)/2,6.85],[x1-.25,(y0+y1)/2+.07,6.93],5);
+  for(const y of [y0+.35,y1-.35])for(const x of [x0+.04,x1-.12])b('rivet',[x,y,6.44],[x+.1,y+.1,6.6],6);
+}
+panel('left folded lens',1.85,5.65,8.9,13.4,5.65,-22.5);
+panel('central lens',5.9,10.1,9.15,14.7,8,0);
+panel('right folded lens',10.35,14.15,8.9,13.4,10.35,22.5);
+for(const x of [5.65,10.15])for(const y of [9.2,11,12.8])box('lens hinge',[x-.18,y,6.65],[x+.18,y+.55,7.6],1);
+box('upper fin',[7.2,14.8,6.8],[8.8,15.2,7.6],2);
+box('upper brass fin',[7.65,15.15,6.9],[8.35,15.65,7.5],1);
+// Front faces point toward -Z, like standard Minecraft item model front faces.
+const model={credit:'Original Reality Framework Rift Timepiece; generated by tools/build-timepiece.cjs',textures:{atlas:'reality:item/timepiece',particle:'reality:item/timepiece'},gui_light:'front',ambientocclusion:false,elements,display:{
+  gui:{rotation:[12,165,0],translation:[0,-.3,0],scale:[.94,.94,.94]},
+  firstperson_righthand:{rotation:[0,165,-8],translation:[1.6,1.4,1],scale:[.65,.65,.65]},
+  firstperson_lefthand:{rotation:[0,-165,8],translation:[1.6,1.4,1],scale:[.65,.65,.65]},
+  thirdperson_righthand:{rotation:[0,180,0],translation:[0,3,1],scale:[.55,.55,.55]},
+  thirdperson_lefthand:{rotation:[0,180,0],translation:[0,3,1],scale:[.55,.55,.55]},
+  ground:{rotation:[90,0,0],translation:[0,2.5,0],scale:[.4,.4,.4]},
+  fixed:{rotation:[0,180,0],translation:[0,0,0],scale:[.9,.9,.9]},
+  head:{rotation:[0,180,0],translation:[0,5,0],scale:[1,1,1]}
+}};
+fs.mkdirSync(path.join(root,'textures/item'),{recursive:true});
+fs.mkdirSync(path.join(root,'models/item'),{recursive:true});
+fs.writeFileSync(path.join(root,'textures/item/timepiece.png'),png);
+fs.writeFileSync(path.join(root,'models/item/timepiece.json'),JSON.stringify(model,null,2)+'\n');
+console.log(`Generated timepiece: ${elements.length} cuboids; 64 x 64 atlas; 8 display transforms.`);

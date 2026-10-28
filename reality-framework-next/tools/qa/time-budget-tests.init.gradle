@@ -1,0 +1,8 @@
+// Separate result directories preserve earlier evidence and avoid a Windows report-reader lock.
+allprojects {
+    tasks.withType(Test).configureEach {
+        binaryResultsDirectory = layout.buildDirectory.dir('test-results/time-budget-20261007-b/binary')
+        reports.junitXml.outputLocation = layout.buildDirectory.dir('test-results/time-budget-20261007-b')
+        reports.html.outputLocation = layout.buildDirectory.dir('reports/tests/time-budget-20261007-b')
+    }
+}

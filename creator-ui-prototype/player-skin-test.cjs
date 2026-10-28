@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict'),G=require('./features/workspace/canvas-engine.cjs');
+const obj={id:'o',name:'player',type:'object',kind:'player',x:0,y:0,props:{},slots:[]};
+const trigger={id:'t',name:'continuous',type:'trigger',event:'change',x:0,y:0};
+const effect=id=>({id,name:id,type:'effect',x:0,y:0,effect:'appearance',target:'target',text:'old-id',value:1,enabled:true,color:'#ffffff',skinSource:'online_random'});
+const a=effect('a'),b=effect('b');const board={id:'board',name:'skin',camera:{x:0,y:0,zoom:1},nodes:[obj,trigger,a,b],edges:[{id:'ot',from:'o',to:'t',port:'next'},{id:'ta',from:'t',to:'a',port:'next'},{id:'tb',from:'t',to:'b',port:'next'}]};
+assert.equal(G.validate(board,[]),true);
+assert.equal(G.evaluate(board,()=>0,'tick').chosen.length,1);
+b.text='unused-other-id';assert.equal(G.evaluate(board,()=>0,'tick').chosen.length,1);
+b.skinExcludeSelf=false;assert.equal(G.evaluate(board,()=>0,'tick').blocked.length,1);assert.ok(G.conflicts(board).length);
+b.skinExcludeSelf=true;assert.equal(G.evaluate(board,()=>0,'tick').blocked.length,0);
+b.skinSource='original';assert.match(G.playerDisplayError(board),/混合/);assert.equal(G.evaluate(board,()=>0,'change').blocked.length,1);assert.ok(G.conflicts(board).length);b.skinSource='online_random';
+a.target='world';assert.throws(()=>G.validate(board,[]),/只能作用于玩家/);a.target='target';
+a.skinFallback='bad';assert.throws(()=>G.validate(board,[]),/无效玩家皮肤/);delete a.skinFallback;
+obj.props={skinSource:'online_random',skinAvoidRepeat:true};assert.equal(G.validate(board,[]),true);
+obj.kind='item';assert.throws(()=>G.validate(board,[]),/只能作用于玩家/);obj.kind='player';
+let i=0;const copied=G.paste(board,G.copy(board,['o']),()=>`copy${++i}`,[]);assert.equal(copied.nodes[0].props.skinSource,'online_random');copied.nodes[0].props.skinAvoidRepeat=false;assert.equal(obj.props.skinAvoidRepeat,true);
+trigger.event='tick';assert.equal(G.playerDisplayError(board),null);assert.equal(G.validate(board,[]),true,'timed skin compiles as a real event');assert.equal(G.evaluate(board,()=>0,'eat').chosen.length,0);assert.equal(G.evaluate(board,()=>0,'tick').chosen.length,1);
+console.log('PASS skin: player-only validation, conflicting random policies, equivalent defaults, random vs fixed conflict, copy isolation');

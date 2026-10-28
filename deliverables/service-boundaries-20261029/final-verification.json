@@ -1,0 +1,289 @@
+{
+  "tests": {
+    "core": {
+      "tests": 296,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "task": "> Task :core:test UP-TO-DATE",
+      "executedThisBuild": false,
+      "skippedCases": []
+    },
+    "common": {
+      "tests": 1554,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 10,
+      "task": "> Task :common:test",
+      "executedThisBuild": true,
+      "skippedCases": [
+        "com.reality.common.creator.assets.PublishedAssetStoreTest.linkedRootOrPublishedFileCannotEscapeOrOverwriteHistoricalBytes()",
+        "com.reality.common.creator.building.BuildingLegacyLoadStressTest.fiveCardsAndBothSnapshotsLoadWithBoundedHeapAndPreserveEveryCoordinate()",
+        "com.reality.common.creator.building.BuildingStressTest.denseBuildingsLocalEditsAndDurability()",
+        "com.reality.common.creator.building.BuildingStressTest.hugeSparseRangeDoesNotScaleEditsByEmptyVolume()",
+        "com.reality.common.creator.content.BlockInstanceOverrideStoreTest.redirectedParentIsRejectedBeforeCreatingEitherStoreDirectory()",
+        "com.reality.common.creator.content.EntityInstanceOverrideStoreTest.redirectedParentsAreRejectedBeforeEitherEntityStoreCreatesDirectories()",
+        "com.reality.common.creator.content.ItemDefinitionSnapshotStoreTest.unsafeFilesAndLinkedParentNeverEscapeWorldData()",
+        "com.reality.common.creator.editor.ExternalEditorBackupStoreTest.backupSubdirectoryCannotBeRedirected()",
+        "com.reality.common.path.SafePathAncestorsTest.rejectsRedirectedAncestorBeforeAccessingItsChildren()",
+        "com.reality.common.script.javascript.WorkerBundleInstallerTest.redirectedAncestorCannotCreateSubdirectoriesOutsideRoot()"
+      ]
+    },
+    "script-worker": {
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "task": "> Task :script-worker:test UP-TO-DATE",
+      "executedThisBuild": false,
+      "skippedCases": []
+    },
+    "versions/neoforge-1.21.1": {
+      "tests": 535,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "task": "> Task :versions:neoforge-1.21.1:test",
+      "executedThisBuild": true,
+      "skippedCases": []
+    }
+  },
+  "jars": {
+    "common": {
+      "sha256": "fab990f9bfb53b207088ee7ab7a99b7ed744106148cbfc9b2292dd42f1a7b79c",
+      "embeddedPath": "META-INF/jarjar/com.reality.common-0.1.0.jar"
+    },
+    "core": {
+      "sha256": "d1198ef7a64c7a0324d92c78d09da98648ecb1d9eb08a18e79552d4656eaa56d",
+      "embeddedPath": "META-INF/jarjar/com.reality.core-0.1.0.jar"
+    },
+    "release": {
+      "path": "D:\\Codex\\恐怖mod\\reality-framework-next\\versions\\neoforge-1.21.1\\build\\libs\\neoforge-1.21.1-0.1.0.jar",
+      "sha256": "30ad0e2eff99f261d94ea8620ab6ec9a03b987ac4222fe366ba64db7460f29c2",
+      "bytes": 32771122
+    }
+  },
+  "ui": {
+    "embeddedSha256": "3de6ad5f393615f8d0cdfa1f04a721e64cec029734db33a43ab6d9649f62db57",
+    "sourceUnchangedSinceFeatureModules": true,
+    "scriptTests": {
+      "scripts": 90,
+      "failed": []
+    },
+    "scriptsExecutedThisBuild": false,
+    "browserEvidenceReusedFrom": "D:\\Codex\\恐怖mod\\deliverables\\feature-modules-20261029\\browser-summary.json",
+    "browserTestsExecutedThisBuild": false
+  },
+  "errors": [],
+  "build": {
+    "workdir": "D:\\Codex\\恐怖mod\\reality-framework-next",
+    "started": "2026-10-29T02:55:34.5663017+08:00",
+    "ended": "2026-10-29T02:58:21.2758281+08:00",
+    "command": "./gradlew.bat build --offline --console=plain",
+    "javaHome": "C:/Users/13651/.jdks/temurin-21.0.11",
+    "exitCode": 0
+  },
+  "review": {
+    "checks": [
+      {
+        "name": "validateEntityVariables",
+        "matched": true,
+        "ignoresAddedBraces": true
+      },
+      {
+        "name": "validateItem",
+        "matched": true,
+        "ignoresAddedBraces": true
+      },
+      {
+        "name": "validateAppearance",
+        "matched": true,
+        "ignoresAddedBraces": true
+      },
+      {
+        "name": "validateTexturedBlock",
+        "matched": true,
+        "ignoresAddedBraces": true
+      },
+      {
+        "name": "workbench-all-remaining-lifecycle",
+        "matched": true,
+        "ignoresAddedBraces": false
+      },
+      {
+        "name": "compileRule",
+        "matched": true,
+        "ignoresAddedBraces": true
+      },
+      {
+        "name": "validateRule",
+        "matched": true,
+        "ignoresAddedBraces": true
+      },
+      {
+        "name": "scripts",
+        "matched": true,
+        "ignoresAddedBraces": true
+      },
+      {
+        "name": "asset-commit-order",
+        "matched": true,
+        "ignoresAddedBraces": true
+      },
+      {
+        "name": "rule-all-remaining-lifecycle",
+        "matched": true,
+        "ignoresAddedBraces": false
+      },
+      {
+        "name": "all-payload-codecs",
+        "matched": true,
+        "ignoresAddedBraces": false
+      },
+      {
+        "name": "bundle-contract",
+        "matched": true,
+        "ignoresAddedBraces": true
+      },
+      {
+        "name": "reference-contract",
+        "matched": true,
+        "ignoresAddedBraces": false
+      },
+      {
+        "name": "immutable-payload-contract",
+        "matched": true,
+        "ignoresAddedBraces": false
+      },
+      {
+        "name": "slot-modelProperty",
+        "matched": true,
+        "ignoresAddedBraces": false
+      },
+      {
+        "name": "slot-modelForTexture",
+        "matched": true,
+        "ignoresAddedBraces": false
+      },
+      {
+        "name": "slot-textureProperty",
+        "matched": true,
+        "ignoresAddedBraces": false
+      },
+      {
+        "name": "slot-variant",
+        "matched": true,
+        "ignoresAddedBraces": false
+      },
+      {
+        "name": "model-surface-checks",
+        "matched": true,
+        "ignoresAddedBraces": false
+      },
+      {
+        "name": "asset-compiler-extraction",
+        "matched": true,
+        "ignoresAddedBraces": false
+      }
+    ],
+    "changedJava": [
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/assets/GltfModelCompiler.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/assets/PublishedAssetStore.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/assets/PublishedMesh.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/assets/TextureAnimationPng.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalAppearanceModules.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalAssetCompiler.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalCanvasCompiler.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalContentCompiler.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalContentPreparation.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalEntityCompiler.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalGroundCompiler.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalPlacementCompiler.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalPlayerRuleCompiler.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalPlayerSkinAssets.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalPlayerViewCompiler.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalVisualAssetBindings.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/content/BlockAuthoringSourceStore.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/content/EntityAuthoringSourceStore.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/content/ItemAuthoringSourceStore.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/content/ItemDefinitionSnapshotStore.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/assets/PublishedAssetStoreTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/authoring/EntityAuthoringSourceStoreTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/authoring/ExternalAppearanceModulesTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/authoring/ExternalAssetCompilerTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/authoring/ExternalEntityTextureCompilerTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/authoring/ExternalVisualAssetCompilerTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/authoring/PhysicalScriptProgramsTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/content/EntityTextureAssetTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/content/ItemAuthoringSourceStoreTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/content/ItemDefinitionSnapshotStoreTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/content/P4TexturePipelineTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/content/TimeConditionStoreMigrationTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/rule/ExternalPlayerRuleCompilerTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/schema/EntitySharedAbilitiesStoreTest.java",
+      "reality-framework-next/versions/neoforge-1.21.1/src/main/java/com/reality/neoforge/client/editor/EditorPreviewAssets.java",
+      "reality-framework-next/versions/neoforge-1.21.1/src/main/java/com/reality/neoforge/client/resource/ClientPublishedEntityTextures.java",
+      "reality-framework-next/versions/neoforge-1.21.1/src/main/java/com/reality/neoforge/client/resource/PublishedAssetPreparation.java",
+      "reality-framework-next/versions/neoforge-1.21.1/src/main/java/com/reality/neoforge/creator/content/ExternalBlockInstanceEditor.java",
+      "reality-framework-next/versions/neoforge-1.21.1/src/main/java/com/reality/neoforge/creator/content/ExternalContentDelivery.java",
+      "reality-framework-next/versions/neoforge-1.21.1/src/main/java/com/reality/neoforge/creator/content/ExternalEntityInstanceEditor.java",
+      "reality-framework-next/versions/neoforge-1.21.1/src/main/java/com/reality/neoforge/creator/content/ExternalItemInstanceEditor.java",
+      "reality-framework-next/versions/neoforge-1.21.1/src/main/java/com/reality/neoforge/creator/editor/CreatorWorkbenchService.java",
+      "reality-framework-next/versions/neoforge-1.21.1/src/main/java/com/reality/neoforge/creator/rule/ExternalRuleService.java",
+      "reality-framework-next/versions/neoforge-1.21.1/src/test/java/com/reality/neoforge/client/resource/PublishedItemAssetPackTest.java",
+      "reality-framework-next/versions/neoforge-1.21.1/src/test/java/com/reality/neoforge/creator/editor/EntityDefinitionValidationTest.java"
+    ],
+    "manualBodyReview": [
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalAppearanceModules.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalAssetCompiler.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/authoring/ExternalAssetCompilerTest.java",
+      "reality-framework-next/versions/neoforge-1.21.1/src/main/java/com/reality/neoforge/creator/editor/CreatorWorkbenchService.java",
+      "reality-framework-next/versions/neoforge-1.21.1/src/main/java/com/reality/neoforge/creator/rule/ExternalRuleService.java",
+      "reality-framework-next/versions/neoforge-1.21.1/src/test/java/com/reality/neoforge/creator/editor/EntityDefinitionValidationTest.java"
+    ],
+    "unchangedExceptApiImportsLayout": [
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/assets/GltfModelCompiler.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/assets/PublishedAssetStore.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/assets/PublishedMesh.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/assets/TextureAnimationPng.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalCanvasCompiler.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalContentCompiler.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalContentPreparation.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalEntityCompiler.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalGroundCompiler.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalPlacementCompiler.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalPlayerRuleCompiler.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalPlayerSkinAssets.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalPlayerViewCompiler.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/authoring/ExternalVisualAssetBindings.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/content/BlockAuthoringSourceStore.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/content/EntityAuthoringSourceStore.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/content/ItemAuthoringSourceStore.java",
+      "reality-framework-next/common/src/main/java/com/reality/common/creator/content/ItemDefinitionSnapshotStore.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/assets/PublishedAssetStoreTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/authoring/EntityAuthoringSourceStoreTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/authoring/ExternalAppearanceModulesTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/authoring/ExternalEntityTextureCompilerTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/authoring/ExternalVisualAssetCompilerTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/authoring/PhysicalScriptProgramsTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/content/EntityTextureAssetTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/content/ItemAuthoringSourceStoreTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/content/ItemDefinitionSnapshotStoreTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/content/P4TexturePipelineTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/content/TimeConditionStoreMigrationTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/rule/ExternalPlayerRuleCompilerTest.java",
+      "reality-framework-next/common/src/test/java/com/reality/common/creator/schema/EntitySharedAbilitiesStoreTest.java",
+      "reality-framework-next/versions/neoforge-1.21.1/src/main/java/com/reality/neoforge/client/editor/EditorPreviewAssets.java",
+      "reality-framework-next/versions/neoforge-1.21.1/src/main/java/com/reality/neoforge/client/resource/ClientPublishedEntityTextures.java",
+      "reality-framework-next/versions/neoforge-1.21.1/src/main/java/com/reality/neoforge/client/resource/PublishedAssetPreparation.java",
+      "reality-framework-next/versions/neoforge-1.21.1/src/main/java/com/reality/neoforge/creator/content/ExternalBlockInstanceEditor.java",
+      "reality-framework-next/versions/neoforge-1.21.1/src/main/java/com/reality/neoforge/creator/content/ExternalContentDelivery.java",
+      "reality-framework-next/versions/neoforge-1.21.1/src/main/java/com/reality/neoforge/creator/content/ExternalEntityInstanceEditor.java",
+      "reality-framework-next/versions/neoforge-1.21.1/src/main/java/com/reality/neoforge/creator/content/ExternalItemInstanceEditor.java",
+      "reality-framework-next/versions/neoforge-1.21.1/src/test/java/com/reality/neoforge/client/resource/PublishedItemAssetPackTest.java"
+    ],
+    "errors": []
+  },
+  "sourceFiles": 2115,
+  "changedFiles": 61
+}

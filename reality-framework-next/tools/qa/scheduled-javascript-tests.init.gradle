@@ -1,0 +1,7 @@
+allprojects {
+    tasks.withType(Test).configureEach {
+        binaryResultsDirectory = layout.buildDirectory.dir('test-results/scheduled-javascript-20261007/binary')
+        reports.junitXml.outputLocation = layout.buildDirectory.dir('test-results/scheduled-javascript-20261007')
+        reports.html.outputLocation = layout.buildDirectory.dir('reports/tests/scheduled-javascript-20261007')
+    }
+}

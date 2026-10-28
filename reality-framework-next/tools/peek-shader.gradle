@@ -1,0 +1,20 @@
+// Hidden OpenGL shader regression; no game, server or test world is launched.
+allprojects { p ->
+    if (p.path == ':versions:neoforge-1.21.1') p.afterEvaluate {
+        def output = p.layout.buildDirectory.dir('peek-shader-tool')
+        def compile = p.tasks.register('compilePeekShaderTool', JavaCompile) {
+            source p.rootProject.file('tools/peek/PeekShaderSmoke.java')
+            source p.file('src/main/java/com/reality/neoforge/client/peek/PeekOcclusion.java')
+            classpath = p.sourceSets.main.compileClasspath
+            destinationDirectory = output
+            options.encoding = 'UTF-8'
+        }
+        p.tasks.register('verifyPeekShaders', JavaExec) {
+            dependsOn compile
+            classpath = p.files(output) + p.sourceSets.main.runtimeClasspath
+            mainClass = 'PeekShaderSmoke'
+            args p.file('src/main/resources/assets/reality/shaders/core').absolutePath,
+                    p.rootProject.file('evidence/peek-shader.png').absolutePath
+        }
+    }
+}

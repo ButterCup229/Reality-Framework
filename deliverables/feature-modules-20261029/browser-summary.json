@@ -1,0 +1,32 @@
+[
+  {
+    "log": "D:\\Codex\\恐怖mod\\deliverables\\feature-modules-20261029\\browser\\appearance\\run.log",
+    "exitCode": 0,
+    "script": "appearance-media-browser-test.cjs"
+  },
+  {
+    "log": "D:\\Codex\\恐怖mod\\deliverables\\feature-modules-20261029\\browser\\buildings\\run.log",
+    "exitCode": 0,
+    "script": "building-scenes-browser-test.cjs"
+  },
+  {
+    "log": "D:\\Codex\\恐怖mod\\deliverables\\feature-modules-20261029\\browser\\delete\\run.log",
+    "exitCode": 0,
+    "script": "delete-key-browser-test.cjs"
+  },
+  {
+    "log": "D:\\Codex\\恐怖mod\\deliverables\\feature-modules-20261029\\browser\\database\\run.log",
+    "exitCode": 0,
+    "script": "database-workbench-browser-test.cjs"
+  },
+  {
+    "log": "D:\\Codex\\恐怖mod\\deliverables\\feature-modules-20261029\\browser\\backups\\run.log",
+    "exitCode": 0,
+    "script": "backups-browser-test.cjs"
+  },
+  {
+    "log": "D:\\Codex\\恐怖mod\\deliverables\\feature-modules-20261029\\browser\\voice\\run.log",
+    "exitCode": 0,
+    "script": "voice-pitch-propagation-browser-test.cjs"
+  }
+]

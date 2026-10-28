@@ -1,0 +1,23 @@
+{
+  "key.categories.reality": "Reality 核心框架",
+  "key.reality.open_editor": "打开我的状态 / 创作入口",
+  "item.reality.crafted_item": "未绑定的创作物品",
+  "item.reality.timepiece": "裂隙怀表",
+  "reality.gui.editor.title": "Reality 框架 - 变量管理器",
+  "reality.hud.san": "理智 (SAN): %s / %s",
+  "reality.hud.fear": "恐惧 (Fear): %s / %s",
+  "reality.configuration.buildingRefreshIntervalTicks": "重复刷新最小间隔（Tick）",
+  "reality.configuration.buildingRefreshIntervalTicks.tooltip": "同一区段持续变化时合并刷新，不依次回放旧状态。默认 4 Tick，正常 20 TPS 时约 0.2 秒。",
+  "reality.configuration.automaticWorkAllocation": "按设备负载自动分配后台工作",
+  "reality.configuration.automaticWorkAllocation.tooltip": "按可用逻辑处理器和渲染压力，分配 1～2 个建筑组合任务，并在渲染繁忙时让窥视任务退让。不绑定核心，不修改 Sodium 共享线程或画质。关闭后固定为单个组合任务。",
+  "reality.configuration.buildingRefreshOrder": "渐进切换刷新排序",
+  "reality.configuration.buildingRefreshApplyWaitTicks": "切片写入刷新合并最长等待（Tick）",
+  "reality.configuration.buildingRefreshApplyWaitTicks.tooltip": "仅合并本模组缓存写入的显示通知；切片写完立即放行，默认最多等 2 Tick，连续修改不会重置等待。0 为关闭。方块数据、碰撞和机器更新不等待。",
+  "reality.configuration.buildingRefreshOrder.tooltip": "VISIBLE_FIRST：视锥内优先，离屏低速收尾。NEAR_FIRST：优先附近。FIFO：按入队顺序。始终照顾久候任务；视锥未知时退回近距排序。均为渐进刷新。",
+  "reality.configuration.buildingRefreshBackgroundSectionsPerTick": "离屏收尾每 Tick 上限",
+  "reality.configuration.buildingRefreshBackgroundSectionsPerTick.tooltip": "仅用于 VISIBLE_FIRST，默认 16 项，包含久候任务和首次网格等待检查，计入总上限而非额外增加。调低只限制刷新通知和等待检查，可能延长收尾；不限制显卡上传，也不保证转身时少生成模型。",
+  "reality.configuration.buildingRefreshSectionsPerTick": "每 Tick 刷新区段上限",
+  "reality.configuration.buildingRefreshSectionsPerTick.tooltip": "每次客户端 Tick 最多处理的刷新队列项数。不是区块生成数量，也不是渲染工作线程数。",
+  "reality.configuration.buildingRefreshDispatchMillis": "刷新通知软预算（毫秒）",
+  "reality.configuration.buildingRefreshDispatchMillis.tooltip": "仅限制刷新通知派发，无法中断单次调用。不包括模型编译、显卡上传、光照计算，也不是整次建筑切换耗时。"
+}

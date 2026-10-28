@@ -1,0 +1,35 @@
+plugins {
+    id 'java-library'
+}
+
+dependencies {
+    api project(':core')
+    api 'com.google.code.gson:gson:2.10.1'
+    // Minecraft 1.21.1 already ships JNA 5.14.0. Do not add a second version or guest engine to its classpath.
+    compileOnly files(rootProject.file('script-worker/dependencies/host/jna-5.14.0.jar'))
+        .builtBy(':script-worker:verifyPinnedDependencies')
+    testImplementation files(rootProject.file('script-worker/dependencies/host/jna-5.14.0.jar'))
+        .builtBy(':script-worker:verifyPinnedDependencies')
+
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+}
+
+// Explicit benchmark task; kept out of ordinary unit-test runs.
+tasks.register('buildingStressTest', Test) {
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    maxHeapSize = '1536m'
+    systemProperty 'reality.buildingStress', 'true'
+    filter { includeTestsMatching 'com.reality.common.creator.building.BuildingStressTest' }
+    testLogging.showStandardStreams = true
+}
+
+tasks.register('buildingLoadStressTest', Test) {
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    maxHeapSize = '192m'
+    systemProperty 'reality.buildingLoadStress', 'true'
+    filter { includeTestsMatching 'com.reality.common.creator.building.BuildingLegacyLoadStressTest' }
+    testLogging.showStandardStreams = true
+}

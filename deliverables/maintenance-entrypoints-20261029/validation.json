@@ -1,0 +1,20 @@
+{
+  "kind": "documentation-only",
+  "files": [
+    "AGENTS.md",
+    "reality-framework-next/CONTRIBUTING.md",
+    "reality-framework-next/CHANGELOG.md",
+    "reality-framework-next/README.md",
+    "reality-framework-next/AI_HANDOFF.md",
+    "reality-framework-next/SOURCE_MANIFEST.md",
+    "reality-framework-next/MODULE_REGRESSION.md",
+    "reality-framework-next/docs/feature-modules-20261029.md",
+    "creator-ui-prototype/README.md"
+  ],
+  "checkedLinks": 36,
+  "errors": [],
+  "jarSha256": {
+    "D:\\Codex\\恐怖mod\\deliverables\\reality framework.jar": "e237123550853fe0da0de816f1a39350569a0dbb5ea3aceb46505f2d7e53562d",
+    "G:\\Games\\MC\\.minecraft\\versions\\深空孤舰-建筑精修-v4\\mods\\reality framework.jar": "e237123550853fe0da0de816f1a39350569a0dbb5ea3aceb46505f2d7e53562d"
+  }
+}

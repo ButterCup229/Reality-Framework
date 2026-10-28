@@ -1,0 +1,9 @@
+// VM tests load the event UI explicitly after the runtime mount helpers.
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+module.exports=env=>{
+  env.structuredClone??=structuredClone;
+  env.cInspector??=()=>{};
+  env.cSimFields??=()=>{};
+  env.cSelectedSubcard??=null;
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'features/triggers/canvas-trigger-events.js'),'utf8'),env);
+};

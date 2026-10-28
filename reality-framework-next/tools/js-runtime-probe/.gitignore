@@ -1,0 +1,6 @@
+classes/
+scratch/
+deps/*.jar
+deps/*.download
+host-deps/*.jar
+reference/*.download

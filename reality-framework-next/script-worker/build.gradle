@@ -1,0 +1,69 @@
+import groovy.json.JsonSlurper
+import groovy.json.JsonOutput
+import java.security.MessageDigest
+
+plugins { id 'java' }
+
+def lock = new JsonSlurper().parse(file('dependencies.lock.json'))
+def guestJars = lock.entries.findAll { it.scope == 'guest' && it.kind == 'jar' }
+def sha256 = { File source ->
+    def digest = MessageDigest.getInstance('SHA-256')
+    source.withInputStream { input -> byte[] buffer = new byte[16384]; for (int n; (n = input.read(buffer)) != -1;) digest.update(buffer, 0, n) }
+    digest.digest().encodeHex().toString()
+}
+
+tasks.register('verifyPinnedDependencies') {
+    inputs.file('dependencies.lock.json')
+    inputs.files(lock.entries.collect { file(it.file) })
+    doLast {
+        lock.entries.each { entry ->
+            File dependency = file(entry.file)
+            if (!dependency.isFile() || sha256(dependency) != entry.sha256)
+                throw new GradleException("Pinned JavaScript dependency missing/different: ${entry.file}; run script-worker/prepare-dependencies.ps1")
+        }
+    }
+}
+dependencies {
+    implementation files(guestJars.collect { file(it.file) }).builtBy(tasks.named('verifyPinnedDependencies'))
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+}
+tasks.named('jar') {
+    archiveBaseName = 'reality-script-worker'
+    manifest { attributes 'Main-Class': 'com.reality.scriptworker.WorkerMain' }
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+tasks.register('runtimeDistribution', Sync) {
+    dependsOn tasks.named('jar'), tasks.named('verifyPinnedDependencies')
+    into layout.buildDirectory.dir('runtime')
+    from(tasks.named('jar')) { into 'lib' }
+    from(guestJars.collect { file(it.file) }) { into 'lib' }
+    from('THIRD_PARTY_NOTICES.md')
+    from('dependencies.lock.json')
+    from(lock.entries.findAll { it.kind == 'pom' }.collect { file(it.file) }) { into 'licenses/poms' }
+    lock.entries.findAll { it.kind == 'jar' }.each { entry ->
+        from({ zipTree(file(entry.file)) }) {
+            include '**/LICENSE*', '**/NOTICE*', '**/COPYING*', '**/COPYRIGHT*', '**/license*', '**/notice*'
+            into "licenses/embedded/${file(entry.file).name}"
+        }
+    }
+    doLast {
+        File output = destinationDir
+        def files = new File(output, 'lib').listFiles().findAll { it.name.endsWith('.jar') }.sort { it.name }
+        def manifest = [format:1, protocol:2, apiVersion:'reality-js-1', sourceVersion:1, engineVersion:'24.1.2',
+                        mainClass:'com.reality.scriptworker.WorkerMain', jars:files.collect { [path:"lib/${it.name}", sha256:sha256(it)] }]
+        File manifestFile = new File(output, 'runtime-manifest.json')
+        manifestFile.setText(JsonOutput.prettyPrint(JsonOutput.toJson(manifest)) + '\n', 'UTF-8')
+        new File(output, 'runtime-manifest.sha256').setText(sha256(manifestFile) + '\n', 'UTF-8')
+    }
+}
+tasks.register('runtimeZip', Zip) {
+    dependsOn tasks.named('runtimeDistribution')
+    from layout.buildDirectory.dir('runtime')
+    archiveBaseName = 'reality-script-worker'
+    archiveClassifier = 'runtime'
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+tasks.named('assemble') { dependsOn tasks.named('runtimeZip') }

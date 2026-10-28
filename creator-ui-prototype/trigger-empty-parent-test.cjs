@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),G=require('./features/workspace/canvas-engine.cjs');
+const defs=[{id:'p:score',domain:'player',initial:0}];
+const node=(id,type,extra={})=>({id,type,name:id,x:0,y:0,...extra});
+const output=id=>node(id,'effect',{effect:'add',target:'actor',ref:'p:score',value:1,text:'',enabled:true,color:'#ffffff'});
+const b={id:'b',name:'empty parents',camera:{x:0,y:0,zoom:1},nodes:[node('root','object',{kind:'player',props:{},values:{},slots:[]}),node('empty','trigger',{event:'',draftChildren:[{id:'blank'}]}),node('eat','trigger',{event:'eat'}),output('shared'),output('inactive'),node('effect-shell','effect',{effect:'status',target:'actor',emptyEffect:true})],edges:[['root','empty'],['root','eat'],['empty','shared'],['eat','shared'],['empty','inactive'],['eat','effect-shell']].map(([from,to],i)=>({id:'e'+i,from,to,port:'next'}))};
+const original=structuredClone(b);G.validate(b,defs);
+assert.deepEqual(G.executable(b).nodes.map(n=>n.id),['root','eat','shared']);
+assert.equal(G.evaluate(b,()=>0,'change').chosen.length,0);assert.equal(G.evaluate(b,()=>0,'eat').chosen.length,1);assert.deepEqual(b,original);
+let id=0;const copy=G.paste(b,G.copy(b,['empty']),()=>`copy-${++id}`,defs);assert.equal(copy.nodes[0].event,'');assert.equal(copy.nodes[0].draftChildren.length,1);
+const unknown=structuredClone(b);unknown.nodes[1].event='unknown';assert.throws(()=>G.validate(unknown,defs),/触发类型错误/);
+console.log('EMPTY_PARENT_PASS inert empty events/effects, shared live route retained, source preserved, blank persistence/copy');

@@ -1,0 +1,57 @@
+// Optional-Mod integration source boundary. Compiled into the version adapter's JAR:
+// these bridges call adapter APIs, so this is not a separate/circular Gradle module.
+def compatRoot = rootProject.file('compat/neoforge-1.21.1')
+sourceSets.main.java.srcDir new File(compatRoot, 'src/main/java')
+sourceSets.main.resources.srcDir new File(compatRoot, 'src/main/resources')
+sourceSets.test.java.srcDir new File(compatRoot, 'src/test/java')
+
+dependencies {
+    compileOnly 'mezz.jei:jei-1.21.1-neoforge-api:19.21.0.247'
+    runtimeOnly 'mezz.jei:jei-1.21.1-neoforge:19.21.0.247'
+    compileOnly 'maven.modrinth:jade:eYz2YBGT'
+    compileOnly 'maven.modrinth:simple-voice-chat:2s7zUspF'
+    // Explicit isolated fixtures only, never bundled.
+    if (project.hasProperty('aeTestJar')) runtimeOnly files(project.property('aeTestJar'))
+    if (project.hasProperty('compatTestDir')) runtimeOnly fileTree(project.property('compatTestDir')) { include '*.jar' }
+    if (project.hasProperty('compatMods')) {
+        runtimeOnly 'maven.modrinth:jade:eYz2YBGT'
+        runtimeOnly 'maven.modrinth:simple-voice-chat:2s7zUspF'
+        if (project.hasProperty('compatYsmLocal')) runtimeOnly files(rootProject.file('.compat-reference/yesstevemodel-neoforge-1.21-2.4.1-release.jar'))
+        else if (!project.hasProperty('compatNoYsm')) runtimeOnly 'maven.modrinth:yes-steve-model:HZWaR0LY'
+    }
+}
+
+tasks.register('verifyCompatSourceLayout') {
+    inputs.files(sourceSets.main.allSource, sourceSets.test.allSource)
+    doLast {
+        ['main', 'test'].each { kind ->
+            def sourceSet = sourceSets.getByName(kind)
+            def expected = new File(compatRoot, "src/$kind/java").canonicalFile
+            if (!sourceSet.java.srcDirs.collect { it.canonicalFile }.contains(expected))
+                throw new GradleException("Missing compatibility source root: $expected")
+            def seen = [:]
+            sourceSet.java.srcDirs.each { dir ->
+                fileTree(dir).matching { include '**/*.java' }.each { source ->
+                    def relative = dir.toPath().relativize(source.toPath()).toString().replace('\\', '/')
+                    if (seen.put(relative, source) != null)
+                        throw new GradleException("Duplicate Java source: $relative")
+                    if (relative.startsWith('com/reality/neoforge/compat/') && !source.toPath().startsWith(expected.toPath()))
+                        throw new GradleException("Compatibility source outside compat/: $source")
+                }
+            }
+        }
+        def resources = [:]
+        sourceSets.main.resources.srcDirs.each { dir ->
+            fileTree(dir).each { source ->
+                def relative = dir.toPath().relativize(source.toPath()).toString()
+                if (resources.put(relative, source) != null)
+                    throw new GradleException("Duplicate resource: $relative")
+            }
+        }
+        if (!new File(compatRoot, 'src/main/resources/reality.compat.mixins.json').isFile())
+            throw new GradleException('Compatibility mixin manifest is missing')
+    }
+}
+tasks.named('compileJava') { dependsOn tasks.named('verifyCompatSourceLayout') }
+tasks.named('processResources') { dependsOn tasks.named('verifyCompatSourceLayout') }
+tasks.named('check') { dependsOn tasks.named('verifyCompatSourceLayout') }

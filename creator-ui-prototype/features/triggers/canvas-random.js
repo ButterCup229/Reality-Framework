@@ -1,0 +1,30 @@
+  // Result rows are subcards; only the parent is a graph node. Port IDs survive reorder/copy/save.
+  cTypes.random='随机结果卡';
+  const cRandomOldNode=cNode,cRandomOldRender=cRenderNode,cRandomOldInspector=cInspector,cRandomOldCopy=cCopy,cRandomOldPaste=cPaste;
+  cNode=function(type,x=50,y=60){return type==='random'?{id:uid(),type,name:'随机结果卡',x,y,randomMode:'exclusive',results:[{id:uid(),name:'结果 1',probability:0}]}:cRandomOldNode(type,x,y);};
+  function cRandomSelected(n){return cSelectedSubcard?.kind==='random'&&cSelectedSubcard.owner===n?.id?n.results.find(r=>r.id===cSelectedSubcard.id):null;}
+  function cRandomSelect(n,r){cSelectedEdge=null;cSelected=new Set([n.id]);cSelectedSubcard={owner:n.id,kind:'random',id:r.id};cDraw();cInspector();}
+  function cRandomRemove(n,id){cCommit(()=>{n.results=n.results.filter(r=>r.id!==id);cBoard().edges=cBoard().edges.filter(e=>!(e.from===n.id&&e.port==='result:'+id));cSelectedSubcard={owner:n.id,kind:'none'};});}
+  cRenderNode=function(n,active,nested=false){if(n.type!=='random')return cRandomOldRender(n,active,nested);
+    const folded=cChildrenFolded(n),chosen=cRandomSelected(n),total=n.results.reduce((s,r)=>s+r.probability,0);
+    return `<article class="rf-c-node rf-c-child-group ${cSelected.has(n.id)?'selected':''} ${active.includes(n.id)?'running':''}" data-c-node="${n.id}" style="left:${n.x}px;top:${n.y}px"><button type="button" class="rf-c-node-head" data-c-select="${n.id}"><small>随机结果卡</small><strong>${esc(n.name)}</strong></button>${cChildFold(n)}<div class="rf-c-node-body">${n.randomMode==='exclusive'?'互斥抽取 · 未命中 '+Number(Math.max(0,100-total).toFixed(8))+'%':'独立判定 · 可命中多个'}</div><section class="rf-c-mount-slot">${n.results.map((r,i)=>`<div data-c-subcard-row style="${cSubcardStyle(i)}"><button type="button" class="rf-c-effect-summary rf-c-subcard-summary ${chosen?.id===r.id?'selected':''}" data-c-random-select="${n.id}" data-result="${r.id}"><span>${esc(r.name||'未命名结果')}</span>${folded?'':`<small>结果子卡 · ${r.probability}%</small>`}</button><div class="rf-c-ports"><button type="button" data-c-out="${n.id}" data-port="result:${r.id}" aria-label="${esc(r.name||'结果')}输出">${r.probability}% ●</button></div></div>`).join('')||'<div class="rf-c-mount-empty">在右侧添加结果子卡</div>'}</section><div class="rf-c-ports"><button type="button" data-c-in="${n.id}">● 接入</button></div></article>`;
+  };
+  cInspector=function(){const n=cCurrent();if(n?.type!=='random'||cSelectedEdge)return cRandomOldInspector();const r=cRandomSelected(n);
+    if(r){$('c-inspector').innerHTML=`<button type="button" data-c-random-parent>← 返回随机结果卡</button><h3>结果子卡</h3><label>结果名称<input data-c-random-field="name" maxlength="128" value="${esc(r.name)}"></label><label>命中概率（%）<input type="number" min="0" max="100" step="any" data-c-random-field="probability" value="${r.probability}"></label><details><summary>作用说明</summary><p>0% 永不命中，100% 必定命中，允许小数。此结果的所有连线共用一次判定。${n.randomMode==='exclusive'?'互斥模式最多命中一个结果，不会把百分比换算成权重。':'独立模式逐个判定，可以同时命中多个结果。'}</p></details><button type="button" data-c-random-remove="${r.id}">删除结果子卡</button>`;return;}
+    const total=n.results.reduce((s,r)=>s+r.probability,0);
+    $('c-inspector').innerHTML=cField('卡片名称','name',n.name)+`<label>抽取方式<select data-c-random-mode>${opts([['exclusive','互斥：最多抽取一个结果'],['independent','独立：每个结果分别判定']],n.randomMode)}</select></label><button type="button" data-c-random-add ${n.results.length>=32?'disabled':''}>＋ 添加结果子卡</button><p>${n.results.length} 个结果${n.randomMode==='exclusive'?' · 概率合计 '+Number(total.toFixed(8))+'% · 剩余 '+Number(Math.max(0,100-total).toFixed(8))+'% 不产生结果':''}</p><details><summary>作用说明</summary><p>连接：对象 → 触发 → 随机结果 → 检查／效果。点击画板里的结果子卡，在右侧修改概率，从它的端口连接后续流程。独立模式同时命中且争用同一属性时，仍遵循检查卡优先级。</p><p>只有实际事件被接受，或测试区点击“执行一次”时才抽取。查看画板、调整镜头、前置条件失败都不抽。延迟设置在前面的触发卡，等待完成后抽取。</p></details><button type="button" data-c-action="delete">删除选中 ${cSelected.size} 张卡</button>`;
+  };
+  cCopy=function(){const n=cCurrent(),r=cRandomSelected(n);if(!r)return cRandomOldCopy();cClip={format:'reality-random-result',version:1,result:clone(r)};announce('已复制结果子卡；外部连线不复制');return cClip;};
+  cPaste=function(data=cClip,point=null){if(data?.format!=='reality-random-result')return cRandomOldPaste(data,point);const n=cCurrent();if(n?.type!=='random'){announce('先选择接收结果的随机卡');return;}const r={...clone(data.result),id:uid()};try{RFRandom.validate({...n,results:[...n.results,r]});cCommit(()=>n.results.push(r));cRandomSelect(n,r);}catch(error){announce('未粘贴：'+error.message);}};
+  root.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;const n=cCurrent();
+    if(button.hasAttribute('data-c-random-select')){event.stopImmediatePropagation();const owner=cBoard().nodes.find(x=>x.id===button.dataset.cRandomSelect),r=owner?.results.find(x=>x.id===button.dataset.result);if(r)cRandomSelect(owner,r);return;}
+    if(n?.type!=='random')return;
+    if(button.hasAttribute('data-c-random-parent')){event.stopImmediatePropagation();cSelectedSubcard=null;cDraw();cInspector();}
+    if(button.hasAttribute('data-c-random-add')){event.stopImmediatePropagation();if(n.results.length>=32)return;const r={id:uid(),name:'结果 '+(n.results.length+1),probability:0};cCommit(()=>n.results.push(r));cRandomSelect(n,r);}
+    if(button.hasAttribute('data-c-random-remove')){event.stopImmediatePropagation();cRandomRemove(n,button.dataset.cRandomRemove);}
+  },true);
+  document.addEventListener('change',event=>{const el=event.target,n=cCurrent();if(!root.contains(el)||n?.type!=='random'||!el.hasAttribute('data-c-random-field')&&!el.hasAttribute('data-c-random-mode'))return;event.stopImmediatePropagation();
+    const draft=clone(n),r=cRandomSelected(n),key=el.dataset.cRandomField;
+    if(el.hasAttribute('data-c-random-mode'))draft.randomMode=el.value;else{if(!r)return;const row=draft.results.find(x=>x.id===r.id);row[key]=key==='probability'?(el.value.trim()?Number(el.value):NaN):el.value;}
+    try{RFRandom.validate(draft);el.setCustomValidity('');cCommit(()=>{n.randomMode=draft.randomMode;n.results=draft.results;},!!key);}catch(error){el.setCustomValidity(error.message);el.reportValidity();}
+  },true);

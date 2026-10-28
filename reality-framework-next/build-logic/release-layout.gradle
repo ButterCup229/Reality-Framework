@@ -1,0 +1,83 @@
+tasks.register('verifyJarJarLayout') {
+    dependsOn tasks.named('jar')
+    doLast {
+        File archive = tasks.named('jar').get().archiveFile.get().asFile
+        def requiredEntries = [
+                'META-INF/neoforge.mods.toml',
+                'META-INF/jarjar/metadata.json',
+                'META-INF/reality/javascript/runtime.zip',
+                'META-INF/reality/javascript/runtime-manifest.sha256',
+                'reality.compat.mixins.json',
+                'com/reality/neoforge/compat/OptionalCompatMixinPlugin.class',
+                'com/reality/neoforge/compat/RenderTuningMixinPlugin.class',
+                'com/reality/neoforge/compat/ysm/YsmBridge.class',
+                'com/reality/neoforge/compat/voice/RealityVoicePlugin.class',
+                'com/reality/neoforge/mixin/client/SodiumVisualRegionMixin.class'
+        ]
+        def zipFile = new java.util.zip.ZipFile(archive)
+        try {
+            requiredEntries.each { entryName ->
+                if (zipFile.getEntry(entryName) == null) {
+                    throw new GradleException("Release JAR is missing required JarJar entry: $entryName")
+                }
+            }
+            def metadata = zipFile.getInputStream(zipFile.getEntry('META-INF/jarjar/metadata.json')).withCloseable { new groovy.json.JsonSlurper().parse(it) }
+            def digest = { byte[] bytes -> java.security.MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString() }
+            def staleCreatorClass = { String name -> name ==~ /com\/reality\/(core|common|neoforge)\/creator\/(?:cache\/)?[^\/]+\.class/ }
+            [project(':core'), project(':common')].each { module ->
+                def matches = metadata.jars.findAll { it.identifier.group == module.group.toString() && it.identifier.artifact == module.name }
+                if (matches.size() != 1 || matches[0].version.artifactVersion != module.version.toString()
+                        || !matches[0].path.startsWith('META-INF/jarjar/') || zipFile.getEntry(matches[0].path) == null)
+                    throw new GradleException("Missing or inconsistent JarJar module: $module.name")
+                byte[] embedded = zipFile.getInputStream(zipFile.getEntry(matches[0].path)).withCloseable { it.readAllBytes() }
+                File compiled = module.tasks.named('jar').get().archiveFile.get().asFile
+                if (digest(embedded) != digest(compiled.bytes)) throw new GradleException("Stale embedded module: $module.name")
+                new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(embedded)).withCloseable { nested ->
+                    for (def entry; (entry = nested.getNextEntry()) != null;)
+                        if (staleCreatorClass(entry.name)) throw new GradleException("Stale creator root implementation in $module.name: ${entry.name}")
+                }
+            }
+            if (zipFile.getEntry('assets/reality/editor/index.html') == null)
+                throw new GradleException('Release JAR is missing the external editor')
+            byte[] editor = zipFile.getInputStream(zipFile.getEntry('assets/reality/editor/index.html')).withCloseable { it.readAllBytes() }
+            if (digest(editor) != digest(file('src/main/resources/assets/reality/editor/index.html').bytes))
+                throw new GradleException('Stale embedded editor')
+            String trustedHash = zipFile.getInputStream(zipFile.getEntry('META-INF/reality/javascript/runtime-manifest.sha256')).withCloseable { it.getText('UTF-8').trim() }
+            if (!(trustedHash ==~ /[0-9a-f]{64}/)) throw new GradleException('Invalid embedded JavaScript runtime trust hash')
+            boolean foundManifest = false
+            new java.util.zip.ZipInputStream(zipFile.getInputStream(zipFile.getEntry('META-INF/reality/javascript/runtime.zip'))).withCloseable { nested ->
+                for (def entry; (entry = nested.getNextEntry()) != null;) {
+                    if (entry.name == 'runtime-manifest.json') {
+                        if (foundManifest) throw new GradleException('Duplicate JavaScript runtime manifest')
+                        foundManifest = true
+                        byte[] bytes = nested.readAllBytes()
+                        String actual = java.security.MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString()
+                        if (actual != trustedHash) throw new GradleException('Embedded JavaScript runtime manifest hash differs')
+                    }
+                }
+            }
+            if (!foundManifest) throw new GradleException('Embedded JavaScript runtime manifest missing')
+            zipFile.entries().each { entry ->
+                if (staleCreatorClass(entry.name)) throw new GradleException("Stale creator root implementation in release: ${entry.name}")
+                if (entry.name.endsWith('.class') && (entry.name.contains('GameTests') || entry.name.matches('.*Smoke(?:\\$.*)?\\.class')))
+                    throw new GradleException("Developer game test leaked into release JAR: ${entry.name}")
+                if (entry.name.endsWith('.class') && (entry.name.startsWith('org/graalvm/') || entry.name.startsWith('com/oracle/truffle/') || entry.name.startsWith('com/reality/scriptworker/')))
+                    throw new GradleException("Guest engine leaked into Minecraft classpath: ${entry.name}")
+            }
+        } finally {
+            zipFile.close()
+        }
+    }
+}
+
+tasks.named('check').configure {
+    dependsOn tasks.named('verifyJarJarLayout')
+}
+
+
+// Development harnesses stay usable in runClient/runTimingTest but cannot ship in the release.
+tasks.named('jar').configure {
+    exclude '**/*GameTests*', '**/*Smoke.class', '**/*Smoke$*.class'
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}

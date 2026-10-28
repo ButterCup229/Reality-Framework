@@ -1,0 +1,86 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.147'
+}
+
+repositories {
+    exclusiveContent {
+        forRepository { maven { name = 'ModrinthGeckoLib'; url = 'https://api.modrinth.com/maven' } }
+        filter {
+            includeModule('maven.modrinth', 'geckolib')
+            includeModule('maven.modrinth', 'jade')
+            includeModule('maven.modrinth', 'simple-voice-chat')
+            includeModule('maven.modrinth', 'yes-steve-model')
+        }
+    }
+}
+
+dependencies {
+    // Immutable release ID: GeckoLib 4.9.3, Minecraft 1.21.1, NeoForge.
+    implementation 'maven.modrinth:geckolib:Grwn5rUB'
+    implementation project(':common')
+    implementation project(':core')
+    jarJar project(':common')
+    jarJar project(':core')
+
+    testImplementation files(sourceSets.main.compileClasspath)
+    testRuntimeOnly files(sourceSets.main.runtimeClasspath)
+
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+}
+
+apply from: rootProject.file('compat/neoforge-1.21.1/compat.gradle')
+apply from: rootProject.file('build-logic/neoforge-runs.gradle')
+
+tasks.named('processResources', ProcessResources).configure {
+    // Guest engine stays an opaque private archive, never on Minecraft's classpath/JarJar.
+    dependsOn ':script-worker:runtimeZip', ':script-worker:runtimeDistribution'
+    from({ project(':script-worker').tasks.named('runtimeZip').get().archiveFile.get().asFile }) {
+        into 'META-INF/reality/javascript'
+        rename { 'runtime.zip' }
+    }
+    from(project(':script-worker').layout.buildDirectory.file('runtime/runtime-manifest.sha256')) {
+        into 'META-INF/reality/javascript'
+    }
+    var replaceProperties = [
+        minecraft_version   : minecraft_version,
+        neoforge_version    : neoforge_version,
+        mod_id              : mod_id,
+        mod_name            : mod_name,
+        mod_license         : mod_license,
+        mod_version         : program_version,
+        mod_authors         : mod_authors,
+        mod_description     : mod_description,
+        program_version     : program_version,
+        data_version        : data_version,
+        protocol_version    : protocol_version,
+        resource_format_version : resource_format_version,
+        mc_adapter_version  : mc_adapter_version
+    ]
+    inputs.properties replaceProperties
+
+    filesMatching(['META-INF/neoforge.mods.toml']) {
+        expand replaceProperties
+    }
+}
+
+apply from: rootProject.file('build-logic/release-layout.gradle')
+
+tasks.register('prepareEntityTestStructures', Copy) {
+    from('src/gametest/structures')
+    into('run-entity-test/gameteststructures')
+}
+tasks.named('runEntityTest').configure { dependsOn 'prepareEntityTestStructures' }
+tasks.register('prepareTimingTestStructures', Copy) {
+    from('src/gametest/structures')
+    into('run-timing-test/gameteststructures')
+}
+tasks.named('runTimingTest').configure { dependsOn 'prepareTimingTestStructures' }
+if(project.hasProperty('axiomTest')) {
+    tasks.register('prepareAxiomTestStructures', Copy) {
+        from('src/gametest/structures')
+        into('run-axiom-test/gameteststructures')
+    }
+    tasks.named('runAxiomTest').configure { dependsOn 'prepareAxiomTestStructures' }
+}

@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),G=require('./features/workspace/canvas-engine.cjs');
+const root={id:'root',type:'object',kind:'player',name:'Player',x:0,y:0,props:{skinSource:'custom',textureAsset:'skin-a',skinModel:'slim'},values:{}};
+const board={id:'skins',kind:'player',name:'Skins',nodes:[root],edges:[]};
+assert.equal(G.playerDisplayApplies(board),true);assert.equal(G.playerDisplayError(board),null);
+root.props.skinSource='original';assert.equal(G.playerDisplayError(board),null);
+root.props.skinSource='online_random';assert.ok(G.playerDisplayError(board));root.props.skinSource='custom';
+const event={id:'event',type:'trigger',event:'eat',x:0,y:0},skin={id:'skin',type:'effect',effect:'appearance',target:'target',name:'Skin',skinSource:'custom',textureAsset:'skin-b',skinModel:'wide',enabled:true,displayTicks:40,x:0,y:0};
+board.nodes.push(event,skin);board.edges.push({from:'root',to:'event',port:'next'},{from:'event',to:'skin',port:'next'});
+assert.equal(G.playerDisplayError(board),null);
+root.props.modelAsset='unsupported';assert.ok(G.playerDisplayError(board));delete root.props.modelAsset;
+skin.skinModel='invalid';assert.ok(G.playerDisplayError(board));skin.skinModel='wide';
+delete skin.textureAsset;assert.ok(G.playerDisplayError(board));skin.textureAsset='skin-b';
+root.props.skinModel='unknown';assert.ok(G.playerDisplayError(board));
+console.log('PASS custom player skins: realtime root, event skin, old texture selection, source exclusivity and unsupported models');

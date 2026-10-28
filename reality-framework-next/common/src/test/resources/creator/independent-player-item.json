@@ -1,0 +1,623 @@
+{
+  "privateContent": {
+    "studio": {
+      "version": 4,
+      "variables": [
+        {
+          "id": "world.5446ed94-b7a0-4ce0-8bc6-83a54e2de4b4",
+          "name": "重生次数",
+          "domain": "world",
+          "initial": 0,
+          "playerVisible": true,
+          "min": 0,
+          "max": 3
+        },
+        {
+          "id": "player.a1d3df37-edc8-44a0-a155-1cbbd73dfa12",
+          "name": "主世界",
+          "domain": "player",
+          "initial": 1,
+          "playerVisible": true
+        },
+        {
+          "id": "player.7458b76a-366a-4020-9f26-8029e11a25c3",
+          "name": "亚空间",
+          "domain": "player",
+          "initial": 1,
+          "playerVisible": true
+        },
+        {
+          "id": "player.afac22fe-3655-464b-b05e-6a3863fd0911",
+          "name": "恐惧",
+          "domain": "player",
+          "initial": 0,
+          "playerVisible": true,
+          "max": 100,
+          "min": 0
+        },
+        {
+          "id": "player.771d7f2d-09cd-4eb7-af93-93ddd0beef82",
+          "name": "主世界01规则（连跳）",
+          "domain": "player",
+          "initial": 0,
+          "playerVisible": true
+        },
+        {
+          "id": "player.fcd4c4ef-339c-48b9-8b82-66fb79369e7a",
+          "name": "主世界02规则（熄灯后处于通道中间）",
+          "domain": "player",
+          "initial": 0,
+          "playerVisible": true
+        },
+        {
+          "id": "player.6e6f04a9-8bc4-477e-8a83-f412cea3f9c8",
+          "name": "主世界03规则（卧舱丢物）",
+          "domain": "player",
+          "initial": 0,
+          "playerVisible": true
+        },
+        {
+          "id": "player.50e1a2b6-0959-4d46-93e4-27435cda10ff",
+          "name": "主世界04规则",
+          "domain": "player",
+          "initial": 0,
+          "playerVisible": true
+        },
+        {
+          "id": "player.aa7d57fa-d618-49de-93c5-5738d9fafbf1",
+          "name": "主世界05规则（无编号餐）",
+          "domain": "player",
+          "initial": 0,
+          "playerVisible": true
+        },
+        {
+          "id": "player.ad72c2d4-6240-44ef-a65d-2ac7d93f99aa",
+          "name": "主世界06规则（连续进食）",
+          "domain": "player",
+          "initial": 0,
+          "playerVisible": true
+        },
+        {
+          "id": "player.605fb32e-cfc0-47ce-a9ad-755a24a40c51",
+          "name": "主世界07规则（连续倒退）",
+          "domain": "player",
+          "initial": 0,
+          "playerVisible": true
+        },
+        {
+          "id": "player.cf77531f-4d48-40f6-b631-e35a26b52362",
+          "name": "主世界08规则（互动窗口）",
+          "domain": "player",
+          "initial": 0,
+          "playerVisible": true
+        },
+        {
+          "id": "player.69c1b0bc-5d68-4cfe-bbfb-c41b77347f39",
+          "name": "认知等级",
+          "domain": "player",
+          "initial": 0,
+          "playerVisible": true
+        }
+      ],
+      "canvas": {
+        "schemaVersion": 1,
+        "boards": [
+          {
+            "id": "f2396313-4f51-41d4-8a25-0b7f6ce9edff",
+            "name": "主世界02规则（熄灯后处于通道中间） · 背包 / 手持",
+            "enabled": true,
+            "nodes": [
+              {
+                "id": "5bdf4625-3607-4546-a5f0-8669fcc7bce9",
+                "type": "effect",
+                "name": "效果卡",
+                "x": 1003.9826574295777,
+                "y": 137.8587134529887,
+                "effect": "status",
+                "target": "actor",
+                "ref": "player.a1d3df37-edc8-44a0-a155-1cbbd73dfa12",
+                "value": 1,
+                "text": "minecraft:blindness",
+                "enabled": true,
+                "color": "#ffffff",
+                "audience": "observer",
+                "range": "loaded",
+                "distance": 32,
+                "requireSight": false,
+                "duration": 300,
+                "nativeOperation": "damage",
+                "attribute": "max_health",
+                "attributeMode": "set"
+              },
+              {
+                "id": "d54faed3-a1ce-4c87-90a4-8311c9d0981c",
+                "type": "object",
+                "name": "对象卡",
+                "x": 217.90624512964754,
+                "y": 455.84377633397975,
+                "kind": "player",
+                "props": {},
+                "slots": [],
+                "entry": true,
+                "collapsed": false,
+                "values": {},
+                "groupId": "d54faed3-a1ce-4c87-90a4-8311c9d0981c",
+                "draftChildren": [],
+                "mountsCollapsed": false,
+                "childrenCollapsed": false
+              },
+              {
+                "id": "e72ce02b-4376-4d3a-a5e6-bd702deda5e8",
+                "type": "trigger",
+                "name": "触发卡",
+                "x": 590.2395895253056,
+                "y": 124.05573305876356,
+                "event": "change",
+                "draftChildren": [],
+                "watches": [
+                  {
+                    "source": "actor",
+                    "ref": "player.fcd4c4ef-339c-48b9-8b82-66fb79369e7a"
+                  }
+                ]
+              },
+              {
+                "id": "8a8ba846-1bcf-4b3b-b4e2-630d4c612583",
+                "type": "trigger",
+                "name": "触发卡",
+                "x": 1011.4512745890019,
+                "y": 452.106635366073,
+                "event": "tick",
+                "draftChildren": [],
+                "collapsed": false,
+                "mountsCollapsed": false,
+                "childrenCollapsed": false,
+                "ticks": 20,
+                "mounts": {
+                  "range": {
+                    "enabled": true,
+                    "mode": "inside",
+                    "region": {
+                      "subject": "actor",
+                      "shape": "boxes",
+                      "dimension": "ad_astra:earth_orbit",
+                      "origin": "fixed",
+                      "minX": 18,
+                      "minY": 100,
+                      "minZ": 31,
+                      "maxX": 119,
+                      "maxY": 106,
+                      "maxZ": 29,
+                      "centerX": 0,
+                      "centerY": 64,
+                      "centerZ": 0,
+                      "radius": 16,
+                      "boxes": [
+                        {
+                          "minX": 91,
+                          "minY": 108,
+                          "minZ": 47,
+                          "maxX": 59,
+                          "maxY": 114,
+                          "maxZ": 45
+                        },
+                        {
+                          "minX": 119,
+                          "minY": 108,
+                          "minZ": 29,
+                          "maxX": 31,
+                          "maxY": 114,
+                          "maxZ": 31
+                        },
+                        {
+                          "minX": 59,
+                          "minY": 108,
+                          "minZ": 44,
+                          "maxX": 61,
+                          "maxY": 114,
+                          "maxZ": 32
+                        },
+                        {
+                          "minX": 94,
+                          "minY": 108,
+                          "minZ": 32,
+                          "maxX": 92,
+                          "maxY": 144,
+                          "maxZ": 54
+                        }
+                      ],
+                      "boxMode": "any"
+                    }
+                  }
+                },
+                "tickUnit": "second"
+              },
+              {
+                "id": "3f5cb37c-2d55-43ef-9ee9-56980fe383ef",
+                "type": "effect",
+                "name": "效果卡",
+                "x": 1873.578805290842,
+                "y": 457.8125102080521,
+                "effect": "native_value",
+                "target": "actor",
+                "ref": "player.a1d3df37-edc8-44a0-a155-1cbbd73dfa12",
+                "value": 4,
+                "text": "minecraft:strength",
+                "enabled": true,
+                "color": "#ffffff",
+                "audience": "observer",
+                "range": "loaded",
+                "distance": 32,
+                "requireSight": false,
+                "duration": 200,
+                "nativeOperation": "damage"
+              },
+              {
+                "id": "00e9babe-0ebd-4f99-bd8c-057f78875020",
+                "type": "check",
+                "name": "检查卡",
+                "x": 1503.9641608127918,
+                "y": 432.22925239756654,
+                "priority": 10,
+                "mode": "all",
+                "conditions": [
+                  {
+                    "source": "actor",
+                    "ref": "player.a1d3df37-edc8-44a0-a155-1cbbd73dfa12",
+                    "op": "==",
+                    "right": "number",
+                    "rightSource": "observer",
+                    "value": 1
+                  }
+                ],
+                "draftChildren": [],
+                "collapsed": false,
+                "mountsCollapsed": false,
+                "childrenCollapsed": false
+              },
+              {
+                "id": "9a63aa83-a370-4ba5-930b-c6e3a19b1168",
+                "type": "check",
+                "name": "检查卡",
+                "x": 1498.4687276299587,
+                "y": 703.5526106084461,
+                "priority": 10,
+                "mode": "all",
+                "conditions": [
+                  {
+                    "source": "actor",
+                    "ref": "player.a1d3df37-edc8-44a0-a155-1cbbd73dfa12",
+                    "op": ">=",
+                    "right": "number",
+                    "rightSource": "observer",
+                    "value": 2
+                  }
+                ],
+                "draftChildren": [],
+                "collapsed": false,
+                "mountsCollapsed": false,
+                "childrenCollapsed": false
+              },
+              {
+                "id": "4cb56ab4-75cb-463d-8d05-4f5c70bcc756",
+                "type": "effect",
+                "name": "效果卡",
+                "x": 1869.4989536677274,
+                "y": 699.8951934703467,
+                "effect": "native_value",
+                "target": "actor",
+                "ref": "player.a1d3df37-edc8-44a0-a155-1cbbd73dfa12",
+                "value": 2,
+                "text": "minecraft:strength",
+                "enabled": true,
+                "color": "#ffffff",
+                "audience": "observer",
+                "range": "loaded",
+                "distance": 32,
+                "requireSight": false,
+                "duration": 200,
+                "attribute": "max_health",
+                "attributeMode": "set",
+                "nativeOperation": "damage",
+                "draftChildren": [],
+                "collapsed": false,
+                "mountsCollapsed": false,
+                "childrenCollapsed": false
+              },
+              {
+                "id": "5d0e7fe2-0e98-4db5-aea8-7d071aaee5e2",
+                "type": "effect",
+                "name": "力量",
+                "x": 1959.0576175829008,
+                "y": 898.4479324121886,
+                "effect": "status",
+                "target": "actor",
+                "ref": "player.a1d3df37-edc8-44a0-a155-1cbbd73dfa12",
+                "value": 1,
+                "text": "minecraft:blindness",
+                "enabled": true,
+                "color": "#ffffff",
+                "audience": "observer",
+                "range": "loaded",
+                "distance": 32,
+                "requireSight": false,
+                "duration": 200,
+                "effectHostId": "4cb56ab4-75cb-463d-8d05-4f5c70bcc756"
+              },
+              {
+                "id": "07b11306-e14d-4160-b619-e8f4fae1473c",
+                "type": "effect",
+                "name": "效果卡",
+                "x": 1881.884505721684,
+                "y": 935.8223340812117,
+                "effect": "behavior",
+                "target": "actor",
+                "ref": "player.a1d3df37-edc8-44a0-a155-1cbbd73dfa12",
+                "value": 1,
+                "text": "minecraft:blindness",
+                "enabled": true,
+                "color": "#ffffff",
+                "audience": "observer",
+                "range": "loaded",
+                "distance": 32,
+                "requireSight": false,
+                "duration": 200,
+                "childrenCollapsed": false,
+                "draftChildren": [],
+                "behaviorAction": "sprint",
+                "behaviorDecision": "deny",
+                "collapsed": false,
+                "mountsCollapsed": false,
+                "behaviorMode": "timed",
+                "behaviorTicks": 400
+              },
+              {
+                "id": "713ca6c5-975e-43cf-bb33-975dc4d6e4cf",
+                "type": "effect",
+                "name": "地面跳跃",
+                "x": 1951.636038610457,
+                "y": 1121.4522177710382,
+                "effect": "behavior",
+                "target": "actor",
+                "ref": "player.a1d3df37-edc8-44a0-a155-1cbbd73dfa12",
+                "value": 1,
+                "text": "minecraft:strength",
+                "enabled": true,
+                "color": "#ffffff",
+                "audience": "observer",
+                "range": "loaded",
+                "distance": 32,
+                "requireSight": false,
+                "behaviorAction": "jump",
+                "behaviorDecision": "deny",
+                "effectHostId": "07b11306-e14d-4160-b619-e8f4fae1473c",
+                "behaviorMode": "timed",
+                "behaviorTicks": 400
+              },
+              {
+                "id": "630889d7-e1f7-4e1a-8608-53b4fab9b80e",
+                "type": "trigger",
+                "name": "触发卡",
+                "x": 605.3656196917283,
+                "y": 837.8564879924909,
+                "event": "change",
+                "draftChildren": [
+                  {
+                    "id": "5f42e5c6-b869-4431-929a-0304ce3fa925"
+                  }
+                ],
+                "collapsed": false,
+                "mountsCollapsed": false,
+                "childrenCollapsed": false,
+                "ticks": 400,
+                "tickUnit": "second",
+                "watches": [
+                  {
+                    "source": "actor",
+                    "ref": "player.fcd4c4ef-339c-48b9-8b82-66fb79369e7a"
+                  }
+                ]
+              },
+              {
+                "id": "a2f1bf73-8e8f-4852-942e-2d442a4d7da9",
+                "type": "effect",
+                "name": "效果卡",
+                "x": 907.3328698393079,
+                "y": 928.9172786485242,
+                "effect": "remove",
+                "target": "actor",
+                "ref": "player.fcd4c4ef-339c-48b9-8b82-66fb79369e7a",
+                "value": 1,
+                "text": "minecraft:strength",
+                "enabled": true,
+                "color": "#ffffff",
+                "audience": "observer",
+                "range": "loaded",
+                "distance": 32,
+                "requireSight": false,
+                "draftChildren": [],
+                "collapsed": false,
+                "mountsCollapsed": false,
+                "childrenCollapsed": false
+              },
+              {
+                "id": "28ea573d-2e62-494b-ace5-02708bdca255",
+                "type": "trigger",
+                "name": "触发卡",
+                "x": 596.710350449295,
+                "y": 516.8696919556897,
+                "event": "change",
+                "draftChildren": [],
+                "ticks": 20,
+                "tickUnit": "second",
+                "childrenCollapsed": false,
+                "collapsed": false,
+                "mountsCollapsed": false,
+                "watches": [
+                  {
+                    "source": "actor",
+                    "ref": "player.fcd4c4ef-339c-48b9-8b82-66fb79369e7a"
+                  }
+                ]
+              },
+              {
+                "id": "de459897-6c1c-433f-b03b-c78be352ebb8",
+                "type": "object",
+                "name": "对象卡",
+                "x": 247.01615490622135,
+                "y": 1154.8040688296055,
+                "kind": "item",
+                "props": {
+                  "appearance": "minecraft:dirt",
+                  "handSkin": "minecraft:dirt"
+                },
+                "slots": [],
+                "entry": true,
+                "collapsed": false,
+                "values": {},
+                "groupId": "2f25b70c-910f-4af2-a060-f08f969879cf",
+                "draftChildren": [],
+                "mountsCollapsed": false,
+                "childrenCollapsed": false
+              },
+              {
+                "id": "4e9b154f-49d5-4e3d-8d5b-1d3ed44be961",
+                "type": "function",
+                "name": "右键使用",
+                "x": 476.61859842953754,
+                "y": 1869.4226335831295,
+                "ability": "use",
+                "enabled": true,
+                "params": {},
+                "parentId": "de459897-6c1c-433f-b03b-c78be352ebb8"
+              },
+              {
+                "id": "e8856ea7-67d5-42be-9d6f-e9a4e7c388a4",
+                "type": "effect",
+                "name": "效果卡",
+                "x": 532.5680093382357,
+                "y": 1256.5853543717305,
+                "effect": "grant",
+                "target": "actor",
+                "ref": "player.fcd4c4ef-339c-48b9-8b82-66fb79369e7a",
+                "value": 0,
+                "text": "minecraft:strength",
+                "enabled": true,
+                "color": "#ffffff",
+                "audience": "observer",
+                "range": "loaded",
+                "distance": 32,
+                "requireSight": false
+              }
+            ],
+            "edges": [
+              {
+                "id": "7f58dec5-a89b-4fc7-8090-214c47c060e0",
+                "from": "d54faed3-a1ce-4c87-90a4-8311c9d0981c",
+                "to": "e72ce02b-4376-4d3a-a5e6-bd702deda5e8",
+                "port": "next"
+              },
+              {
+                "id": "2ae3e727-6fb0-4c07-99c4-056ea6eccca9",
+                "from": "e72ce02b-4376-4d3a-a5e6-bd702deda5e8",
+                "to": "5bdf4625-3607-4546-a5f0-8669fcc7bce9",
+                "port": "next"
+              },
+              {
+                "id": "5b052409-72ca-4bed-8cea-c8545b207b7b",
+                "from": "00e9babe-0ebd-4f99-bd8c-057f78875020",
+                "to": "3f5cb37c-2d55-43ef-9ee9-56980fe383ef",
+                "port": "yes"
+              },
+              {
+                "id": "b69756e8-e243-4847-adba-8ba3437d1991",
+                "from": "9a63aa83-a370-4ba5-930b-c6e3a19b1168",
+                "to": "4cb56ab4-75cb-463d-8d05-4f5c70bcc756",
+                "port": "yes"
+              },
+              {
+                "id": "074e0f82-422e-4397-b2dd-b251d51716bb",
+                "from": "9a63aa83-a370-4ba5-930b-c6e3a19b1168",
+                "to": "5d0e7fe2-0e98-4db5-aea8-7d071aaee5e2",
+                "port": "yes"
+              },
+              {
+                "id": "ce55a3ad-19bf-4bcd-b7fe-2634cf320d9d",
+                "from": "9a63aa83-a370-4ba5-930b-c6e3a19b1168",
+                "to": "07b11306-e14d-4160-b619-e8f4fae1473c",
+                "port": "yes"
+              },
+              {
+                "id": "c208c81b-d6b6-476a-bace-998a0e5cd76b",
+                "from": "9a63aa83-a370-4ba5-930b-c6e3a19b1168",
+                "to": "713ca6c5-975e-43cf-bb33-975dc4d6e4cf",
+                "port": "yes"
+              },
+              {
+                "id": "93a06366-7c8a-4a19-8784-e24c4628f9d0",
+                "from": "d54faed3-a1ce-4c87-90a4-8311c9d0981c",
+                "to": "630889d7-e1f7-4e1a-8608-53b4fab9b80e",
+                "port": "next"
+              },
+              {
+                "id": "3bab0500-1eae-4a79-ae9d-a7362ee3b117",
+                "from": "d54faed3-a1ce-4c87-90a4-8311c9d0981c",
+                "to": "28ea573d-2e62-494b-ace5-02708bdca255",
+                "port": "next"
+              },
+              {
+                "id": "edc13e7e-e1e7-436b-b67c-4bfedd68fb80",
+                "from": "28ea573d-2e62-494b-ace5-02708bdca255",
+                "to": "8a8ba846-1bcf-4b3b-b4e2-630d4c612583",
+                "port": "next"
+              },
+              {
+                "id": "ee69a588-1541-4490-8498-660ed77661c0",
+                "from": "8a8ba846-1bcf-4b3b-b4e2-630d4c612583",
+                "to": "00e9babe-0ebd-4f99-bd8c-057f78875020",
+                "port": "next"
+              },
+              {
+                "id": "1b597f68-256d-4459-9e4f-5a04dee1d4b1",
+                "from": "8a8ba846-1bcf-4b3b-b4e2-630d4c612583",
+                "to": "9a63aa83-a370-4ba5-930b-c6e3a19b1168",
+                "port": "next"
+              },
+              {
+                "id": "cf2aca7b-16dd-496a-840f-00b493b6d41a",
+                "from": "630889d7-e1f7-4e1a-8608-53b4fab9b80e",
+                "to": "a2f1bf73-8e8f-4852-942e-2d442a4d7da9",
+                "port": "next"
+              },
+              {
+                "id": "45ede859-23f7-4363-8afe-ff6345e8551d",
+                "from": "de459897-6c1c-433f-b03b-c78be352ebb8",
+                "to": "4e9b154f-49d5-4e3d-8d5b-1d3ed44be961",
+                "port": "next",
+                "mount": true
+              },
+              {
+                "id": "ab12d544-124d-4a3a-bd7d-fa271ed05006",
+                "from": "4e9b154f-49d5-4e3d-8d5b-1d3ed44be961",
+                "to": "e8856ea7-67d5-42be-9d6f-e9a4e7c388a4",
+                "port": "next"
+              }
+            ],
+            "camera": {
+              "x": -80.24191516706986,
+              "y": -324.66016776147467,
+              "zoom": 0.9019869600195678
+            },
+            "values": {},
+            "event": "change",
+            "ownerId": "2b4ff8a1-490b-406f-8bbc-63bcb42758c7",
+            "form": "held",
+            "kind": "item",
+            "sourceLabel": "主世界02规则（熄灯后处于通道中间）",
+            "scope": "event"
+          }
+        ]
+      }
+    }
+  }
+}

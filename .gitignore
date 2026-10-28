@@ -1,0 +1,42 @@
+# Development/runtime output
+**/.gradle/
+**/build/
+**/out/
+**/bin/
+**/node_modules/
+**/run/
+**/run-*/
+**/logs/
+**/.history/
+**/.launcher/
+**/__pycache__/
+**/.compat-runs/
+**/.compat-reference/
+*.log
+*.jfr
+*.hprof
+*.tmp
+*.download
+*.pyc
+
+# Local worlds, credentials and editor settings
+/saves/
+/world/
+/worlds/
+.env
+.env.*
+*.pem
+*.key
+**/launcher_accounts.json
+**/servers.dat
+**/usercache.json
+**/session.lock
+**/.idea/
+**/.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Local historical backup bodies stay outside Git.
+deliverables/**/before/
+deliverables/**/after/

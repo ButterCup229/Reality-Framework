@@ -1,0 +1,254 @@
+neoForge {
+    version = project.neoforge_version
+
+    runs {
+        if(project.hasProperty('sodiumRefreshSmoke')) {
+            sodiumRefreshSmoke {
+                client()
+                gameDirectory = project.projectDir.toPath().toRealPath().resolve('run-sodium-refresh-smoke').toFile()
+                programArguments.addAll '--username','CanvasQA','--width','1100','--height','700'
+                systemProperty 'reality.sodiumRefreshSmoke','true'
+                systemProperty 'reality.pipelineMetrics','true'
+                if(project.hasProperty('renderTelemetryDir'))systemProperty 'reality.renderTelemetryDir',rootProject.file(project.property('renderTelemetryDir')).absolutePath
+                if(project.hasProperty('renderTelemetryDetailed'))systemProperty 'reality.renderTelemetryDetailed','true'
+                jvmArgument '-Xmx3G'
+            }
+        }
+        if(project.hasProperty('sodiumPeekSmoke')) {
+            sodiumPeekSmoke {
+                client()
+                gameDirectory = project.projectDir.toPath().toRealPath().resolve(project.hasProperty('peekDeltaSmoke') ? 'run-sodium-peek-published-smoke' : project.hasProperty('sodiumPeekCompare') ? 'run-sodium-peek-benchmark' : project.hasProperty('sodiumPeekIrisShaders') ? 'run-sodium-peek-iris-shader-smoke' : project.hasProperty('sodiumPeekIrisSmoke') ? 'run-sodium-peek-iris-smoke' : 'run-sodium-peek-smoke').toFile()
+                programArguments.addAll '--username', 'CanvasQA', '--width', '960', '--height', '540'
+                if(project.hasProperty('sodiumComplexSmoke')) {gameDirectory=project.projectDir.toPath().toRealPath().resolve('run-sodium-peek-complex-smoke').toFile();systemProperty 'reality.sodiumComplexSmoke','true'}
+                // Exercise the shipped default; do not secretly enable the renderer in fixtures.
+                if(project.hasProperty('pipelineMetrics'))systemProperty 'reality.pipelineMetrics','true'
+                systemProperty 'reality.sodiumPeekSmoke', project.hasProperty('sodiumPeekWindowSmoke') || project.hasProperty('sodiumPeekCompare') || project.hasProperty('peekDeltaSmoke') ? 'false' : 'true'
+                if(project.hasProperty('peekDeltaSmoke')) {
+                    systemProperty 'reality.peekDeltaSmoke','true'
+                    systemProperty 'reality.externalCanvasSmoke','true'
+                    systemProperty 'reality.publishedPeekSmoke','true'
+                }
+                if(project.hasProperty('sodiumPeekWindowSmoke')) {
+                    systemProperty 'reality.sodiumPeekWindowSmoke','true'
+                }
+                if(project.hasProperty('sodiumPeekIrisSmoke')) systemProperty 'reality.sodiumPeekIrisSmoke','true'
+                if(project.hasProperty('sodiumPeekIrisShaders')) systemProperty 'reality.sodiumPeekIrisShaders','true'
+                if(project.hasProperty('sodiumPeekCompare')) systemProperty 'reality.sodiumPeekCompare','true'
+                if(project.hasProperty('peekRenderFollowup'))systemProperty 'reality.peekRenderFollowup','true'
+                if(project.hasProperty('peekWorkAllocationCompare'))systemProperty 'reality.peekWorkAllocationCompare','true'
+                if(project.hasProperty('renderTelemetryDir'))systemProperty 'reality.renderTelemetryDir',rootProject.file(project.property('renderTelemetryDir')).absolutePath
+                if(project.hasProperty('renderTelemetryDetailed'))systemProperty 'reality.renderTelemetryDetailed','true'
+                jvmArgument '-Xmx3G'
+            }
+        }
+        if(project.hasProperty('buildingRefreshPressure')) {
+            buildingRefreshPressure {
+                client()
+                gameDirectory = project.projectDir.toPath().toRealPath().resolve('run-building-scene-smoke').toFile()
+                programArguments.addAll '--username', 'BuildingQA', '--width', '1100', '--height', '700'
+                systemProperty 'reality.buildingRefreshPressure','true'
+                if(project.hasProperty('refreshMixedView'))systemProperty 'reality.refreshMixedView','true'
+                if(project.hasProperty('refreshMixedRepeats'))systemProperty 'reality.refreshMixedRepeats',project.property('refreshMixedRepeats')
+                if(project.hasProperty('pipelineMetrics'))systemProperty 'reality.pipelineMetrics','true'
+                if(project.hasProperty('nativeRenderMetrics'))systemProperty 'reality.nativeRenderMetrics','true'
+                if(project.hasProperty('reuseShaderSamplerLocations'))systemProperty 'reality.reuseShaderSamplerLocations','true'
+                if(project.hasProperty('verifyShaderSamplerLocations'))systemProperty 'reality.verifyShaderSamplerLocations','true'
+                if(project.hasProperty('refreshOrder'))systemProperty 'reality.refreshOrder',project.property('refreshOrder')
+                if(project.hasProperty('refreshBackgroundSections'))systemProperty 'reality.refreshBackgroundSections',project.property('refreshBackgroundSections')
+                if(project.hasProperty('refreshComplexModels'))systemProperty 'reality.refreshComplexModels','true'
+                if(project.hasProperty('refreshUncapped'))systemProperty 'reality.refreshUncapped','true'
+                if(project.hasProperty('renderTelemetryDir'))systemProperty 'reality.renderTelemetryDir',rootProject.file(project.property('renderTelemetryDir')).absolutePath
+                if(project.hasProperty('renderTelemetryDetailed'))systemProperty 'reality.renderTelemetryDetailed','true'
+                if(project.hasProperty('refreshSparse'))systemProperty 'reality.refreshSparse','true'
+                jvmArgument '-Xmx4G'
+            }
+        }
+        if(project.hasProperty('buildingCacheSmoke')) {
+            buildingCacheSmoke {
+                client()
+                gameDirectory = project.projectDir.toPath().toRealPath().resolve('run-building-scene-smoke').toFile()
+                programArguments.addAll '--username', 'BuildingQA', '--width', '1100', '--height', '700'
+                systemProperty 'reality.buildingCacheSmoke','true'
+                if(project.hasProperty('cacheSmokeVisibleFirst'))systemProperty 'reality.cacheSmokeVisibleFirst','true'
+                if(project.hasProperty('pipelineMetrics'))systemProperty 'reality.pipelineMetrics','true'
+                if(project.hasProperty('pipelineMetricsDir'))systemProperty 'reality.pipelineMetricsDir',rootProject.file(project.property('pipelineMetricsDir')).absolutePath
+                if(project.hasProperty('nativeRenderMetrics'))systemProperty 'reality.nativeRenderMetrics','true'
+                if(project.hasProperty('reuseShaderSamplerLocations'))systemProperty 'reality.reuseShaderSamplerLocations','true'
+                if(project.hasProperty('verifyShaderSamplerLocations'))systemProperty 'reality.verifyShaderSamplerLocations','true'
+                if(project.hasProperty('buildingPairedSectionSmoke'))systemProperty 'reality.buildingPairedSectionSmoke','true'
+                if(project.hasProperty('buildingManifestSmoke'))systemProperty 'reality.buildingManifestSmoke','true'
+            }
+        }
+        if(project.hasProperty('axiomTest')) {
+            axiomTest {
+                server()
+                gameDirectory = project.projectDir.toPath().toRealPath().resolve('run-axiom-test').toFile()
+                systemProperty 'neoforge.gameTestServer', 'true'
+                systemProperty 'neoforge.enabledGameTestNamespaces', project.findProperty('axiomNamespace') ?: 'reality_building_axiom_qa'
+                if(project.hasProperty('axiomCleanJar'))systemProperty 'connector.clean.path', project.property('axiomCleanJar')
+                systemProperty 'reality.entityTests', 'true'
+            }
+        }
+        if (project.hasProperty('mediaSmoke')) {
+            mediaSmoke {
+                client()
+                gameDirectory = project.projectDir.toPath().toRealPath().resolve('run-media-smoke').toFile()
+                programArguments.addAll '--username', 'MediaQA', '--width', '960', '--height', '600'
+                systemProperty 'reality.mediaSmoke', 'true'
+                systemProperty 'reality.mediaFixture', rootProject.file('evidence/media-p79/converted.rfmedia').absolutePath
+                systemProperty 'reality.imageFixture', rootProject.file('evidence/media-p79/converted-image.rfmedia').absolutePath
+            }
+        }
+        if (project.hasProperty('buildingContainerSmoke')) {
+            buildingContainerSmoke {
+                client()
+                gameDirectory = project.projectDir.toPath().toRealPath().resolve('run-building-container-smoke').toFile()
+                programArguments.addAll '--username', 'BuildingQA', '--width', '1100', '--height', '700'
+                systemProperty 'reality.buildingContainerSmoke', 'true'
+            }
+        }
+        if (project.hasProperty('buildingSceneSmoke')) {
+            buildingSceneSmoke {
+                client()
+                gameDirectory = project.projectDir.toPath().toRealPath().resolve('run-building-scene-smoke').toFile()
+                programArguments.addAll '--username', 'BuildingQA', '--width', '1100', '--height', '700'
+                systemProperty 'reality.buildingSceneSmoke', project.hasProperty('buildingStressSmoke') ? 'false' : 'true'
+                if(project.hasProperty('buildingStressSmoke')){systemProperty 'reality.buildingStressSmoke','true';jvmArgument '-Xmx4G'}
+                if(project.hasProperty('sodiumCompletionPressure'))systemProperty 'reality.sodiumCompletionPressure','true'
+                if(project.hasProperty('shipStressData'))systemProperty 'reality.shipStressData',rootProject.file(project.property('shipStressData')).absolutePath
+            }
+        }
+        if (project.hasProperty('worldBlockSwitchSmoke')) {
+            worldBlockSwitchSmoke {
+                client()
+                gameDirectory = project.projectDir.toPath().toRealPath().resolve('run-world-block-switch-smoke').toFile()
+                programArguments.addAll '--username', 'WorldSwitchQA', '--width', '960', '--height', '600'
+                systemProperty 'reality.worldBlockSwitchSmoke', 'true'
+            }
+        }
+        if (project.hasProperty('compatSmoke')) {
+            compatSmoke {
+                client()
+                gameDirectory = project.projectDir.toPath().toRealPath().resolve('run-compat-smoke').toFile()
+                programArguments.addAll '--username', 'CompatQA', '--width', '1280', '--height', '720'
+                systemProperty 'reality.compatSmoke', 'true'
+                if(project.hasProperty('voiceSmoke'))systemProperty 'reality.voiceSmoke','true'
+                if(project.hasProperty('skinPreviewSmoke'))systemProperty 'reality.skinPreviewSmoke','true'
+                if(project.hasProperty('compatBaseline'))systemProperty 'reality.compatSmokeBaseline','true'
+                if(project.hasProperty('compatNoYsm'))systemProperty 'reality.compatNoYsm','true'
+                if(project.hasProperty('compatYsmLocal'))systemProperty 'reality.compatNativeBaseline','true'
+            }
+        }
+        if (project.hasProperty('playerUiSmoke')) {
+            playerUiSmoke {
+                client()
+                gameDirectory = project.projectDir.toPath().toRealPath().resolve('run-player-ui-smoke').toFile()
+                programArguments.addAll '--username', 'PlayerUiQA', '--width', '1280', '--height', '720'
+                systemProperty 'reality.playerUiSmoke', 'true'
+            }
+        }
+        if (project.hasProperty('externalCanvasSmoke')) {
+            externalCanvasSmoke {
+                client()
+                gameDirectory = project.projectDir.toPath().toRealPath().resolve(project.hasProperty('sodiumCompletionAssets') ? 'run-sodium-completion-assets' : project.hasProperty('sodiumCompletionMulti') ? 'run-sodium-completion-multi' : 'run-external-canvas-smoke').toFile()
+                programArguments.addAll '--username', 'CanvasQA', '--width', '1280', '--height', '720'
+                systemProperty 'reality.externalCanvasSmoke', 'true'
+                if(project.hasProperty('sodiumCompletionAssets'))systemProperty 'reality.sodiumCompletionAssets','true'
+                if(project.hasProperty('sodiumCompletionMulti'))systemProperty 'reality.sodiumCompletionMulti','true'
+                if(project.hasProperty('externalShaderSmoke'))systemProperty 'reality.externalShaderSmoke','true'
+                if(project.hasProperty('externalBlockRenderSmoke'))systemProperty 'reality.externalBlockRenderSmoke','true'
+                if(project.hasProperty('externalLegacyRenderSmoke'))systemProperty 'reality.externalLegacyRenderSmoke','true'
+                if(project.hasProperty('externalRenderStart'))systemProperty 'reality.externalRenderStart',project.property('externalRenderStart')
+                if(project.hasProperty('externalRenderMaterials'))systemProperty 'reality.externalRenderMaterials',project.property('externalRenderMaterials')
+                if(project.hasProperty('externalRenderReload'))systemProperty 'reality.externalRenderReload','true'
+                if(project.hasProperty('externalEditorSmoke'))systemProperty 'reality.externalEditorSmoke','true'
+                if(project.hasProperty('externalEditorOnlySmoke')){systemProperty 'reality.externalEditorOnlySmoke','true';systemProperty 'reality.externalEditorSmoke','true'}
+                if(project.hasProperty('externalRangeSmoke'))systemProperty 'reality.externalRangeSmoke','true'
+                if(project.hasProperty('externalGlobalDelaySmoke'))systemProperty 'reality.externalGlobalDelaySmoke','true'
+                if(project.hasProperty('externalItemVisualSmoke'))systemProperty 'reality.externalItemVisualSmoke','true'
+                if(project.hasProperty('externalGroundEditorSmoke'))systemProperty 'reality.externalGroundEditorSmoke','true'
+                if(project.hasProperty('externalEquipmentEditorSmoke'))systemProperty 'reality.externalEquipmentEditorSmoke','true'
+                if(project.hasProperty('externalPotionEditorSmoke'))systemProperty 'reality.externalPotionEditorSmoke','true'
+                if(project.hasProperty('externalStatusEditorSmoke'))systemProperty 'reality.externalStatusEditorSmoke','true'
+                if(project.hasProperty('externalNativeStatusEditorSmoke'))systemProperty 'reality.externalNativeStatusEditorSmoke','true'
+                if(project.hasProperty('externalChangeEditorSmoke'))systemProperty 'reality.externalChangeEditorSmoke','true'
+                if(project.hasProperty('externalItemChangeEditorSmoke'))systemProperty 'reality.externalItemChangeEditorSmoke','true'
+                if(project.hasProperty('externalBlockEditorSmoke'))systemProperty 'reality.externalBlockEditorSmoke','true'
+                if(project.hasProperty('externalEntityEditorSmoke'))systemProperty 'reality.externalEntityEditorSmoke','true'
+                if(project.hasProperty('externalPlayerViewSmoke'))systemProperty 'reality.externalPlayerViewSmoke','true'
+                if(project.hasProperty('externalItemAssetSmoke'))systemProperty 'reality.externalItemAssetSmoke','true'
+                if(project.hasProperty('externalModelAssetSmoke'))systemProperty 'reality.externalModelAssetSmoke','true'
+                if(project.hasProperty('peekVisualAssetSmoke'))systemProperty 'reality.peekVisualAssetSmoke','true'
+                if(project.hasProperty('externalScaleSmoke'))systemProperty 'reality.externalScaleSmoke','true'
+                if(project.hasProperty('externalScaleFrom'))systemProperty 'reality.externalScaleFrom',project.property('externalScaleFrom')
+                if(project.hasProperty('externalColdStartSmoke'))systemProperty 'reality.externalColdStartSmoke','true'
+                if(project.hasProperty('externalJavaScriptEditorSmoke'))systemProperty 'reality.externalJavaScriptEditorSmoke','true'
+                if(project.hasProperty('publishedPeekSmoke'))systemProperty 'reality.publishedPeekSmoke','true'
+                if(project.hasProperty('peekIrisSmoke'))systemProperty 'reality.peekIris','true'
+                if(project.hasProperty('peekIrisLifecycle'))systemProperty 'reality.peekIrisLifecycle','true'
+                if(project.hasProperty('peekTerrainSmoke'))systemProperty 'reality.peekTerrainSmoke','true'
+                if(project.hasProperty('externalAssetShaderQA'))systemProperty 'reality.externalAssetShaderQA','true'
+            }
+        }
+        if (project.hasProperty('timepieceWorldSmoke')) {
+            timepieceWorldSmoke {
+                client()
+                gameDirectory = project.file('run-timepiece-world-smoke')
+                programArguments.addAll '--username', 'TimepieceQA', '--width', '1280', '--height', '720'
+                systemProperty 'reality.timepieceWorldSmoke', 'true'
+            }
+        }
+        if (project.hasProperty('timepieceSmoke')) {
+            timepieceSmoke {
+                client()
+                gameDirectory = project.file('run-timepiece-smoke')
+                programArguments.addAll '--username', 'AnimationSmoke'
+                systemProperty 'reality.timepieceSmoke', 'true'
+            }
+        }
+        client {
+            client()
+            gameDirectory = project.file('run')
+            programArguments.addAll '--username', 'Player1'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+        client2 {
+            client()
+            gameDirectory = project.file('run-client2')
+            programArguments.addAll '--username', 'Player2'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+        server {
+            server()
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+        entityTest {
+            server()
+            gameDirectory = project.file('run-entity-test')
+            systemProperty 'neoforge.gameTestServer', 'true'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            systemProperty 'reality.entityTests', 'true'
+        }
+        timingTest {
+            server()
+            // Keep the isolated test world's trust root physical when the checkout is a Windows junction.
+            // Production stores still reject redirected paths below their data boundary.
+            gameDirectory = project.projectDir.toPath().toRealPath().resolve('run-timing-test').toFile()
+            systemProperty 'neoforge.gameTestServer', 'true'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.findProperty('timingNamespace') ?: 'reality_timing_qa'
+            systemProperty 'reality.entityTests', 'true'
+            if(project.hasProperty('shipStressData'))systemProperty 'reality.shipStressData',rootProject.file(project.property('shipStressData')).absolutePath
+        }
+    }
+
+    mods {
+        reality {
+            sourceSet project.sourceSets.main
+            // The production JAR receives these modules through JarJar. The development
+            // launcher must also see them as part of the same mod source set.
+            sourceSet project(':common').sourceSets.main
+            sourceSet project(':core').sourceSets.main
+        }
+    }
+}

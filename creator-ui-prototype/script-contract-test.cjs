@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),G=require('./features/workspace/canvas-engine.cjs');
+const node=(id,type,extra={})=>({id,type,name:id,x:0,y:0,...extra}),edge=(from,to,port='next')=>({id:from+to+port,from,to,port});
+const check=(id,priority,value=0)=>node(id,'check',{priority,mode:'all',conditions:[{source:'actor',ref:'player.energy',op:'>',right:'number',value}]}),effect=id=>node(id,'effect',{effect:'set',target:'actor',ref:'player.energy',value:3,text:'',enabled:true,color:'#ffffff'});
+const script=()=>node('code','script',{source:'draft',published:'actor.set("player.energy", 9);',enabled:true,permissions:{actor:{read:['player.energy'],write:['player.energy']}}});
+const board=()=>({id:'b',name:'b',scope:'event',camera:{x:0,y:0,zoom:1},nodes:[node('root','object',{kind:'world',props:{},slots:[]}),node('trigger','trigger',{event:'eat'}),check('low',4),check('high',11),script(),effect('static')],edges:[edge('root','trigger'),edge('trigger','low'),edge('trigger','high'),edge('low','code','yes'),edge('high','code','yes'),edge('low','static','yes')]});
+const defs=[{id:'player.energy',domain:'player'}];let calls=0;const read=()=>1;read.scriptActions=()=>{calls++;return [{...effect('code:0'),value:9}];};
+let b=board();assert.equal(G.validate(b,defs),true);let result=G.evaluate(b,read,'eat');assert.equal(calls,1);assert.deepEqual(result.chosen.map(p=>[p.node.id,p.priority]),[['code:0',11]]);
+b=board();b.nodes.find(n=>n.id==='high').conditions[0].value=2;b.nodes.find(n=>n.id==='low').conditions[0].value=2;b.edges.push(edge('trigger','static'));calls=0;result=G.evaluate(b,read,'eat');assert.equal(calls,0);assert.deepEqual(result.chosen.map(p=>p.node.id),['static']);
+b=board();b.edges.push(edge('code','static'));calls=0;assert.equal(G.validate(b,defs),true);assert.match(G.evaluate(b,read,'eat').error,/末端/);assert.equal(calls,0);assert.ok(G.conflicts(b).some(i=>i.kind==='error'&&/末端/.test(i.message)));
+b=board();const copied=G.copy(b,['code']);let serial=0;const pasted=G.paste({...b,nodes:[],edges:[]},copied,()=>String(++serial),defs);pasted.nodes[0].permissions.actor.write.push('another');assert.deepEqual(b.nodes.find(n=>n.id==='code').permissions.actor.write,['player.energy']);
+for(const permissions of [{actor:{read:['unknown']}},{world:{read:['player.energy']}},{actor:{write:['player.energy','player.energy']}},{actor:{all:true}}]){b=board();b.nodes.find(n=>n.id==='code').permissions=permissions;assert.throws(()=>G.validate(b,defs),/权限/);}
+b=board();delete b.nodes.find(n=>n.id==='code').permissions;assert.equal(G.validate(b,defs),true);
+console.log('PASS script contract: fan-in once, incoming priority, unreachable code keeps static output, terminal drafts fail before callbacks, explicit domains and deep copy');

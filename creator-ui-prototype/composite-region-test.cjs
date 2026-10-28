@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),G=require('./features/workspace/canvas-engine.cjs');
+const coordinates={minX:4,minY:4,minZ:2,maxX:0,maxY:0,maxZ:0},extra={minX:2,minY:0,minZ:0,maxX:4,maxY:4,maxZ:6};
+const r={subject:'actor',shape:'boxes',origin:'fixed',dimension:'minecraft:overworld',...coordinates,boxes:[extra],boxMode:'any'},at=(x,z)=>({position:()=>({x,y:1,z,dimension:'minecraft:overworld'})});
+assert.equal(G.regionError(r),null);for(const [x,z,expected] of [[1,1,true],[3,5,true],[4,6,true],[1,5,false]])assert.equal(G.inRegion(r,at(x,z)),expected);
+r.boxMode='all';assert.equal(G.inRegion(r,at(2,2)),true);assert.equal(G.inRegion(r,at(1,1)),false);
+r.boxMode='subtract';assert.equal(G.inRegion(r,at(1,1)),true);assert.equal(G.inRegion(r,at(2,2)),false);assert.equal(G.inRegion(r,{position:()=>null}),null);
+assert.equal(G.inRegion(r,{position:()=>({x:1,y:1,z:1,dimension:'minecraft:the_nether'})}),false);
+const env=vm.createContext({RFGraph:G,document:{addEventListener(){}},cRead:{}});vm.runInContext(fs.readFileSync(__dirname+'/features/conditions/canvas-range.js','utf8'),env);
+const draft=vm.runInContext('cRangeDefaults()',env);for(const key of Object.keys(coordinates))assert.equal(draft[key],null,'no preset '+key);assert.ok(G.regionError(draft));assert.equal(G.inRegion(draft,at(0,0)),null);
+env.region={...draft,...coordinates};vm.runInContext('cAddBoxRegion(region)',env);assert.equal(env.region.shape,'boxes');for(const key of Object.keys(coordinates))assert.equal(env.region.boxes[0][key],null,'new area must not copy existing coordinates');assert.ok(G.regionError(env.region));
+env.region.boxes[0]=extra;vm.runInContext('cRegionDraft(region)',env);assert.equal(G.regionError(env.region),null);assert.equal(G.inRegion(JSON.parse(JSON.stringify(env.region)),at(3,5)),true);
+const malformed=structuredClone(r);malformed.shape='box';assert.ok(G.regionError(malformed),'extra areas must never be silently dropped');
+const draftBoard={id:'draft',name:'draft',camera:{x:0,y:0,zoom:1},nodes:[{id:'r',type:'range',name:'范围',x:0,y:0,priority:0,region:JSON.parse(JSON.stringify(draft))}],edges:[]};
+const original=JSON.stringify(draftBoard);assert.doesNotThrow(()=>G.validateDraft(draftBoard,[]));assert.throws(()=>G.validate(draftBoard,[]));assert.equal(JSON.stringify(draftBoard),original,'authoring validation must not fill coordinates');
+const copied=G.paste({...draftBoard,nodes:[]},G.copy(draftBoard,['r']),()=> 'new',[]);assert.equal(copied.nodes[0].region.minX,null);assert.equal(copied.nodes[0].region.incomplete,true);
+draftBoard.nodes[0].region.minX='bad';assert.throws(()=>G.validateDraft(draftBoard,[]),'malformed values cannot hide behind unfinished status');
+console.log('COMPOSITE_REGION_PASS union/intersection/subtract, reverse points, unknown/dimension, blank drafts, independent additions, round trip');

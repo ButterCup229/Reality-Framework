@@ -1,0 +1,7 @@
+allprojects {
+    tasks.withType(Test).configureEach {
+        binaryResultsDirectory = layout.buildDirectory.dir('test-results/action-interval-20261008/binary')
+        reports.junitXml.outputLocation = layout.buildDirectory.dir('test-results/action-interval-20261008')
+        reports.html.outputLocation = layout.buildDirectory.dir('reports/tests/action-interval-20261008')
+    }
+}

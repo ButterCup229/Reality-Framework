@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),G=require('./features/workspace/canvas-engine.cjs'),T=require('./features/triggers/trigger-mount-engine.cjs');
+const row={source:'actor',ref:'qa:x',op:'has',right:'number',rightSource:'actor',value:0};
+const node=(id,type,more)=>({id,type,name:id,x:0,y:0,...more}),edge=(from,to,port='next')=>({id:from+'-'+to,from,to,port});
+const b={id:'qa',name:'prefix conditions',kind:'player',scope:'event',enabled:true,values:{},camera:{x:0,y:0,zoom:1},nodes:[node('o','object',{kind:'player',entry:true,props:{},slots:[]}),node('pre','check',{conditions:[row],mode:'all',priority:9}),node('t','trigger',{event:'use'}),node('e','effect',{effect:'add',target:'world',ref:'qa:out',value:1,text:'',enabled:true,color:'#ffffff'})],edges:[edge('o','pre'),edge('pre','t','yes'),edge('t','e')]};
+const defs=[{id:'qa:x',domain:'player'},{id:'qa:out',domain:'world'}],original=structuredClone(b);G.validate(b,defs);
+assert.equal(G.evaluate(b,()=>undefined,'use').chosen.length,0);const hit=G.evaluate(b,()=>0,'use');assert.equal(hit.chosen.length,1);assert.equal(hit.chosen[0].priority,9);assert.deepEqual(b,original);
+const bad=structuredClone(b);bad.nodes[1].conditions[0].ref='missing';assert.throws(()=>G.validate(bad,defs),/检查条件/);
+assert.throws(()=>T.validate({condition:{enabled:true,mode:'all',conditions:[row]}}),/无效触发挂载/,'removed subcard cannot be silently accepted');
+let serial=0;const copied=G.copy(b,['o','pre','t','e']),pasted=G.paste({...b,id:'different'},copied,()=>`copy-${++serial}`,defs);assert.deepEqual(pasted.nodes.find(n=>n.type==='check').conditions,[row]);assert.notEqual(pasted.nodes.find(n=>n.type==='check').id,'pre');assert.equal(pasted.edges.length,3);
+console.log('PASS explicit prefix condition: missing vs zero, no mutation, priority, invalid refs, cross-board copy, rejected removed mount');

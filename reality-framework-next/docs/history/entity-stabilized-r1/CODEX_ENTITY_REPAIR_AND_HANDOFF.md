@@ -1,0 +1,61 @@
+# Reality Framework 实体系统稳定化：修复与交接
+
+本轮基于 2026-09-19 收到的实体系统 ZIP；这是当前实体系统的交接入口。根目录其他 T00—T18、T11 等历史审查报告不是本轮验证结果。输入中的实体蓝图是方案参考，不是已经实现的功能清单。
+
+## 用户已确定的规则
+
+- 保留同一个真实实体 UUID、位置、移动路径、速度和死亡结算。
+- 玩家可以看到不同外观、名称、发光、满血数值，以及受到不同伤害、拥有不同右键权限。
+- 生命共享剩余比例：A 满血 100、B 满血 200，A 有效伤害 50 后分别剩 50/100；B 再有效伤害 50 后分别剩 25/50。
+- 可以主动追击 A、忽略 B。优先稳定实体系统并接好变量、规则、事件、物品。
+- 原有配置是可重建的测试配置，不提供旧实体编辑格式迁移；但新版本正常编辑仍不得误删无关规则或提前发布无关草稿。
+
+## 修复位置和原因
+
+下列 Java 路径以各模块的 src/main/java/com/reality 为起点。
+
+| 修复 | 主要位置 | 原因与结果 |
+| --- | --- | --- |
+| 局部发布事务 | common/common/rule/publish/RulePublishService.java 的 publishScoped | 原实体保存会删除同目标全部规则并发布整个草稿。现在使用已发布版本校验、仅替换编辑器归属集合；不发布其他草稿，拒绝本目标未发布的高级修改。 |
+| 编辑领域模型 | common/common/editor/entity/EntityRuleEditorService.java | 个体和类型分离；完整身份 SHA-256 生成稳定 ID；显式三态布尔；保护无法往返的高级条件/动作/定时配置；上限 32 阶段。 |
+| 网络保存与回执 | versions/neoforge-1.21.1/neoforge/network/editor/ServerboundConfigureEntityTargetPayload.java、ClientboundEntityEditorResultPayload.java | 解码先限制长度和数量，提交前校验权限、版本、变量与注册实体。非法输入不回退为 SAN；服务端确认才报告成功。 |
+| 编辑 UI | versions/neoforge-1.21.1/neoforge/client/ui/editor/RealityEntityEditorScreen.java | 两个作用范围各自保留草稿，增加战斗/态度页和超时/冲突提示。实机发现背景被 Screen.render 再次绘制、导致标签模糊，改为单次背景后绘制控件。 |
+| 属性优先级 | common/common/entity/EntityRuleResolver.java、EntityRuleIndex.java | INSTANCE > GROUP/TAG > TYPE > GLOBAL，同层按既有优先级。逐属性取首个明确值，false 不再被当成未配置。只索引相关属性，不逐帧扫描全规则。 |
+| 上下文 | common/common/entity/EntityEvaluationContext.java、versions/neoforge-1.21.1/neoforge/entity/EntityRealityService.java | 服务端读取 observer/player_self、target/holder、world/global，包含实体类型标签、真实时间/光照。实机发现新玩家默认 SAN 没有落入稀疏 snapshot，改为按 Holder.has/get 延迟读取默认值；实体/世界缺失变量仍是缺失，不补成零。 |
+| 共享生命 | core/core/entity/SharedEntityHealth.java、versions/neoforge-1.21.1/neoforge/entity/EntityCombatHooks.java | 原生 Health/MaxHealth 是唯一比例。玩家攻击在伤害减免阶段后换算为原生单位；对玩家伤害倍率在减免前应用。无满血覆盖时不干预玩家攻击。保留超额伤害，不重复 kill。 |
+| 主动区别对待 | versions/neoforge-1.21.1/neoforge/entity/EntityAttitudeHooks.java | 保留原生 AI，增加有条件的单一近战追击 Goal。拒绝 IGNORE 目标，变量变化后释放目标；右键通用与特定交互都由服务端拒绝。实机绵羊崩溃证明不能无条件读取 Brain.ATTACK_TARGET，现先检查记忆已注册，并加入真服回归。 |
+| 每玩家同步 | versions/neoforge-1.21.1/neoforge/entity/EntityProjectionTracker.java、network/entity/ClientboundEntityProjectionPayload.java | 仅对玩家已跟踪的实体同步解析结果，不广播私有 Holder 变量。每 5 tick 轮询最多 64 个实体，只发送变化；离开跟踪、换维度、登出清理。 |
+| 客户端生命周期/显示 | versions/neoforge-1.21.1/neoforge/client/state/ClientEntityProjectionCache.java、client/render/entity/*、mixin/client/EntityGlowMixin.java | 清理换世界/实体移除缓存。每只真实实体独立伪装模型；渲染成功后才取消原模型，失败限频记录并回退。发光只覆盖渲染查询，不修改真实同步标志。血量以附加名称显示。 |
+| 零值存在性 | versions/neoforge-1.21.1/neoforge/client/state/ClientObserverStateCache.java | 首次赋值 0、从 snapshot 移除变量都触发监听，避免条件缓存遗漏。 |
+| JEI | versions/neoforge-1.21.1/neoforge/compat/jei/EntityIngredientConverter.java、RealityEntityGhostIngredientHandler.java、RealityEntityScreenHandler.java | 刷怪蛋转为实体类型而非物品 ID；普通材料拒绝。屏幕未初始化时不向 JEI 报告 0×0 几何。 |
+| 召唤扣物品 | versions/neoforge-1.21.1/neoforge/item/reality/RealityEntitySpawner.java、RealityItemInteractionHandler.java | 两个生成入口复用位置/注册/碰撞/边界检查，addFreshEntity 真正成功才扣 1 个物品。其他 Mod 取消生成时不扣物品、不报成功。 |
+| 平台隔离和资源 | versions/neoforge-1.21.1/neoforge/item/tool/CreatorToolItem.java、client/ui/editor/CreatorToolScreens.java、assets/reality/models/item/creator_tool.json | Minecraft 客户端操作移入客户端桥；补上原来缺失的权杖模型。 |
+| 测试种子 | versions/neoforge-1.21.1/neoforge/rule/NeoForgeRuleLifecycleManager.java | 不再在空规则集启动时自动添加 M6 石头变钻石测试规则；清空后的世界不再被重新污染。保留其他旧模块，不宣称其全部重审。 |
+
+上表使用“模块/包内路径”简写，例如 common/common/entity 指 common/src/main/java/com/reality/common/entity；versions/neoforge-1.21.1/neoforge/entity 指该版本模块 src/main/java/com/reality/neoforge/entity。
+
+## 后续 AI 必须知道的边界
+
+1. 不增加第二套 HP 数据库。原生回血、环境伤害和无玩家归因的 DAMAGE/HEAL/KILL 动作继续使用原生单位；规则事件的 damage_amount 仍是实际原生结算量，不冒充玩家显示单位。
+2. 本轮不更改玩家自己的原生最大生命，不把每玩家外观大小变成每玩家碰撞箱。模型变化后仍使用真实实体碰撞和射线命中。
+3. HOSTILE 是普通 Mob 的通用近战追击：32 格筛选最近合格玩家，排除创造/旁观，初次需要视线；导航倍率统一 1.0。有原生攻击属性时使用原生攻击，无攻击属性的被动生物采用 2 点基础近战伤害，再走玩家倍率。NoAI 实体不追击。
+4. IGNORE 是不将该玩家作为攻击目标，不是免疫爆炸、溅射、已经飞出的投射物或任意其他 Mod 自定义攻击。特殊 Brain/Boss/第三方实体不承诺全部兼容。
+5. 吸收护盾和护甲仍由原生伤害管线处理；显示附加血条是原生生命比例，不把吸收盾计入分母。不要宣称任意第三方血条 Mod 自动显示本框架数值。
+6. 客户端只收自己的解析结果。高密度场景按轮询预算延迟刷新；未做万人/高密度性能验收。一个玩家跟踪超过 64 只时可能超过 5 tick 才轮到某只。
+7. 外观“空白”为继承，不表示强制清除低优先级名称/模型。发光、交互有继承/开/关三态；态度还有显式原版 DEFAULT。
+8. 实体编辑器不平铺高级多条件规则，发现无法往返的自有规则会保护性禁用编辑。当前界面无独立优先级输入，新增阶段序号越后优先级越高；高级编辑可管理优先级。
+9. 协议版本升为 2。客户端和服务器必须同一构建，不混装旧协议包。program/data/resource 版本未冒充新里程碑版本。
+10. GameTest 类 EntitySystemGameTests 仅供开发，发行 JAR 排除该类；测试在 run-entity-test 独立世界，不在用户存档里自动执行。
+11. 本轮未实现完整物品—方块—实体—掉落身份闭环、专属恐怖怪物 AI、复杂交易重写或全 Mod UI 重构。不得把输入蓝图写成已完成能力。
+
+## 验证与后续验收
+
+最新执行结果以 MODULE_REGRESSION.md、ACCEPTANCE_EVIDENCE.md 和 evidence/ 为准。静态检查、JUnit、GameTest、实际客户端 UI 和双人真人体验分开记录。
+
+玩家验收重点：同一 UUID 的两种外观/满血、共享比例与一次死亡、追 A 放过 B、切换变量即时变化、重进世界保留配置。创作者验收重点：个体与类型互不覆盖、保存反馈明确、错误不覆盖旧规则、三态设置可以重新打开。
+
+## 来源
+
+- 原 ZIP：reality-framework-entity-system.zip
+- 原 SHA-256：F29889ABCCAFB7FF689FD227BCF0E72BDC55DE6AF909185277E7483E3D414A9F
+- 原 ZIP 未修改。实现位于独立 reality-framework-entity 目录。
