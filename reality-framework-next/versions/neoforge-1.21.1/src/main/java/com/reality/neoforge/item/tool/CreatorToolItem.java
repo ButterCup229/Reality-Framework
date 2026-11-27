@@ -38,7 +38,8 @@ public class CreatorToolItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
         tooltipComponents.add(Component.literal("§6§l[Reality 创作者权杖]"));
-        tooltipComponents.add(Component.literal("§7- §e右键方块/箱子§7: 呼出目标专属可视化配置面板"));
+        tooltipComponents.add(Component.literal("§7- §e右键方块/箱子§7: 在外部编辑器创建绑定实物的对象卡"));
+        tooltipComponents.add(Component.literal("§7- 主手拿实物，按实物绑定键（默认 F8）；可在控制设置中改键"));
         tooltipComponents.add(Component.literal("§7- §a右键生物实体§7: 呼出实体异化与伪装配置面板"));
         tooltipComponents.add(Component.literal("§7- §dShift+右键空气§7: 呼出【Reality 对象工坊】"));
         tooltipComponents.add(Component.literal("§7- §b右键空气§7: 呼出全局规则与变量编辑器"));
@@ -62,6 +63,9 @@ public class CreatorToolItem extends Item {
     }
 
     @Override
+    public InteractionResult onItemUseFirst(ItemStack stack,UseOnContext context){return useOn(context);}
+
+    @Override
     public InteractionResult useOn(UseOnContext context) {
         Player player = context.getPlayer();
         if (player == null) {
@@ -76,8 +80,7 @@ public class CreatorToolItem extends Item {
         }
 
         if (context.getLevel().isClientSide() && FMLEnvironment.dist.isClient()) {
-            BlockState state = context.getLevel().getBlockState(context.getClickedPos());
-            CreatorToolScreens.target(context.getClickedPos(), state);
+            com.reality.neoforge.client.editor.ExternalEditorClient.openNative("block");
         }
 
         return InteractionResult.sidedSuccess(context.getLevel().isClientSide());

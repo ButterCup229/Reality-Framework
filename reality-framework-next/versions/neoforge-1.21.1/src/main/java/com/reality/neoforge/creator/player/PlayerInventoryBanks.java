@@ -44,6 +44,13 @@ public final class PlayerInventoryBanks {
         for (int i=1; i<=4; i++) if (p.inventoryMenu.getSlot(i).hasItem()) return false;
         return true;
     }
+    /** Read-only preflight for event transactions, including opaque mod item components. */
+    static void validateSelection(ServerPlayer player,CanvasPlayerInventory.Selection selection){
+        if(player.getPersistentData().contains(HOLD))throw new IllegalStateException("上次死亡库存等待核对，未切换");
+        var previous=managed(player)?root(player):fresh();var banks=previous.getCompound("banks");
+        if(banks.contains(selection.profile()))decode(player,banks.getCompound(selection.profile()));
+        else if(!previous.getString("active").equals(selection.profile())&&banks.size()>=CanvasPlayerInventory.MAX_PROFILES)throw new IllegalStateException("背包方案已达容量，未切换");
+    }
     public static boolean select(ServerPlayer player, CanvasPlayerInventory.Selection selection) {
         if(player.getPersistentData().contains(HOLD))throw new IllegalStateException("上次死亡库存等待人工核对，未自动重放或切换");
         if (!managed(player) && selection.equals(CanvasPlayerInventory.Selection.BASE)) return true;

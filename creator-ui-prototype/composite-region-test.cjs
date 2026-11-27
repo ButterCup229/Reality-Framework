@@ -7,7 +7,7 @@ r.boxMode='subtract';assert.equal(G.inRegion(r,at(1,1)),true);assert.equal(G.inR
 assert.equal(G.inRegion(r,{position:()=>({x:1,y:1,z:1,dimension:'minecraft:the_nether'})}),false);
 const env=vm.createContext({RFGraph:G,document:{addEventListener(){}},cRead:{}});vm.runInContext(fs.readFileSync(__dirname+'/features/conditions/canvas-range.js','utf8'),env);
 const draft=vm.runInContext('cRangeDefaults()',env);for(const key of Object.keys(coordinates))assert.equal(draft[key],null,'no preset '+key);assert.ok(G.regionError(draft));assert.equal(G.inRegion(draft,at(0,0)),null);
-env.region={...draft,...coordinates};vm.runInContext('cAddBoxRegion(region)',env);assert.equal(env.region.shape,'boxes');for(const key of Object.keys(coordinates))assert.equal(env.region.boxes[0][key],null,'new area must not copy existing coordinates');assert.ok(G.regionError(env.region));
+env.region={...draft,...coordinates,dimension:'minecraft:overworld'};vm.runInContext('cAddBoxRegion(region)',env);assert.equal(env.region.shape,'boxes');for(const key of Object.keys(coordinates))assert.equal(env.region.boxes[0][key],null,'new area must not copy existing coordinates');assert.ok(G.regionError(env.region));
 env.region.boxes[0]=extra;vm.runInContext('cRegionDraft(region)',env);assert.equal(G.regionError(env.region),null);assert.equal(G.inRegion(JSON.parse(JSON.stringify(env.region)),at(3,5)),true);
 const malformed=structuredClone(r);malformed.shape='box';assert.ok(G.regionError(malformed),'extra areas must never be silently dropped');
 const draftBoard={id:'draft',name:'draft',camera:{x:0,y:0,zoom:1},nodes:[{id:'r',type:'range',name:'范围',x:0,y:0,priority:0,region:JSON.parse(JSON.stringify(draft))}],edges:[]};

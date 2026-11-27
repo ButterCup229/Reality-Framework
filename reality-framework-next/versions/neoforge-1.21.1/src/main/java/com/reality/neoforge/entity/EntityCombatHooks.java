@@ -17,6 +17,8 @@ import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 public final class EntityCombatHooks {
     @SubscribeEvent
     public static void outgoing(LivingIncomingDamageEvent event) {
+        if(event.getEntity() instanceof ServerPlayer player && event.getSource().getEntity() instanceof net.minecraft.world.entity.Mob mob
+                && EntityAttitudeHooks.protectedPlayer(mob,player)){event.setCanceled(true);return;}
         if(!event.getEntity().level().isClientSide()&&event.getSource().getEntity() instanceof LivingEntity source&&!(source instanceof Player)){
             var view=BlueprintEntityRuntime.view(source,event.getEntity() instanceof ServerPlayer p?p:null);
             if(view!=null&&view.properties().damage()!=null){event.setAmount(finiteDamage(view.properties().damage()));return;}

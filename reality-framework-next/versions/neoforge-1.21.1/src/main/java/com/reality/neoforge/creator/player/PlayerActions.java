@@ -13,13 +13,19 @@ public final class PlayerActions {
     public static boolean canSneak(Player player){return PlayerContacts.allowed(player,Action.SNEAK,"",null);}
     public static boolean canUse(Player player,ItemStack stack){return allowsItem(player,Action.USE_ITEM,stack);}
     public static boolean canDrop(Player player,ItemStack stack){return stack.isEmpty()||allowsItem(player,Action.DROP_ITEM,stack);}
-    /** Blueprint use animation is provisional until its food/drink/shield session starts. */
-    public static boolean canStartUse(Player player,ItemStack stack){
-        return canUse(player,stack)&&(stack.getItem() instanceof com.reality.neoforge.item.blueprint.BlueprintItem||canContinueUse(player,stack));
+    /** Predict the actual action before starting a session; Blueprint's idle EAT is only a fallback. */
+    public static boolean canStartUse(Player player,ItemStack stack,net.minecraft.world.InteractionHand hand){
+        if(!canUse(player,stack))return false;
+        var animation=stack.getItem() instanceof com.reality.neoforge.item.blueprint.BlueprintItem&&player!=null
+                ?com.reality.neoforge.item.blueprint.BlueprintItem.startUseAnimation(stack,player,hand):stack.getUseAnimation();
+        return allowsAnimation(player,stack,animation);
     }
     public static boolean canContinueUse(Player player,ItemStack stack){
         if(!canUse(player,stack))return false;
-        return switch(stack.getUseAnimation()){
+        return allowsAnimation(player,stack,stack.getUseAnimation());
+    }
+    private static boolean allowsAnimation(Player player,ItemStack stack,net.minecraft.world.item.UseAnim animation){
+        return switch(animation){
             case EAT -> allowsItem(player,Action.EAT_ITEM,stack);
             case DRINK -> allowsItem(player,Action.DRINK_ITEM,stack);
             default -> true;

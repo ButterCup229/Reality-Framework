@@ -1,5 +1,8 @@
 package com.reality.neoforge.rule;
 
+import com.reality.core.rule.model.RuleDefinition;
+import java.util.List;
+import java.util.Collection;
 import com.reality.common.rule.publish.RulePublishService;
 import com.reality.common.rule.store.JsonRuleStore;
 import com.reality.core.path.WorldPaths;
@@ -13,7 +16,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
-
 import java.io.IOException;
 import java.util.Objects;
 import java.util.Optional;
@@ -121,6 +123,15 @@ public class NeoForgeRuleLifecycleManager {
     @SubscribeEvent
     public void onServerStopping(ServerStoppingEvent event) {
         this.publishService = null;
+    }
+
+    /** Events may arrive before publication or after server shutdown. */
+    public static Collection<RuleDefinition> activeRules() {
+        var mod = RealityMod.getInstance();
+        var manager = mod == null ? null : mod.getRuleLifecycleManager();
+        var service = manager == null ? null : manager.publishService;
+        var published = service == null ? null : service.getPublishedRuleSet();
+        return published == null ? List.of() : published.rules();
     }
 
     public Optional<RulePublishService> getPublishService() {

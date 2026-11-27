@@ -136,7 +136,8 @@ public class NeoForgeEventBridge {
                     if(potion)input.withPotionTarget(player,player.getUUID());
                     dispatch(EventContext.builder(type,itemId)
                         .withAttribute("studio_item_consumed",crafted&&event.getResultStack().isEmpty())
-                        .withAttribute("studio_item_state",completion.map(com.reality.neoforge.item.blueprint.BlueprintItem.Completion::state).orElse("unavailable"))
+                        .withAttribute("studio_item_state",completion.map(com.reality.neoforge.item.blueprint.BlueprintItem.Completion::state)
+                                .orElseGet(()->!crafted&&!com.reality.neoforge.item.blueprint.BlueprintItemOverrides.reference(effectStack).isEmpty()?java.util.Objects.toString(input.eventState(),"unavailable"):"unavailable"))
                         .withAttribute("studio_inputs",input)
                         .withObserver(holderBridge.ofPlayer(player)).withExecutor(holderBridge.ofPlayer(player))
                         .withTarget(potion?holderBridge.ofPlayer(player):null)
@@ -331,6 +332,7 @@ public class NeoForgeEventBridge {
     }
 
     private static String itemId(net.minecraft.world.item.ItemStack stack) {
+        if(!(stack.getItem() instanceof com.reality.neoforge.item.blueprint.BlueprintItem))return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         return com.reality.neoforge.item.blueprint.BlueprintItem.id(stack).map(id->"reality:crafted/"+id)
                 .orElseGet(()->net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
     }

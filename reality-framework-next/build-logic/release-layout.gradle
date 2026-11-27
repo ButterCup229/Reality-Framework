@@ -47,6 +47,8 @@ tasks.register('verifyJarJarLayout') {
             boolean foundManifest = false
             new java.util.zip.ZipInputStream(zipFile.getInputStream(zipFile.getEntry('META-INF/reality/javascript/runtime.zip'))).withCloseable { nested ->
                 for (def entry; (entry = nested.getNextEntry()) != null;) {
+                    if (entry.name.startsWith('lib/') && !entry.directory && !(entry.name ==~ /lib\/(reality-script-worker-|com\.google\.code\.gson-gson-).+\.jar/))
+                        throw new GradleException("Unexpected library in RF worker: ${entry.name}")
                     if (entry.name == 'runtime-manifest.json') {
                         if (foundManifest) throw new GradleException('Duplicate JavaScript runtime manifest')
                         foundManifest = true

@@ -1,0 +1,51 @@
+{
+  "format": "reality.audio-preset",
+  "version": 2,
+  "name": "清晰人声",
+  "effects": [
+    {
+      "type": "highpass2",
+      "parameters": {
+        "frequencyHz": 85,
+        "q": 0.7071067811865476,
+        "stages": 1
+      }
+    },
+    {
+      "type": "noise_gate",
+      "parameters": {
+        "attackMs": 2,
+        "floorDb": -80,
+        "releaseMs": 100,
+        "thresholdDb": -50
+      }
+    },
+    {
+      "type": "peaking_eq",
+      "parameters": {
+        "frequencyHz": 2600,
+        "gainDb": 2,
+        "q": 0.8
+      }
+    },
+    {
+      "type": "compressor",
+      "parameters": {
+        "attackMs": 10,
+        "kneeDb": 6,
+        "makeupDb": 2,
+        "mix": 1,
+        "ratio": 3,
+        "releaseMs": 120,
+        "thresholdDb": -18
+      }
+    },
+    {
+      "type": "limiter",
+      "parameters": {
+        "ceilingDb": -1,
+        "releaseMs": 60
+      }
+    }
+  ]
+}

@@ -10,6 +10,7 @@ const RFEditorRequests = (() => {
       request.resolve(result);
       return true;
     }
+    // 必须同时匹配来源窗口、回执类型与请求 ID；迟到／重复回执没有等待项时直接忽略。
     listen(event => {
       const data = event.data;
       if (event.source !== peer || !data || typeof data.id !== 'string') return;
@@ -25,6 +26,7 @@ const RFEditorRequests = (() => {
       return new Promise(resolve => {
         const timer = schedule(() => finish(id, {id, type:response, ok:false,
           timeout:true, uncertain, message:timeoutMessage}), timeout);
+        // 先登记再发送，兼容同步回执；超时只结束等待，不能假设游戏没执行而自动重发生成／写操作。
         pending.set(id, {response, resolve, timer});
         try { send({...payload, type, id}); }
         catch (error) { finish(id, {id, type:response, ok:false, uncertain,

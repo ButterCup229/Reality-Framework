@@ -1,6 +1,8 @@
 const RFGraph=(()=>{
+  const audioEffects=typeof RFAudioEffects!=='undefined'?RFAudioEffects:require('../media/audio-effects.cjs');
   const components=typeof RFBoardComponents!=='undefined'?RFBoardComponents:require('./board-components.cjs');
   const effectRecipients=typeof RFEffectRecipients!=='undefined'?RFEffectRecipients:require('../effects/effect-recipients.cjs');
+  const nativeStatuses=typeof RFNativeStatuses!=='undefined'?RFNativeStatuses:require('../effects/native-statuses.cjs');
   const nativeAttributes=typeof RFNativeAttributes!=='undefined'?RFNativeAttributes:require('../effects/native-attributes.cjs');
   const voice=typeof RFVoice!=='undefined'?RFVoice:require('../media/voice-engine.cjs');
   const screen=typeof RFScreen!=='undefined'?RFScreen:require('../media/screen-engine.cjs');
@@ -10,71 +12,35 @@ const RFGraph=(()=>{
   const behaviorActions=typeof RFBehaviorActions!=='undefined'?RFBehaviorActions:require('./behavior-actions.cjs');
   const {worldOutputs,worldOutput,worldAction,worldProgram,worldProposals,additive,worldChanges}=typeof RFGraphWorld!=='undefined'?RFGraphWorld:require('../world/world.cjs');
   const {regionError,inRegion,compare,check}=typeof RFGraphConditions!=='undefined'?RFGraphConditions:require('../conditions/conditions.cjs');
-  function validPlayerId(value){return typeof value==='string'&&(!value||/^[A-Za-z0-9_]{1,16}$/.test(value)||/^[0-9a-f]{32}$/i.test(value)||/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value));}
-  function validateStatusPresentation(p){
-    if(p==null)return;
-    if(typeof p!=='object'||Array.isArray(p)||Object.keys(p).some(k=>!['visible','name','description','icon'].includes(k)))throw Error('未知状态展示设置');
-    if(Object.hasOwn(p,'visible')&&typeof p.visible!=='boolean')throw Error('状态显示开关必须为布尔值');
-    // Match Java String.strip, not JavaScript trim (which additionally strips NBSP).
-    const strip=s=>s.replace(/^[\u0009-\u000d\u001c-\u0020\u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000]+|[\u0009-\u000d\u001c-\u0020\u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000]+$/g,'');
-    const text=k=>{if(!Object.hasOwn(p,k))return '';if(typeof p[k]!=='string')throw Error('状态展示文本格式无效');return strip(p[k]);};
-    const name=text('name'),description=text('description'),icon=text('icon');
-    if(name.length>128||description.length>1024||icon.length>256||name.includes('\0')||description.includes('\0'))throw Error('状态名称最多128字，描述最多1024字');
-    if(icon&&!/^(?:item|texture):[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(icon))throw Error('状态图标使用注册物品或资源包纹理，不接受网址或本地路径');
-    if(icon.includes('..')||icon.startsWith('texture:')&&(!icon.slice(icon.indexOf(':',8)+1).startsWith('textures/')||!icon.endsWith('.png')))throw Error('状态纹理必须是资源包 textures/ 下的 PNG');
-  }
-  function playerMatches(b,read,role){const id=b.nodes.find(n=>n.type==='object'&&n.kind==='player')?.playerId;if(!id)return true;const current=read.playerIdentity?.(role);const keys=typeof current==='string'?[current]:[current?.id,current?.name];const canonical=x=>String(x).replaceAll('-','').toLowerCase();return keys.some(x=>x&&canonical(x)===canonical(id));}
+
+  const {validateStatusPresentation} = typeof RFStatusPresentation !== 'undefined'
+    ? RFStatusPresentation : require('../effects/status-presentation.cjs');
+  const {validPlayerId, playerMatches} = typeof RFPlayerIdentity !== 'undefined'
+    ? RFPlayerIdentity : require('../player/player-identity.cjs');
   const types=['object','function','trigger','check','range','random','effect','script'];
-  
-  
-  
-  
-  // A mount expresses ownership only. Compile a private execution view; never migrate
+
+// A mount expresses ownership only. Compile a private execution view; never migrate
   // a saved authoring graph into a different, automatically firing workflow.
-  
-  
-  
-  
-  
-  
-  // Direct clocks may be behind checks/ranges, but never inherit a function outlet's clock.
+
+// Direct clocks may be behind checks/ranges, but never inherit a function outlet's clock.
   
   // A trigger belongs to the nearest object along each incoming path, not the board's label.
-  
-  
-  
-  
-  // The compiler retains a function input as the first explicit step of a longer path.
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  const componentTypes={attitude:'string',timerMode:'string',timeUnit:'string',interval:'number',delay:'number',repeat:'number',dayTime:'number',windowStart:'number',windowEnd:'number',timeAction:'string',timeValue:'number',cycle:'boolean',weather:'string',weatherDuration:'number',ruleName:'string',ruleEnabled:'boolean',worldEvent:'string',dimension:'string',blocking:'boolean',hand:'string',reduction:'number',durabilityCost:'number',slot:'string',armor:'number',toughness:'number',knockbackResistance:'number',delivery:'string',radius:'number',duration:'number',pulseTicks:'number',food:'number',damage:'number',durability:'number',attackCost:'number',breakCost:'number',hardness:'number',unbreakable:'boolean',visible:'boolean',interactable:'boolean',passable:'boolean',drop:'string',health:'number',maxHealth:'number',attackDamage:'number',attackSpeed:'number',attackRange:'number',blockRange:'number',movementSpeed:'number',miningSpeed:'number',jumpStrength:'number',stepHeight:'number',gravity:'number',safeFallDistance:'number',fallDamageMultiplier:'number',sneakingSpeed:'number',oxygenBonus:'number',submergedMiningSpeed:'number',waterMovementEfficiency:'number',burningTime:'number',explosionKnockbackResistance:'number',container:'boolean'};
+
+// The compiler retains a function input as the first explicit step of a longer path.
+
+const componentTypes={attitude:'string',timerMode:'string',timeUnit:'string',interval:'number',delay:'number',repeat:'number',dayTime:'number',windowStart:'number',windowEnd:'number',timeAction:'string',timeValue:'number',cycle:'boolean',weather:'string',weatherDuration:'number',ruleName:'string',ruleEnabled:'boolean',worldEvent:'string',dimension:'string',blocking:'boolean',hand:'string',reduction:'number',durabilityCost:'number',slot:'string',armor:'number',toughness:'number',knockbackResistance:'number',delivery:'string',radius:'number',duration:'number',pulseTicks:'number',food:'number',damage:'number',durability:'number',attackCost:'number',breakCost:'number',hardness:'number',unbreakable:'boolean',visible:'boolean',interactable:'boolean',passable:'boolean',drop:'string',health:'number',maxHealth:'number',attackDamage:'number',attackSpeed:'number',attackRange:'number',blockRange:'number',movementSpeed:'number',miningSpeed:'number',jumpStrength:'number',stepHeight:'number',gravity:'number',safeFallDistance:'number',fallDamageMultiplier:'number',sneakingSpeed:'number',oxygenBonus:'number',submergedMiningSpeed:'number',waterMovementEfficiency:'number',burningTime:'number',explosionKnockbackResistance:'number',container:'boolean'};
   Object.assign(componentTypes,{displayName:'string',description:'string',editable:'boolean',saturation:'number',useTicks:'number',alwaysEdible:'boolean',consumeItem:'boolean'});
-  function componentError(n){if(n.type!=='function'||!n.params)return false;if(entityAbilities.error(n))return true;const p=n.params;if(Object.entries(p).some(([k,v])=>componentTypes[k]&&typeof v!==componentTypes[k]))return true;return n.ability==='attitude'&&!['default','hostile','ignore'].includes(p.attitude??'default')||n.ability==='eat'&&(p.food!==undefined&&!Number.isSafeInteger(p.food)||p.saturation!==undefined&&!Number.isFinite(p.saturation)||p.useTicks!==undefined&&(!Number.isSafeInteger(p.useTicks)||p.useTicks<1));}
+  function componentError(n){if(n.type!=='function'||!n.params)return false;if(entityAbilities.error(n))return true;const p=n.params;if(Object.entries(p).some(([k,v])=>componentTypes[k]&&typeof v!==componentTypes[k]))return true;return n.ability==='attitude'&&!['default','hostile','ignore','neutral','friendly'].includes(p.attitude??'default')||n.ability==='eat'&&(p.food!==undefined&&!Number.isSafeInteger(p.food)||p.saturation!==undefined&&!Number.isFinite(p.saturation)||p.useTicks!==undefined&&(!Number.isSafeInteger(p.useTicks)||p.useTicks<1));}
   const inverse={'<':'>=','<=':'>','>':'<=','>=':'<','==':'!=','!=':'==',has:'missing',missing:'has'};
-  
-  
-  
-  
-  function topology(b){
-    const map=new Map(b.nodes.map(n=>[n.id,n])),degree=new Map(b.nodes.map(n=>[n.id,0])),outgoing=new Map();
-    for(const edge of b.edges){degree.set(edge.to,(degree.get(edge.to)||0)+1);if(!outgoing.has(edge.from))outgoing.set(edge.from,[]);outgoing.get(edge.from).push(edge.to);}
-    const queue=b.nodes.filter(n=>degree.get(n.id)===0),order=[];
-    for(let cursor=0;cursor<queue.length;cursor++){const node=queue[cursor];order.push(node);for(const target of outgoing.get(node.id)||[]){degree.set(target,degree.get(target)-1);if(degree.get(target)===0&&map.has(target))queue.push(map.get(target));}}
-    return {order,cycle:order.length!==b.nodes.length};
-  }
+
+const {topology}=components;
   function edgeError(b,from,to,port='next'){
     const a=b.nodes.find(n=>n.id===from),z=b.nodes.find(n=>n.id===to);if(!a||!z)return '连接对象不存在';if(a===z)return '不能连接自己';if(a.type==='effect')return '效果卡是流程末端';
+    if(z.type==='effect'&&z.effect==='peek'&&(a.type!=='object'||!['item','block'].includes(a.kind)||b.edges.some(e=>e.to===to)))return '每个窥视效果接一个物品或方块对象';
+    if((z.type==='function'&&['npc_dialog','npc_trade'].includes(z.ability)&&(a.type!=='object'||a.kind!=='entity'))||a.type==='function'&&['npc_dialog','npc_trade'].includes(a.ability))return 'NPC 互动直接挂在生物对象上';
     const entityEdgeError=entityAbilities.edgeError(a,z);if(entityEdgeError)return entityEdgeError;
     // Checks may gate object states and their own event triggers.
-    if(a.type==='function'&&['model','texture','name','book'].includes(a.ability))return '文字子卡随对象生效，没有事件出口';if(z.type==='function'&&['model','texture','name','book'].includes(z.ability)&&(a.type!=='object'||!(z.ability==='book'?['item']:z.ability==='name'?['item','entity']:['item','block','entity']).includes(a.kind)))return '这张文字子卡不适用于该对象';if(a.type==='function'&&a.ability==='attitude')return '态度随对象生效，没有事件出口';
+    if(a.type==='function'&&['stack','appearance','model','texture','name','book'].includes(a.ability))return '文字子卡随对象生效，没有事件出口';if(z.type==='function'&&['stack','appearance','model','texture','name','book'].includes(z.ability)&&(a.type!=='object'||!(['book','stack'].includes(z.ability)?['item']:z.ability==='name'?['item','entity']:['item','block','entity']).includes(a.kind)))return '这张文字子卡不适用于该对象';if(a.type==='function'&&a.ability==='attitude')return '态度随对象生效，没有事件出口';
     if(z.type==='function'&&z.ability==='attitude'&&(a.type!=='object'||a.kind!=='entity'))return '态度只能挂载到生物对象';
     if(a.type==='function'&&a.ability==='peek')return '窥视只改变观看画面，没有事件出口';
     if(worldOutput(a))return '世界设置是末端输出，请把触发线接入它；多个输出使用并联';
@@ -114,6 +80,14 @@ const RFGraph=(()=>{
   // Empty trigger parents remain in the authored draft, but never become a
   // pass-through edge. Shared downstream outputs survive their other inputs.
   function executable(b,materializeRandom=true){
+    if(b.nodes?.some(n=>n.type==='effect'&&n.effect==='peek')){
+      const mounts=new Map();
+      for(const n of b.nodes.filter(n=>n.type==='effect'&&n.effect==='peek')){
+        const input=b.edges.filter(e=>e.to===n.id);
+        if(input.length===1&&input[0].port==='next'&&b.nodes.some(x=>x.id===input[0].from&&x.type==='object'&&['item','block'].includes(x.kind)))mounts.set(n.id,input[0].from);
+      }
+      b={...b,nodes:b.nodes.map(n=>mounts.has(n.id)?{...n,type:'function',ability:'peek',parentId:mounts.get(n.id),enabled:true}:n),edges:b.edges.map(e=>mounts.has(e.to)?{...e,mount:true}:e)};
+    }
     b=quota.materialize(b);
     const finish=b=>materializeRandom?random.materialize(screen.materialize(b)):screen.materialize(b);
     const empty=new Set((b?.nodes||[]).filter(n=>(n.type==='trigger'&&n.event===''&&n.events===undefined||n.type==='effect'&&n.emptyEffect===true||n.type==='random'&&!n.results?.length)).map(n=>n.id));if(!empty.size)return finish(b);
@@ -134,7 +108,7 @@ const RFGraph=(()=>{
     const randomIssue=randomFlowIssue(b);if(randomIssue)return [{kind:'error',code:'random-flow',message:randomIssue}];
     b=executable(b);
     const missing=playerTriggerPathIssue(b);if(missing)return [missing];
-    if(playerInventoryApplies(b)){const message=playerInventoryError(b);return message?[{kind:'error',code:'player-inventory',message}]:[];}if(playerBehaviorApplies(b)){const message=playerBehaviorError(b);return message?[{kind:'error',code:'player-behavior',message}]:[];}
+    if(playerInventoryApplies(b)){const issue=playerInventoryIssue(b);return issue?[{...issue,code:'player-inventory'}]:[];}if(playerBehaviorApplies(b)){const issue=playerBehaviorIssue(b);return issue?[{...issue,code:'player-behavior'}]:[];}
     try{b=worldProgram(b);}catch(error){return [{kind:'error',message:error.message}];}
     const nodes=new Map((b?.nodes||[]).map(n=>[n.id,n])),outputs=new Map(),issues=[];
     for(const e of b?.edges||[]){if(!outputs.has(e.from))outputs.set(e.from,[]);outputs.get(e.from).push(e.to);}
@@ -224,21 +198,8 @@ const RFGraph=(()=>{
     const resolved=resolveOutputProposals(proposals,read);
     return {...result,chosen:resolved.chosen,blocked:[...(result.blocked||[]).filter(b=>b.key?.startsWith('object:')),...resolved.blocked]};
   }
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  // Authoring can be incomplete: preserve drafts/copy-paste, block execution instead of loading.
+
+// Authoring can be incomplete: preserve drafts/copy-paste, block execution instead of loading.
   
   function budgetReferences(b,boards=[]){
     const source=b?.form==='ground'&&b.ownerId?boards.find(x=>x.id!==b.id&&x.ownerId===b.ownerId&&x.form==='held'):null;
@@ -250,12 +211,31 @@ const RFGraph=(()=>{
     const candidate=JSON.parse(JSON.stringify(b));
     for(const n of candidate.nodes||[])for(const r of [n.region,n.mounts?.range?.region,n.players?.region])if(r?.incomplete===true){
       delete r.incomplete;
+      // Placeholder exists only in this discarded validation copy. Saved/executable data stays blank.
+      if(r.dimension==='')r.dimension='reality:unconfigured';
       for(const box of [r,...(Array.isArray(r.boxes)?r.boxes:[])])if(box&&typeof box==='object')for(const key of ['minX','minY','minZ','maxX','maxY','maxZ'])if(box[key]==null)box[key]=0;
       for(const key of ['centerX','centerY','centerZ','radius'])if(r[key]==null)r[key]=0;
+    }
+    // Authors can save a half-filled target picker. Publication still validates the original selection.
+    for(const n of candidate.nodes||[])if(n.type==='effect'&&n.effect==='hide'){
+      if((n.hideTargetMode==='player'&&!n.hidePlayer)||(n.hideTargetMode==='value'&&!n.hideVariable))n.hideTargetMode='target';
     }
     return validate(candidate,defs,boards);
   }
   function validate(b,defs,boards=[]){
+    (typeof RFItemArea!=='undefined'?RFItemArea:require('../triggers/item-area.cjs')).validateBoard(b);
+    for(const n of b.nodes||[])if(n.type==='effect'&&n.effect==='hide'){
+      const duration=n.hideMode||'condition',group=n.hideViewerCheck;
+      if(!['condition','timed','permanent'].includes(duration)||duration==='timed'&&(!Number.isSafeInteger(n.displayTicks??200)||(n.displayTicks??200)<=0))throw Error('触发后计时需要正整数 tick');
+      if(group){
+        const viewerRef=id=>defs.some(d=>d.id===id&&d.domain==='player');
+        if(!['all','any'].includes(group.mode)||!Array.isArray(group.conditions)||group.conditions.length>32||group.conditions.some(c=>
+          !c||c.source!=='observer'||!viewerRef(c.ref)||!['has','missing','<','<=','>','>=','==','!='].includes(c.op)||
+          !['has','missing'].includes(c.op)&&(c.right==='number'?!Number.isFinite(c.value):c.rightSource!=='observer'||!viewerRef(c.right))))throw Error('可见者条件须使用观看者的玩家数值');
+      }
+      const mode=n.hideTargetMode||'target';
+      if(!['target','player','value'].includes(mode)||mode==='player'&&(!n.hidePlayer||!validPlayerId(n.hidePlayer))||mode==='value'&&!defs.some(v=>v.id===n.hideVariable&&v.domain==='player'))throw Error('请在实体隐藏效果中选择有效的目标玩家或玩家数值');
+    }
     for(const n of b.nodes||[])if(n.playerId!==undefined&&(!validPlayerId(n.playerId)||n.playerId&&n.kind!=='player'&&n.type!=='check'))throw Error('玩家 ID 请填写用户名或完整 UUID，只能用于玩家对象卡或检查卡');
     for(const n of b.nodes||[])if(n.type==='check'&&n.playerId&&!['actor','target','observer'].includes(n.playerIdSource||'actor'))throw Error('请选择检查卡锁定的玩家角色');
     if(b.scope==='world'&&b.nodes?.some(n=>n.playerId&&(n.kind==='player'||n.type==='check')))throw Error('指定玩家的规则不能使用世界独立执行范围');
@@ -273,11 +253,17 @@ const RFGraph=(()=>{
       if(n.type==='object'&&!['player','item','block','entity','world'].includes(n.kind))throw Error('对象类型错误');
       if(n.type==='effect'&&nativeAttributes.isNative(n))nativeAttributes.validate(n,b);
       if(n.type==='effect'&&n.effect==='voice')voice.validate(n);
+      if(n.type==='effect'&&n.effect==='scene_entry'){if(!['actor','target'].includes(n.target)||!['replace','stop'].includes(n.sceneMode??'replace')||(n.sceneMode??'replace')==='replace'&&!/^(shot|clip)\/[a-zA-Z0-9_-]{1,96}$/.test(n.sceneAnimation||''))throw Error('场景演出需要目标玩家及有效的 shot/名称 或 clip/名称');}
+      if(n.type==='effect'&&n.effect==='animation'){for(const [key,fallback,positive] of [['animationWidth',512,true],['animationHeight',512,true],['animationX',0,false],['animationY',0,false]]){const value=n[key]??fallback;if(!Number.isFinite(value)||Math.abs(value)>1000000||positive&&value<=0)throw Error('动画尺寸或偏移无效');}if(!['top_left','top','top_right','left','center','right','bottom_left','bottom','bottom_right'].includes(n.animationAnchor??'center'))throw Error('动画屏幕锚点无效');}
+      if(n.type==='effect'&&['audio','bgm','video','game_sound'].includes(n.effect))audioEffects.validateNode(n);
       if(n.type==='effect'&&n.effect==='screen')screen.validate(n,ref);
-      if(n.type==='effect'&&['audio','video','image','bgm','media_control'].includes(n.effect)){const mode=n.mediaMode||(n.effect==='media_control'?'stop':'replace');if(!['actor','target'].includes(n.target)||!['overlay','replace','queue','stop','pause','resume'].includes(mode)||n.effect==='media_control'&&!['stop','pause','resume'].includes(mode)||!/^[A-Za-z0-9_.-]{1,64}$/.test(n.mediaChannel||(n.effect==='bgm'?'bgm':'main')))throw Error('媒体作用玩家、方式或通道无效');for(const [k,v,min,max] of [['mediaDuration',5,.001,86400],['mediaVolume',1,0,1],['mediaOpacity',1,0,1],['mediaX',0,0,100],['mediaY',0,0,100],['mediaWidth',100,.01,100],['mediaHeight',100,.01,100],['mediaFadeIn',0,0,60],['mediaFadeOut',0,0,60]])if(!Number.isFinite(n[k]??v)||(n[k]??v)<min||(n[k]??v)>max)throw Error('媒体参数超出范围：'+k);if(!['','card'].includes(n.mediaGroup??'')||!['restart','ignore','queue'].includes(n.mediaRepeat??'restart'))throw Error('媒体同步方式或重复策略无效');if(n.mediaHash&&(!/^[a-f0-9]{64}$/.test(n.mediaHash)||n.mediaResource!=='reality:media/'+n.mediaHash+'.rfm'))throw Error('媒体引用无效');}
+      if(n.type==='effect'&&n.effect==='scene_entry'){if(!['actor','target'].includes(n.target)||!['replace','stop'].includes(n.sceneMode??'replace')||(n.sceneMode??'replace')==='replace'&&!/^(shot|clip)\/[a-zA-Z0-9_-]{1,96}$/.test(n.sceneAnimation||''))throw Error('场景演出需要目标玩家及有效的 shot/名称 或 clip/名称');}
+      if(n.type==='effect'&&n.effect==='animation'){for(const [key,fallback,positive] of [['animationWidth',512,true],['animationHeight',512,true],['animationX',0,false],['animationY',0,false]]){const value=n[key]??fallback;if(!Number.isFinite(value)||Math.abs(value)>1000000||positive&&value<=0)throw Error('动画尺寸或偏移无效');}if(!['top_left','top','top_right','left','center','right','bottom_left','bottom','bottom_right'].includes(n.animationAnchor??'center'))throw Error('动画屏幕锚点无效');}
+      if(n.type==='effect'&&['audio','video','animation','image','bgm','media_control'].includes(n.effect)){const mode=n.mediaMode||(n.effect==='media_control'?'stop':'replace');if(!['actor','target'].includes(n.target)||!['overlay','replace','queue','stop','pause','resume'].includes(mode)||n.effect==='media_control'&&!['stop','pause','resume'].includes(mode)||!/^[A-Za-z0-9_.-]{1,64}$/.test(n.mediaChannel||(n.effect==='bgm'?'bgm':'main')))throw Error('媒体作用玩家、方式或通道无效');for(const [k,v,min,max] of [['mediaDuration',5,.001,86400],['mediaVolume',1,0,1],['mediaOpacity',1,0,1],['mediaX',0,0,100],['mediaY',0,0,100],['mediaWidth',100,.01,100],['mediaHeight',100,.01,100],['mediaFadeIn',0,0,60],['mediaFadeOut',0,0,60]])if(!Number.isFinite(n[k]??v)||(n[k]??v)<min||(n[k]??v)>max)throw Error('媒体参数超出范围：'+k);if(!['','card'].includes(n.mediaGroup??'')||!['restart','ignore','queue'].includes(n.mediaRepeat??'restart'))throw Error('媒体同步方式或重复策略无效');if(n.mediaHash&&(!/^[a-f0-9]{64}$/.test(n.mediaHash)||n.mediaResource!=='reality:media/'+n.mediaHash+'.rfm'))throw Error('媒体引用无效');}
       if(n.type==='effect'&&n.effect==='inventory'){const error=inventoryStructureError(n);if(error)throw Error(error);}
       if(n.type==='effect'&&['status','buff'].includes(n.effect)&&n.duration!==undefined&&!Number.isSafeInteger(n.duration))throw Error('状态持续 tick 必须为可精确表示的整数');
       if(n.type==='effect'&&['status','buff','behavior'].includes(n.effect))validateStatusPresentation(n.presentation);
+      if(n.type==='effect'&&n.effect==='status'&&n.enabled!==false&&nativeStatuses.instantaneous(n.text)&&(n.duration??200)!==1)throw Error('瞬时药水效果的持续时间须为 1 tick');
       if(n.type==='effect'&&n.effect==='status'&&(!Number.isInteger(n.value)||n.value<1||n.value>256||(n.duration??200)>2147483647))throw Error('药水状态等级 1–256，持续 tick 不超过原生整数格式');
       if(n.type==='object'&&n.props?.visualScale!==undefined&&(!Number.isFinite(n.props.visualScale)||n.props.visualScale<=0))throw Error('外观倍数必须为正有限数字');
       if(n.type==='object'&&n.sharedBody!==undefined){const p=n.sharedBody;if(!p||!['inherit','custom'].includes(p.mode)||!['width','height'].every(k=>Number.isFinite(p[k])&&p[k]>0))throw Error('共享碰撞尺寸无效');}
@@ -290,16 +276,17 @@ const RFGraph=(()=>{
         if(skin.skinSource==='ysm'&&playerSkinPropsError(Object.fromEntries(['skinSource','ysmModel','ysmTexture','skinModel','textureAsset','modelAsset'].filter(k=>skin[k]!==undefined).map(k=>[k,skin[k]]))))throw Error('YSM 需要有效模型 ID／贴图名称，不能混用普通皮肤素材');
         if(skin.skinModel!==undefined&&!['wide','slim'].includes(skin.skinModel))throw Error('皮肤臂型只能为宽臂或细臂');
       }
-      if(n.type==='trigger'&&n.ticks!==undefined&&(!Number.isSafeInteger(n.ticks)||n.ticks<1))throw Error('无效 tick 间隔');if(n.type==='trigger'&&!['key_press','key_release','jump','sneak_start','sneak_end','sprint_start','sprint_end','','change','sustain','use','eat','place','break','tick','day','enter','leave','enter_range','leave_range','interact','pickup','hurt','die','join','leave_server','drop','use_air','sneak_use','attack_air','sneak_attack_air','attack','equip','unequip','equipment_tick','potion_drink','potion_hit','potion_pulse','block_hit','world_apply','world_load','weather_change'].includes(n.event))throw Error('触发类型错误');
-      if(n.type==='function'&&n.params!==undefined&&(!n.params||typeof n.params!=='object'||Array.isArray(n.params)||Object.values(n.params).some(v=>typeof v==='number'?!Number.isFinite(v):!['boolean','string'].includes(typeof v))))throw Error('无效功能参数');if(n.type==='function'&&(!['model','texture','name','book','attitude','entity_attributes','entity_ai','peek','eat','drop','use_air','sneak_use','attack_air','sneak_attack_air','use','place','attack','interact','pickup','hurt','die','tick','durability','mining','physics','loot','health','player_attributes','player_mobility','player_survival','container','equipment','potion','shield','world_time','world_weather','world_rules','world_event'].includes(n.ability)||typeof n.enabled!=='boolean'))throw Error('无效功能卡');if(n.type==='trigger'&&(n.events||[n.event]).includes('change')&&n.watchMode!==undefined){if(!['selected','all'].includes(n.watchMode)||!Array.isArray(n.watches)||n.watches.some(w=>!ref(w.ref,w.source)))throw Error('无效监听数值');}if(n.type==='object'&&n.props){for(const [key,value] of Object.entries(n.props)){if(typeof value==='number'&&!Number.isFinite(value)||!['string','number','boolean'].includes(typeof value))throw Error('无效对象属性');}if(!Array.isArray(n.slots)||n.slots.some(x=>!Number.isInteger(x.slot)||x.slot<0||x.slot>26||!Number.isSafeInteger(x.count)||x.count<1||typeof x.item!=='string'))throw Error('无效对象容器');}if(n.type==='check'&&!n._randomInternal){if(!Number.isSafeInteger(n.priority)||!['all','any'].includes(n.mode)||!Array.isArray(n.conditions))throw Error('无效检查卡');for(const c of n.conditions)if(!c||!ref(c.ref,c.source)||!Object.hasOwn(inverse,c.op)||!Number.isFinite(c.value)||c.right!=='number'&&!ref(c.right,c.rightSource))throw Error('无效检查条件');}
-      if(n.type==='effect'){effectRecipients.validate(n,true);if(n.effect==='behavior'&&(!behaviorActions.keys.includes(n.behaviorAction)||!['allow','deny'].includes(n.behaviorDecision)||!['actor','target'].includes(n.target)||!['condition','timed'].includes(n.behaviorMode||'condition')||n.behaviorMode==='timed'&&(!Number.isSafeInteger(n.behaviorTicks??200)||(n.behaviorTicks??200)<1)))throw Error('无效玩家行为');if(n.ref?.startsWith('timer:')&&!['add','set'].includes(n.effect))throw Error('计时储量目前用于检查及增减／设置');if(n.requireSight!==undefined&&typeof n.requireSight!=='boolean')throw Error('遮挡选项必须为布尔值');if(n.displayTicks!==undefined&&(!Number.isSafeInteger(n.displayTicks)||n.displayTicks<0))throw Error('事件显示保持 tick 必须是非负安全整数');if(n.duration!==undefined&&(!Number.isFinite(n.duration)||n.duration<=0))throw Error('无效状态持续时间');if(n.grantKey!==undefined&&typeof n.grantKey!=='string'||n.temporary!==undefined&&typeof n.temporary!=='boolean')throw Error('无效临时给予来源');if(n.audience!==undefined&&!['observer','all'].includes(n.audience)||n.range!==undefined&&!['view','loaded','distance'].includes(n.range)||n.distance!==undefined&&(!Number.isFinite(n.distance)||n.distance<0))throw Error('无效显示范围');if(n.effect==='properties'&&(!n.props||!Array.isArray(n.slots)||!['item','block','entity'].includes(n.kind)))throw Error('无效表现卡');if(n.effect==='properties'){for(const [key,value] of Object.entries(n.props)){if(['edible','visible','interactable','passable','unbreakable','container'].includes(key)?typeof value!=='boolean':['food','damage','durability','hardness','health'].includes(key)?!Number.isFinite(value):typeof value!=='string')throw Error('无效表现属性');}const slots=new Set();for(const slot of n.slots){if(!Number.isInteger(slot.slot)||slot.slot<0||slot.slot>26||slots.has(slot.slot)||!Number.isSafeInteger(slot.count)||slot.count<1||typeof slot.item!=='string'||!/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(slot.item))throw Error('无效箱内内容');slots.add(slot.slot);}}if(n.effect==='placement'&&(!Array.isArray(n.links)||n.links.some(l=>typeof l.id!=='string'||typeof l.boardId!=='string')))throw Error('无效放置流程');if(!['glow','value','status','add','set','appearance','properties','placement','grant','remove','revoke','buff','behavior','inventory','audio','video','image','bgm','media_control','screen','voice','native_value','attribute','damage','heal'].includes(n.effect)||!['target','actor','observer','self','world'].includes(n.target)||!Number.isFinite(n.value)||typeof n.text!=='string'||typeof n.enabled!=='boolean'||!/^#[0-9a-f]{6}$/i.test(n.color))throw Error('无效效果卡');if(['value','add','set','grant','remove','revoke','buff'].includes(n.effect)&&!ref(n.ref,n.target))throw Error('效果数值分区不匹配');}
+      if(n.type==='trigger'&&n.ticks!==undefined&&(!Number.isSafeInteger(n.ticks)||n.ticks<1))throw Error('无效 tick 间隔');if(n.type==='trigger'&&!['key_press','key_release','jump','sneak_start','sneak_end','sprint_start','sprint_end','','change','sustain','use','eat','place','break','tick','day','enter','leave','enter_range','leave_range','interact','pickup','hurt','die','death_intercepted','join','leave_server','drop','use_air','sneak_use','attack_air','sneak_attack_air','attack','equip','unequip','equipment_tick','potion_drink','potion_hit','potion_pulse','block_hit','world_apply','world_load','weather_change'].includes(n.event))throw Error('触发类型错误');
+      if(n.type==='function'&&n.params!==undefined&&(!n.params||typeof n.params!=='object'||Array.isArray(n.params)||Object.values(n.params).some(v=>typeof v==='number'?!Number.isFinite(v):!['boolean','string'].includes(typeof v))))throw Error('无效功能参数');if(n.type==='function'&&(!['stack','appearance','model','texture','name','book','attitude','entity_attributes','entity_ai','npc_dialog','npc_trade','peek','eat','drop','use_air','sneak_use','attack_air','sneak_attack_air','use','place','attack','interact','pickup','hurt','die','tick','durability','mining','physics','loot','health','player_attributes','player_mobility','player_survival','container','equipment','potion','shield','world_time','world_weather','world_rules','world_event'].includes(n.ability)||typeof n.enabled!=='boolean'))throw Error('无效功能卡');if(n.type==='trigger'&&(n.events||[n.event]).includes('change')&&n.watchMode!==undefined){if(!['selected','all'].includes(n.watchMode)||!Array.isArray(n.watches)||n.watches.some(w=>!ref(w.ref,w.source)))throw Error('无效监听数值');}if(n.type==='object'&&n.props){for(const [key,value] of Object.entries(n.props)){if(typeof value==='number'&&!Number.isFinite(value)||!['string','number','boolean'].includes(typeof value))throw Error('无效对象属性');}if(!Array.isArray(n.slots)||n.slots.some(x=>!Number.isInteger(x.slot)||x.slot<0||x.slot>26||!Number.isSafeInteger(x.count)||x.count<1||typeof x.item!=='string'))throw Error('无效对象容器');}if(n.type==='check'&&!n._randomInternal){if(!Number.isSafeInteger(n.priority)||!['all','any'].includes(n.mode)||!Array.isArray(n.conditions))throw Error('无效检查卡');for(const c of n.conditions)if(!c||!ref(c.ref,c.source)||!Object.hasOwn(inverse,c.op)||!Number.isFinite(c.value)||c.right!=='number'&&!ref(c.right,c.rightSource))throw Error('无效检查条件');}
+      if(n.type==='effect'){if(n.effect==='behavior'&&!(b.nodes||[]).some(o=>o.type==='object'&&o.kind==='player')&&((b.nodes||[]).some(o=>o.type==='object'&&o.kind!=='item')||n.behaviorMode!=='timed'||n.target!=='actor'))throw Error('物品玩家行为请选择事件发起者和触发后计时；随条件控制用于玩家规则');effectRecipients.validate(n,true);if(n.effect==='behavior'&&(!behaviorActions.keys.includes(n.behaviorAction)||!['allow','deny'].includes(n.behaviorDecision)||!['actor','target'].includes(n.target)||!['condition','timed'].includes(n.behaviorMode||'condition')||n.behaviorMode==='timed'&&(!Number.isSafeInteger(n.behaviorTicks??200)||(n.behaviorTicks??200)<1)))throw Error('无效玩家行为');if(n.ref?.startsWith('timer:')&&!['add','set'].includes(n.effect))throw Error('计时储量目前用于检查及增减／设置');if(n.requireSight!==undefined&&typeof n.requireSight!=='boolean')throw Error('遮挡选项必须为布尔值');if(n.displayTicks!==undefined&&(!Number.isSafeInteger(n.displayTicks)||n.displayTicks<0))throw Error('事件显示保持 tick 必须是非负安全整数');if(n.duration!==undefined&&(!Number.isFinite(n.duration)||n.duration<=0))throw Error('无效状态持续时间');if(n.grantKey!==undefined&&typeof n.grantKey!=='string'||n.temporary!==undefined&&typeof n.temporary!=='boolean')throw Error('无效临时给予来源');if(n.audience!==undefined&&!['observer','all'].includes(n.audience)||n.range!==undefined&&!['view','loaded','distance'].includes(n.range)||n.distance!==undefined&&(!Number.isFinite(n.distance)||n.distance<0))throw Error('无效显示范围');if(n.effect==='properties'&&(!n.props||!Array.isArray(n.slots)||!['item','block','entity'].includes(n.kind)))throw Error('无效表现卡');if(n.effect==='properties'){for(const [key,value] of Object.entries(n.props)){if(['edible','visible','interactable','passable','unbreakable','container'].includes(key)?typeof value!=='boolean':['food','damage','durability','hardness','health'].includes(key)?!Number.isFinite(value):typeof value!=='string')throw Error('无效表现属性');}const slots=new Set();for(const slot of n.slots){if(!Number.isInteger(slot.slot)||slot.slot<0||slot.slot>26||slots.has(slot.slot)||!Number.isSafeInteger(slot.count)||slot.count<1||typeof slot.item!=='string'||!/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(slot.item))throw Error('无效箱内内容');slots.add(slot.slot);}}if(n.effect==='placement'&&(!Array.isArray(n.links)||n.links.some(l=>typeof l.id!=='string'||typeof l.boardId!=='string')))throw Error('无效放置流程');if(!['peek','hide','glow','value','status','add','set','appearance','properties','placement','grant','remove','revoke','buff','behavior','inventory','audio','video','animation','scene_entry','image','bgm','media_control','screen','voice','game_sound','native_value','attribute','damage','heal'].includes(n.effect)||!['target','actor','observer','self','world'].includes(n.target)||!Number.isFinite(n.value)||typeof n.text!=='string'||typeof n.enabled!=='boolean'||!/^#[0-9a-f]{6}$/i.test(n.color))throw Error('无效效果卡');if(['value','add','set','grant','remove','revoke','buff'].includes(n.effect)&&!ref(n.ref,n.target))throw Error('效果数值分区不匹配');}
     }
     for(const n of b.nodes)if(n.type==='function'){
       if(n.ability==='name'&&(typeof n.params?.displayName!=='string'||!n.params.displayName.trim()||n.params.displayName.length>128||typeof n.params?.description!=='string'||n.params.description.length>512))throw Error('名称需要 1–128 字符，描述最多 512 字符');
+      if(n.type==='function'&&n.ability==='stack'&&(!Number.isInteger(n.params?.maxStackSize??64)||(n.params?.maxStackSize??64)<1||(n.params?.maxStackSize??64)>2147483647))throw Error('堆叠数量需要可保存的正整数');
       if(n.ability==='book'){
         const pages=n.pages??[''];if(!Array.isArray(pages)||pages.length<1||pages.length>100||pages.some(p=>typeof p!=='string'||p.length>1024)||new TextEncoder().encode(pages.join('')).length>30000)throw Error('书籍需要 1–100 页，每页最多 1024 字符，总量不超过 30000 UTF-8 字节');
       }
-      if(['model','texture','name','book'].includes(n.ability)){
+      if(['stack','appearance','model','texture','name','book'].includes(n.ability)){
         const owner=b.nodes.find(x=>x.id===n.parentId),incoming=b.edges.filter(e=>e.to===n.id);
         if(!owner||owner.type!=='object'||incoming.length!==1||!incoming[0].mount||incoming[0].from!==owner.id||b.edges.some(e=>e.from===n.id))throw Error('文字／素材子卡必须挂载到对象，没有事件出口');
         if(b.nodes.some(x=>x!==n&&x.parentId===n.parentId&&x.ability===n.ability))throw Error('同一对象不能重复挂载相同文字／素材子卡');
@@ -309,7 +296,7 @@ const RFGraph=(()=>{
       const seen=new Set();if(!Array.isArray(n.slots))throw Error('容器内容需要列表');
       for(const slot of n.slots){if(!slot||!Number.isInteger(slot.slot)||slot.slot<0||slot.slot>26||seen.has(slot.slot)||!Number.isSafeInteger(slot.count)||slot.count<1||typeof slot.item!=='string'||! /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(slot.item)||slot.item==='minecraft:air')throw Error('容器格号需要唯一且在 1–27 内；物品 ID 与数量必须有效');seen.add(slot.slot);}
     }
-    for(const n of b.nodes)if(n.type==='function'&&n.ability==='peek'){
+    for(const n of b.nodes)if(n.type==='function'&&n.ability==='peek'||n.type==='effect'&&n.effect==='peek'){
       if(n.parentId&&!['item','block'].includes(b.nodes.find(x=>x.id===n.parentId)?.kind))throw Error('窥视只能挂在物品或方块');
       const seen=new Set();for(const row of n.peekOverrides||[]){if(!row||!['observer','world','self'].includes(row.source)||!ref(row.ref,row.source)||!Number.isFinite(row.value)||seen.has(row.source+':'+row.ref))throw Error('窥视数值无效或重复');seen.add(row.source+':'+row.ref);}
       if(n.peekOverrides!==undefined&&!Array.isArray(n.peekOverrides))throw Error('窥视数值需要列表');
@@ -319,12 +306,12 @@ const RFGraph=(()=>{
     for(const n of b.nodes){if(n.type==='script'&&(typeof n.source!=='string'||n.source.length>16384||typeof n.published!=='string'||n.published.length>16384||typeof n.enabled!=='boolean'))throw Error('无效高级代码卡');if(n.type==='script'&&n.permissions!==undefined){if(!n.permissions||Array.isArray(n.permissions)||typeof n.permissions!=='object')throw Error('代码权限需要分角色设置');for(const [role,access] of Object.entries(n.permissions)){if(!['actor','target','observer','world','self'].includes(role)||!access||Array.isArray(access)||typeof access!=='object')throw Error('无效代码权限角色');for(const [key,ids] of Object.entries(access)){if(!['read','write','nativeStatuses','buffs'].includes(key)||!Array.isArray(ids)||ids.length>(['read','write'].includes(key)?512:128)||new Set(ids).size!==ids.length||ids.some(id=>typeof id!=='string'||!id||id.length>128||(['read','write'].includes(key)?!ref(id,role):!/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(id)))||key==='nativeStatuses'&&['world','self'].includes(role)&&ids.length)throw Error('无效代码权限 ID 或数值分区');}}}if(componentError(n))throw Error('功能参数类型错误');if(n.ability==='tick'&&n.params?.timerMode){const p=n.params;if(!['interval','once','daily','window'].includes(p.timerMode)||!['tick','second','day'].includes(p.timeUnit)||!Number.isSafeInteger(p.interval)||p.interval<1||!Number.isSafeInteger(p.delay)||p.delay<0||!Number.isSafeInteger(p.repeat)||p.repeat<0||['dayTime','windowStart','windowEnd'].some(k=>!Number.isSafeInteger(p[k])||p[k]<0||p[k]>23999))throw Error('无效计时配置');}if(n.type==='function'&&n.params&&(n.ability==='potion'&&!['drink','splash','lingering'].includes(n.params.delivery)||n.ability==='equipment'&&!['head','chest','legs','feet','mainhand','offhand'].includes(n.params.slot)))throw Error('无效组件选项');if(n.type==='function'&&n.slots&&(!Array.isArray(n.slots)||n.slots.some((s,i,a)=>!Number.isInteger(s.slot)||s.slot<0||s.slot>26||a.findIndex(x=>x.slot===s.slot)!==i||!Number.isSafeInteger(s.count)||s.count<1||typeof s.item!=='string'||!/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(s.item))))throw Error('无效组件容器内容');}
     for(const n of b.nodes){if(n.parentId){const owner=b.nodes.find(x=>x.id===n.parentId);if(n.type!=='function'||owner?.type!=='object'||b.edges.filter(e=>e.to===n.id&&(worldOutput(n)?e.mount:true)).length!==1||!b.edges.some(e=>e.from===owner.id&&e.to===n.id&&e.mount===true&&e.port==='next'))throw Error('无效挂载关系');}}for(const e of b.edges)if(e.mount&&b.nodes.find(n=>n.id===e.to)?.parentId!==e.from)throw Error('挂载连接与所属对象不一致');const partial={...b,edges:[]},edgeIds=new Set();for(const e of b.edges){if(!e||typeof e.id!=='string'||edgeIds.has(e.id)||edgeError(partial,e.from,e.to,e.port))throw Error('无效连接或循环');edgeIds.add(e.id);partial.edges.push(e);}return true;
   }
-  function channel(n){if(nativeAttributes.isNative(n))return n.target+':native:'+nativeAttributes.channel(n);if(n._stageInternal)return 'self:object_stage:'+n.stageGroup;if(n._quotaInternal)return n.target+':quota:'+n.id;if(['audio','video','image','bgm','media_control','screen','voice'].includes(n.effect))return n.target+':media:'+n.id;return n.target+':'+(n.effect==='behavior'?(n.behaviorMode==='timed'?'behavior-event:'+n.id:'behavior:'+n.behaviorAction):n.effect==='world'?'native:'+n.worldChannel:['add','set','grant','remove','revoke'].includes(n.effect)?'number:'+n.ref:['status','buff'].includes(n.effect)?n.effect+':'+n.text:n.effect==='value'?'label:'+n.ref:n.effect);}
+  function channel(n){if(n.effect==='rotation')return n.target+':rotation:'+n.id;if(nativeAttributes.isNative(n))return n.target+':native:'+nativeAttributes.channel(n);if(n._stageInternal)return 'self:object_stage:'+n.stageGroup;if(n._quotaInternal)return n.target+':quota:'+n.id;if(['audio','video','animation','scene_entry','image','bgm','media_control','screen','voice','game_sound'].includes(n.effect))return n.target+':media:'+n.id;return n.target+':'+(n.effect==='behavior'?(n.behaviorMode==='timed'?'behavior-event:'+n.id:'behavior:'+n.behaviorAction):n.effect==='world'?'native:'+n.worldChannel:['add','set','grant','remove','revoke'].includes(n.effect)?'number:'+n.ref:['status','buff'].includes(n.effect)?n.effect+':'+n.text:n.effect==='value'?'label:'+n.ref:n.effect);}
   function skinSignature(n){return JSON.stringify(n.skinSource==='fixed_player'?['fixed_player',n.skinPlayer?.toLowerCase()]:n.skinSource==='ysm'?['ysm',n.ysmModel,n.ysmTexture||'default']:n.skinSource==='custom'?['custom',n.textureAsset,n.skinModel||'wide']:n.skinSource==='online_random'?['online_random',n.skinExcludeSelf!==false,n.skinAvoidRepeat!==false,n.skinFallback||'keep']:['original',n.text]);}
   function displaySignature(n){return JSON.stringify([n.range||'loaded',n.distance??32,n.requireSight===true]);}
-  function sameDisplayResult(a,b){return a.effect===b.effect&&['glow','value'].includes(a.effect)&&a.enabled===b.enabled&&(!a.enabled||(a.color||'#ffffff').toLowerCase()===(b.color||'#ffffff').toLowerCase());}
-  function mediaSignature(n){return JSON.stringify(['mediaResource','mediaHash','mediaMode','mediaChannel','mediaVolume','mediaLoop','mediaX','mediaY','mediaWidth','mediaHeight','mediaOpacity','mediaFit','mediaDuration'].map(k=>n[k]));}
-  function same(a,b){if(nativeAttributes.isNative(a)||nativeAttributes.isNative(b))return nativeAttributes.same(a,b);return a.effect===b.effect&&(a._stageInternal&&b._stageInternal&&a.stageNode===b.stageNode||a.effect==='voice'&&voice.signature(a)===voice.signature(b)||a.effect==='screen'&&screen.signature(a)===screen.signature(b)||a._quotaInternal&&b._quotaInternal&&a.quotaTrigger===b.quotaTrigger&&a.value===b.value||['audio','video','image','bgm','media_control'].includes(a.effect)&&mediaSignature(a)===mediaSignature(b)||a.effect==='inventory'&&inventorySignature(a)===inventorySignature(b)||a.effect==='behavior'&&a.behaviorAction===b.behaviorAction&&a.behaviorDecision===b.behaviorDecision&&(a.behaviorMode||'condition')===(b.behaviorMode||'condition')&&(a.behaviorTicks??200)===(b.behaviorTicks??200)&&JSON.stringify(a.behaviorTargets||{})===JSON.stringify(b.behaviorTargets||{})||a.effect==='world'&&(additive(a)&&additive(b)||JSON.stringify(a.worldValue)===JSON.stringify(b.worldValue))||a.effect==='add'||sameDisplayResult(a,b)&&displaySignature(a)===displaySignature(b)||a.effect==='set'&&a.value===b.value||a.effect==='status'&&a.enabled===b.enabled||a.effect==='buff'&&a.value===b.value&&a.enabled===b.enabled&&a.duration===b.duration&&a.ref===b.ref||a.effect==='appearance'&&skinSignature(a)===skinSignature(b)||a.effect==='properties'&&JSON.stringify(a.props)===JSON.stringify(b.props)&&JSON.stringify(a.slots)===JSON.stringify(b.slots)||a.effect==='placement'&&a.choice===b.choice&&JSON.stringify(a.links)===JSON.stringify(b.links)||a.effect==='grant'&&a.value===b.value||['remove','revoke'].includes(a.effect));}
+  function sameDisplayResult(a,b){if(a.effect==='hide'&&b.effect==='hide')return true;return a.effect===b.effect&&['glow','value'].includes(a.effect)&&a.enabled===b.enabled&&(!a.enabled||(a.color||'#ffffff').toLowerCase()===(b.color||'#ffffff').toLowerCase());}
+  function mediaSignature(n){return JSON.stringify(['mediaResource','mediaHash','mediaMode','mediaChannel','mediaVolume','mediaLoop','mediaX','mediaY','mediaWidth','mediaHeight','mediaOpacity','mediaFit','mediaDuration','mediaEffects','mediaEffectGain','mediaPitch'].map(k=>n[k]));}
+  function same(a,b){if(a.effect==='rotation'&&b.effect==='rotation')return a.yaw===b.yaw&&a.pitch===b.pitch;if(nativeAttributes.isNative(a)||nativeAttributes.isNative(b))return nativeAttributes.same(a,b);return a.effect===b.effect&&(a._stageInternal&&b._stageInternal&&a.stageNode===b.stageNode||a.effect==='voice'&&voice.signature(a)===voice.signature(b)||a.effect==='game_sound'&&audioEffects.signature(a)===audioEffects.signature(b)||a.effect==='screen'&&screen.signature(a)===screen.signature(b)||a._quotaInternal&&b._quotaInternal&&a.quotaTrigger===b.quotaTrigger&&a.value===b.value||['audio','video','animation','scene_entry','image','bgm','media_control'].includes(a.effect)&&mediaSignature(a)===mediaSignature(b)||a.effect==='inventory'&&inventorySignature(a)===inventorySignature(b)||a.effect==='behavior'&&a.behaviorAction===b.behaviorAction&&a.behaviorDecision===b.behaviorDecision&&(a.behaviorMode||'condition')===(b.behaviorMode||'condition')&&(a.behaviorTicks??200)===(b.behaviorTicks??200)&&JSON.stringify(a.behaviorTargets||{})===JSON.stringify(b.behaviorTargets||{})||a.effect==='world'&&(additive(a)&&additive(b)||JSON.stringify(a.worldValue)===JSON.stringify(b.worldValue))||a.effect==='add'||sameDisplayResult(a,b)&&displaySignature(a)===displaySignature(b)||a.effect==='set'&&a.value===b.value||a.effect==='status'&&a.enabled===b.enabled||a.effect==='buff'&&a.value===b.value&&a.enabled===b.enabled&&a.duration===b.duration&&a.ref===b.ref||a.effect==='appearance'&&skinSignature(a)===skinSignature(b)||a.effect==='properties'&&JSON.stringify(a.props)===JSON.stringify(b.props)&&JSON.stringify(a.slots)===JSON.stringify(b.slots)||a.effect==='placement'&&a.choice===b.choice&&JSON.stringify(a.links)===JSON.stringify(b.links)||a.effect==='grant'&&a.value===b.value||['remove','revoke'].includes(a.effect));}
   function placementStarts(b,result){const active=new Set(result.active||[]);return b.nodes.filter(n=>n.type==='object'&&n.kind==='block'&&active.has(n.id)&&b.edges.some(e=>e.to===n.id&&e.port==='next'&&active.has(e.from)&&b.nodes.some(f=>f.id===e.from&&f.type==='function'&&f.ability==='place'&&(!f.routeChoice||f.routeChoice===n.id))));}
   // Checks select a view; events persist a new phase of the same item. Placement begins a new identity.
   function objectGroups(b){const groups=new Map(),origins=new Map();for(const n of topology(b).order){let sources=origins.get(n.id)||new Map();if(n.type==='object'){const candidates=[...sources].filter(([id,kind])=>kind===n.kind);const group=candidates.length===1?candidates[0][0]:(n.groupId||n.id);groups.set(n.id,group);sources=new Map([[group,n.kind]]);}if(!['object','check','range','trigger'].includes(n.type)&&!(n.type==='function'&&n.ability!=='place'))continue;for(const e of b.edges.filter(e=>e.from===n.id)){const next=origins.get(e.to)||new Map();for(const pair of sources)next.set(...pair);origins.set(e.to,next);}}return groups;}
@@ -404,6 +391,12 @@ const RFGraph=(()=>{
     const raw=new Map(),calls=new Map();for(const r of results){for(const p of r.rawProposals||[]){const key=p.node.id+':'+(p.node.worldChannel||'');if(!raw.has(key)||raw.get(key).priority<p.priority)raw.set(key,p);}for(const c of r.scriptCalls||[])if(!calls.has(c.node.id)||calls.get(c.node.id).priority<c.priority)calls.set(c.node.id,c);}
     return {...base,active:[...new Set(results.flatMap(r=>r.active||[]))],checks:Object.assign({},...results.map(r=>r.checks)),chosen,blocked,scriptErrors:results.flatMap(r=>r.scriptErrors||[]),rawProposals:[...raw.values()],scriptCalls:[...calls.values()]};
   }
+  function hideApplies(n,read){
+    if(n.hideTargetMode==='value'&&!Number.isFinite(read('target',n.hideVariable)))return false;
+    if(n.hideTargetMode==='player'&&!check({playerId:n.hidePlayer,playerIdSource:'target',conditions:[],mode:'all'},read))return false;
+    const group=n.hideViewerCheck;
+    return !group?.conditions?.length||!check(group,read);
+  }
   function evaluate(b,read,event='change'){
     const independent=components.split(b);
     if(independent.length>1){
@@ -464,7 +457,7 @@ const RFGraph=(()=>{
       const limits=new Map(resumed?quota.ancestors(b,n.id):quotaArrivals.get(n.id)||[]);if(n.type==='trigger'&&n.mounts?.once?.enabled)limits.set(n.id,n);
       const spend=()=>{for(const t of limits.values())proposals.push({node:quota.effect(b,t,'quota_use'),priority:p});};
       if(n.type==='script'){if(!n.enabled||!n.published)continue;scriptCalls.push({node:n,priority:p,sustained:event==='sustain'});spend();try{for(const action of read.scriptActions?read.scriptActions(n):[])proposals.push({node:action,priority:p});}catch(error){scriptErrors.push({id:n.id,message:error.message});continue;}}
-      if(n.type==='effect'){if(!read.acceptEffect||read.acceptEffect(n)){proposals.push({node:n,priority:p});spend();}continue;}
+      if(n.type==='effect'){if(n.effect==='hide'&&!hideApplies(n,read))continue;if(!read.acceptEffect||read.acceptEffect(n)){proposals.push({node:n,priority:p});spend();}continue;}
       for(const e of b.edges)if(e.from===n.id&&e.port===port&&(!read.acceptEdge||read.acceptEdge(n,e))&&(n.type!=='function'||!n.routeChoice||n.routeChoice===e.to||n.ability==='place'&&!b.nodes.some(x=>x.id===e.to&&x.type==='object'&&x.kind==='block'))){const eventPath=eventPaths.has(n.id)||n.type==='trigger'||n.type==='function'&&n.ability!=='place',target=b.nodes.find(x=>x.id===e.to);if(eventPath&&target?.type==='object'&&['item','player'].includes(target.kind)){proposals.push({node:{id:'stage:'+target.id,type:'effect',effect:'object_stage',target:target.kind==='player'?'actor':'self',name:target.name,_stageInternal:true,stageGroup:stageGroups.get(target.id),stageNode:target.id},priority:p});spend();if(!purePaths.has(n.id)||['trigger','function'].includes(n.type))continue;}if(eventPath)eventPaths.add(e.to);if(purePaths.has(n.id)&&!['trigger','function'].includes(n.type))purePaths.add(e.to);const previous=arrivals.get(e.to);if(previous===undefined||p>previous)quotaArrivals.set(e.to,new Map(limits));else if(p===previous){const joined=quotaArrivals.get(e.to)||new Map();for(const [key,value] of limits)joined.set(key,value);quotaArrivals.set(e.to,joined);}if(n.type==='object')push(e.to,p,n.id);else for(const [owner,priority] of owners)push(e.to,['check','range'].includes(n.type)?p:priority,owner);}
     }
     const {chosen,blocked}=resolveOutputProposals(proposals,read);
@@ -511,7 +504,7 @@ const RFGraph=(()=>{
   // Distinct event names alone cannot prove those particular branches exclusive.
   function eventsOverlap(a,b){return !a||!b||a===b||a==='use'&&['use_air','eat','potion_drink'].includes(b)||b==='use'&&['use_air','eat','potion_drink'].includes(a);}
   function conflicts(b){const independent=components.split(b);if(independent.length>1)return independent.flatMap(part=>conflicts(part));const randomIssue=randomFlowIssue(b);if(randomIssue)return [{kind:'error',message:randomIssue}];const screenIssue=screen.issue(executable(b));if(screenIssue)return [{kind:'error',message:screenIssue}];b=executable(b);try{b=worldProgram(b);}catch(error){return [{kind:'error',message:error.message}];}const {effects,uncertain}=paths(b),issues=triggerChainIssues(b);const ns=b.nodes.filter(n=>n.type==='effect').flatMap(node=>worldProposals({node,priority:0}).map(p=>p.node));
-    const pending=sustainedError(b);if(pending&&!issues.some(issue=>issue.message===pending))issues.push({kind:'error',a:b.nodes.find(n=>n.type==='trigger'&&n.event==='sustain')?.id,message:pending+'；草稿仍可保存和修改，修正后再发布'});
+    const displayIssue=playerDisplayIssue(b),pending=displayIssue?.message||sustainedError(b);if(pending&&!issues.some(issue=>issue.message===pending))issues.push(displayIssue||{kind:'error',a:b.nodes.find(n=>n.type==='trigger'&&n.event==='sustain')?.id,message:pending+'；草稿仍可保存和修改，修正后再发布'});
     for(let i=0;i<ns.length;i++)for(let j=i+1;j<ns.length;j++){const a=ns[i],z=ns[j];const alias=a.target!==z.target&&['target','observer','actor'].includes(a.target)&&['target','observer','actor'].includes(z.target);if((alias?channel(a).slice(a.target.length)!==channel(z).slice(z.target.length):channel(a)!==channel(z))||same(a,z)||nativeAttributes.additiveGroup([a,z]))continue;let finding=null;
       for(const pa of effects.get(a.id)||[])for(const pz of effects.get(z.id)||[]){const persistentDisplay=playerDisplayNode(a)&&playerDisplayNode(z)&&pa.event!==pz.event;if(!eventsOverlap(pa.event,pz.event)&&!persistentDisplay)continue;const can=possible([...pa.terms,...pz.terms]);if(can==='no'&&!pa.unknown&&!pz.unknown)continue;const unknown=can==='unknown'||pa.unknown||pz.unknown||alias||persistentDisplay||pa.event&&pz.event&&pa.event!==pz.event;const tie=pa.priority===pz.priority,scopeOnly=sameDisplayResult(a,z);const item={a:a.id,b:z.id,kind:scopeOnly||unknown?'possible':tie?'error':'resolved',message:scopeOnly?'显示范围／遮挡设置不同；先筛选当前可见效果，同级实际显示一致时合并，请用模拟核对':unknown?'可能同时生效，含事件重叠、变量比较或复杂分支，请用模拟核对':tie?'同优先级争用同一属性；同时生效时暂停这项效果':`可能同时生效；优先级 ${Math.max(pa.priority,pz.priority)} 的效果优先`};if(!finding||item.kind==='error')finding=item;
       }if(finding)issues.push(finding);
@@ -525,24 +518,13 @@ const RFGraph=(()=>{
     for(const n of b.nodes)if(!reachable.has(n.id))issues.push({a:n.id,kind:'orphan',message:`「${n.name}」尚未连到流程起点，不会执行`});
     return issues;
   }
-  function copy(b,ids){const wanted=new Set(ids);for(let changed=true;changed;){changed=false;for(const n of b.nodes)if(!wanted.has(n.id)&&(n.parentId||n.effectHostId)&&wanted.has(n.parentId||n.effectHostId)){wanted.add(n.id);changed=true;}}return {format:'reality-cards',version:1,nodes:b.nodes.filter(n=>wanted.has(n.id)).map(n=>{const out=JSON.parse(JSON.stringify(n));if(n.id===(b.primaryEntryId||b.nodes.find(x=>x.type==='object'&&!b.edges.some(e=>e.to===x.id))?.id)&&b.values)out.values={...JSON.parse(JSON.stringify(b.values)),...(out.values||{})};if(n.type==='object'&&n.kind==='entity'){const owner=b.nodes.find(x=>x.type==='object'&&x.kind==='entity'&&(x.groupId||x.id)===(n.groupId||n.id)&&x.entry!==false)||n;if(owner.sharedBody)out.sharedBody=JSON.parse(JSON.stringify(owner.sharedBody));}if(out.parentId&&!wanted.has(out.parentId))delete out.parentId;if(out.effectHostId&&!wanted.has(out.effectHostId))delete out.effectHostId;return out;}),edges:b.edges.filter(e=>wanted.has(e.from)&&wanted.has(e.to)).map(e=>({...e}))};}
-  function paste(b,data,uid,defs,boards=[]){
-    if(data?.format!=='reality-cards'||data.version!==1||!Array.isArray(data.nodes)||!data.nodes.length||!Array.isArray(data.edges))throw Error('不是有效的卡片内容');
-    const included=new Set(data.nodes.map(n=>n.mounts?.budget?.id).filter(Boolean));
-    const bound=[...budgetReferences(b,boards),...b.nodes.map(n=>n.mounts?.budget).filter(v=>v?.enabled).map(v=>({id:'timer:'+v.id,domain:v.value.scope==='player'?'player':globalCombination(b)?'world':'item'}))].filter(v=>!included.has(v.id.slice(6)));
-    validateDraft({id:'clipboard',name:'clipboard',camera:{x:0,y:0,zoom:1},nodes:data.nodes,edges:data.edges},[...defs,...bound]);
-    const map=new Map(data.nodes.map(n=>[n.id,uid()])),groupMap=new Map(data.nodes.filter(n=>n.groupId).map(n=>[n.groupId,uid()]));
-    const nodes=data.nodes.map(n=>({...JSON.parse(JSON.stringify(n)),id:map.get(n.id),...(n.parentId?{parentId:map.get(n.parentId)||null}:{}),...(n.effectHostId?{effectHostId:map.get(n.effectHostId)}:{}),...(n.groupId?{groupId:groupMap.get(n.groupId)}:{}),...(n.routeChoice?{routeChoice:map.get(n.routeChoice)||null}:{}),x:n.x+40,y:n.y+40})),edges=data.edges.map(e=>({...e,id:uid(),from:map.get(e.from),to:map.get(e.to)}));
-    quota.remap(nodes,map,b);
-    const timerMap=new Map();for(const n of nodes)if(n.mounts?.budget){const old=n.mounts.budget.id,fresh='reality:timer_'+uid().replace(/[^a-z0-9_]/gi,'').toLowerCase();timerMap.set('timer:'+old,'timer:'+fresh);n.mounts.budget.id=fresh;}
-    const remapTimerRefs=value=>{if(!value||typeof value!=='object')return;for(const [key,v] of Object.entries(value)){if(typeof v==='string'&&timerMap.has(v))value[key]=timerMap.get(v);else remapTimerRefs(v);}};for(const n of nodes)remapTimerRefs(n);
-    validateDraft({...b,nodes:[...b.nodes,...nodes],edges:[...b.edges,...edges]},defs,boards);return {nodes,edges};
-  }
   const {validInputKey,inputKeyMatches,combinationConfig,globalCombination,directPeriodicContext,functionOutletContext,functionOutletError,functionEvent,potionFlow,periodicCombinationContext,combinationTickDue,combinationTickSampled,periodicUsesRoles,periodicCombinationError,combinationStep,normalizeStaged,sequenceInput,stagedCandidate,stagedCombinationStep,combinationEvents}=(typeof RFGraphEvents!=='undefined'?RFGraphEvents:require('../triggers/events.cjs'))({componentFor:components.forNode,sequencePlans:(...args)=>sequencePlans(...args),paths:(...args)=>paths(...args),scriptFlowError:(...args)=>scriptFlowError(...args)});
 
-  const {playerInventoryApplies,playerInventoryError,inventoryStructureError,inventorySelectionError,inventorySignature,evaluatePlayerInventory}=(typeof RFGraphPlayerInventory!=='undefined'?RFGraphPlayerInventory:require('../player/player-inventory.cjs'))({check,topology,inRegion,playerMatches});const {playerBehaviorApplies,behaviorTargetsError,behaviorTargetDecision,playerBehaviorError,evaluatePlayerBehavior,playerSkinConfigured,playerSkinPropsError,playerDisplayApplies,playerDisplayMountsError,playerDisplayNode,playerDisplayParts,playerDisplayMode,playerTriggerPathIssue,playerDisplayError,purePlayerDisplayError,sustainedError}=(typeof RFGraphPlayerRules!=='undefined'?RFGraphPlayerRules:require('../player/player-rules.cjs'))({validPlayerId,playerMatches,playerInventoryApplies,playerInventoryError,check,topology:(...args)=>topology(...args),inRegion,validate:(...args)=>validate(...args),scriptFlowError:(...args)=>scriptFlowError(...args),periodicCombinationError:(...args)=>periodicCombinationError(...args),triggerChainIssues:(...args)=>triggerChainIssues(...args)});
+  const {playerInventoryApplies,playerInventoryError,playerInventoryIssue,inventoryStructureError,inventorySelectionError,inventorySignature,evaluatePlayerInventory}=(typeof RFGraphPlayerInventory!=='undefined'?RFGraphPlayerInventory:require('../player/player-inventory.cjs'))({check,topology,inRegion,playerMatches});const {playerBehaviorApplies,behaviorTargetsError,behaviorTargetDecision,playerBehaviorError,playerBehaviorIssue,evaluatePlayerBehavior,playerSkinConfigured,playerSkinPropsError,playerDisplayApplies,playerDisplayMountsError,playerDisplayNode,playerDisplayParts,playerDisplayMode,playerTriggerPathIssue,playerDisplayError,playerDisplayIssue,purePlayerDisplayError,sustainedError}=(typeof RFGraphPlayerRules!=='undefined'?RFGraphPlayerRules:require('../player/player-rules.cjs'))({validPlayerId,playerMatches,playerInventoryApplies,playerInventoryError,check,topology:(...args)=>topology(...args),inRegion,validate:(...args)=>validate(...args),scriptFlowError:(...args)=>scriptFlowError(...args),periodicCombinationError:(...args)=>periodicCombinationError(...args),triggerChainIssues:(...args)=>triggerChainIssues(...args)});
   const eachIssue=fn=>(b,...args)=>components.split(b).map(p=>{const error=fn(p,...args);return error&&p!==b&&!p.nodes.some(n=>n.type==='object')?'卡片没有相连入口：'+error:error;}).find(Boolean)||null;
   const eachIssues=fn=>(b,...args)=>components.split(b).flatMap(p=>fn(p,...args));
-  return {validInputKey,inputKeyMatches,randomReader:random.reader,executable,behaviorActions,worldOutput,worldProgram,worldAction,worldChanges,functionEvent,potionFlow,budgetReferences,combinationEvents,combinationConfig,combinationStep,combinationTickDue,combinationTickSampled,globalCombination,directPeriodicContext,functionOutletContext,functionOutletError,periodicCombinationContext,periodicCombinationError,regionError,inRegion,validate,validateDraft,compare,check,edgeError,evaluate,resolveScripts,objectGroups,placementStarts,conflicts,copy,paste,possible,topology,types,playerInventoryApplies,playerInventoryError,inventorySelectionError,inventorySignature,playerBehaviorApplies,playerBehaviorError,playerDisplayApplies,playerDisplayError,playerDisplayParts,playerDisplayMode,playerTriggerPathIssue,playerDisplayNode,triggerChainIssues:eachIssues(triggerChainIssues),sequencePlans,scriptFlowError:eachIssue(scriptFlowError),components:components.split,componentFor:components.forNode,componentEntry:components.entry,playerInventoryError:eachIssue(playerInventoryError),playerBehaviorError:eachIssue(playerBehaviorError),playerDisplayError:eachIssue(playerDisplayError),playerTriggerPathIssue:eachIssue(playerTriggerPathIssue),periodicCombinationError:eachIssue(periodicCombinationError),playerDisplayMode:(b,n)=>playerDisplayMode(components.forNode(b,n),n)};
+  const clipboard = typeof RFBoardClipboard !== 'undefined' ? RFBoardClipboard : require('./board-clipboard.cjs');
+  const {copy, paste} = clipboard.create({budgetReferences, globalCombination, validateDraft, quota});
+  return {playerInventoryIssue,playerBehaviorIssue,playerDisplayIssue,validInputKey,inputKeyMatches,randomReader:random.reader,executable,behaviorActions,worldOutput,worldProgram,worldAction,worldChanges,functionEvent,potionFlow,budgetReferences,combinationEvents,combinationConfig,combinationStep,combinationTickDue,combinationTickSampled,globalCombination,directPeriodicContext,functionOutletContext,functionOutletError,periodicCombinationContext,periodicCombinationError,regionError,inRegion,validate,validateDraft,compare,check,edgeError,evaluate,resolveScripts,objectGroups,placementStarts,conflicts,copy,paste,possible,topology,types,playerInventoryApplies,playerInventoryError,inventorySelectionError,inventorySignature,playerBehaviorApplies,playerBehaviorError,playerDisplayApplies,playerDisplayError,playerDisplayParts,playerDisplayMode,playerTriggerPathIssue,playerDisplayNode,triggerChainIssues:eachIssues(triggerChainIssues),sequencePlans,scriptFlowError:eachIssue(scriptFlowError),components:components.split,componentFor:components.forNode,componentEntry:components.entry,playerInventoryError:eachIssue(playerInventoryError),playerBehaviorError:eachIssue(playerBehaviorError),playerDisplayError:eachIssue(playerDisplayError),playerTriggerPathIssue:eachIssue(playerTriggerPathIssue),periodicCombinationError:eachIssue(periodicCombinationError),playerDisplayMode:(b,n)=>playerDisplayMode(components.forNode(b,n),n)};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=RFGraph;

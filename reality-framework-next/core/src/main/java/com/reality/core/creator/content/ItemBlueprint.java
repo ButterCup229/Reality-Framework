@@ -19,13 +19,15 @@ import java.util.*;
 
 /** A reusable ITEM definition. Appearance is not the physical item's behavior. */
 public record ItemBlueprint(UUID id, String name, String appearance, String description, Capabilities capabilities,
-                            List<ItemState> states,Map<String,Double> initialValues,Map<UUID,Position> layout,CanvasItemProgram canvas,List<CanvasEventProgram> events,Map<UUID,BlockBlueprint> placements,CanvasItemProgram ground,Map<UUID,CanvasTimeBudgetBinding> timeBudgets) {
+                            List<ItemState> states,Map<String,Double> initialValues,Map<UUID,Position> layout,CanvasItemProgram canvas,List<CanvasEventProgram> events,Map<UUID,BlockBlueprint> placements,CanvasItemProgram ground,Map<UUID,CanvasTimeBudgetBinding> timeBudgets,Map<UUID,com.reality.core.creator.trigger.CanvasItemArea> proximity) {
     public enum Form { HELD, GROUND }
+    public ItemBlueprint(UUID id,String name,String appearance,String description,Capabilities capabilities,List<ItemState> states,Map<String,Double> initialValues,Map<UUID,Position> layout,CanvasItemProgram canvas,List<CanvasEventProgram> events,Map<UUID,BlockBlueprint> placements,CanvasItemProgram ground,Map<UUID,CanvasTimeBudgetBinding> timeBudgets){this(id,name,appearance,description,capabilities,states,initialValues,layout,canvas,events,placements,ground,timeBudgets,null);}
+    public Map<UUID,com.reality.core.creator.trigger.CanvasItemArea> areas(){return proximity==null?Map.of():proximity;}
     public ItemBlueprint(UUID id,String name,String appearance,String description,Capabilities capabilities,List<ItemState> states,Map<String,Double> initialValues,Map<UUID,Position> layout,CanvasItemProgram canvas,List<CanvasEventProgram> events,Map<UUID,BlockBlueprint> placements,CanvasItemProgram ground){this(id,name,appearance,description,capabilities,states,initialValues,layout,canvas,events,placements,ground,null);}
     /** Gson serializes record accessors. Keep the actual nullable component untouched and use
      * a separate convenience method, so old immutable JSON/hash records omit the new field. */
     public Map<UUID,CanvasTimeBudgetBinding> budgets(){return timeBudgets==null?Map.of():timeBudgets;}
-    @Override public String toString(){return "ItemBlueprint[id="+id+", name="+name+", appearance="+appearance+", description="+description+", capabilities="+capabilities+", states="+states+", initialValues="+initialValues+", layout="+layout+", canvas="+canvas+", events="+events+", placements="+placements+", ground="+ground+(timeBudgets==null?"":", timeBudgets="+timeBudgets)+"]";}
+    @Override public String toString(){return "ItemBlueprint[id="+id+", name="+name+", appearance="+appearance+", description="+description+", capabilities="+capabilities+", states="+states+", initialValues="+initialValues+", layout="+layout+", canvas="+canvas+", events="+events+", placements="+placements+", ground="+ground+(timeBudgets==null?"":", timeBudgets="+timeBudgets)+(proximity==null?"":", proximity="+proximity)+"]";}
     public ItemBlueprint(UUID id,String name,String appearance,String description,Capabilities capabilities,List<ItemState> states,Map<String,Double> initialValues,Map<UUID,Position> layout,CanvasItemProgram canvas,List<CanvasEventProgram> events,Map<UUID,BlockBlueprint> placements){this(id,name,appearance,description,capabilities,states,initialValues,layout,canvas,events,placements,null);}
     public ItemBlueprint(UUID id,String name,String appearance,String description,Capabilities capabilities,List<ItemState> states,Map<String,Double> initialValues,Map<UUID,Position> layout,CanvasItemProgram canvas,List<CanvasEventProgram> events){this(id,name,appearance,description,capabilities,states,initialValues,layout,canvas,events,Map.of());}
     public ItemBlueprint(UUID id,String name,String appearance,String description,Capabilities capabilities,List<ItemState> states,Map<String,Double> initialValues,Map<UUID,Position> layout,CanvasItemProgram canvas){this(id,name,appearance,description,capabilities,states,initialValues,layout,canvas,List.of());}
@@ -34,6 +36,8 @@ public record ItemBlueprint(UUID id, String name, String appearance, String desc
     public ItemBlueprint(UUID id,String name,String appearance,String description,Capabilities capabilities,List<ItemState> states,Map<String,Double> initialValues){this(id,name,appearance,description,capabilities,states,initialValues,Map.of());}
     public ItemBlueprint(UUID id,String name,String appearance,String description,Capabilities capabilities){this(id,name,appearance,description,capabilities,List.of(),Map.of());}
     public ItemBlueprint {
+        proximity=proximity==null||proximity.isEmpty()?null:Map.copyOf(proximity);
+        var areaInputs=proximity==null?Map.<UUID,com.reality.core.creator.trigger.CanvasItemArea>of():proximity;
         timeBudgets=timeBudgets==null||timeBudgets.isEmpty()?null:Map.copyOf(timeBudgets);
         var budgets=timeBudgets;
         placements=placements==null?Map.of():Map.copyOf(placements);
@@ -56,7 +60,8 @@ public record ItemBlueprint(UUID id, String name, String appearance, String desc
                 if(ground!=null&&ground.nodes().stream().anyMatch(n->n.id().equals(p.owner())))throw new IllegalArgumentException("地面物品没有实际持有人，计时动作请配置在手持流程");
             }
         }
-        events.forEach(CanvasEventProgram::validateItemRoles);
+        for(var entry:areaInputs.entrySet()){var event=events.stream().filter(p->entry.getKey().equals(p.id())).findFirst().orElseThrow(()->new IllegalArgumentException("物品范围来源已失效"));entry.getValue().validate(event);}
+        events.stream().filter(p->p.id()==null||!areaInputs.containsKey(p.id())).forEach(CanvasEventProgram::validateItemRoles);
         for(var e:events)if(e.changeWatch()!=null){
             var refs=new ArrayList<>(e.references());refs.addAll(e.changeWatch().references());
             if(refs.stream().anyMatch(r->r.source()==com.reality.core.variable.VariableDomain.BLOCK||r.source()==com.reality.core.variable.VariableDomain.ENTITY&&(r.role()!=StudioDataInput.Role.TARGET||!e.potionInputs())||r.role()==StudioDataInput.Role.TARGET&&!e.potionInputs())||!e.potionInputs()&&e.nodes().stream().anyMatch(n->n.effect()!=null&&n.effect().role()==StudioDataInput.Role.TARGET))throw new IllegalArgumentException("普通物品数值改变没有命中目标；药剂仅可沿真实命中过的原目标继续流程");
@@ -106,37 +111,35 @@ public record ItemBlueprint(UUID id, String name, String appearance, String desc
         for(var state:states)if(state.enabled()&&state.condition().evaluate(context,trace)==StudioCondition.Verdict.YES){
             var food=switch(state.foodMode()){case INHERIT->capabilities.food();case DISABLED->null;case OVERRIDE->state.food();};
             return new Resolved(state.id(),state.name(),state.displayName()==null?name:state.displayName(),
-                    state.appearance()==null?appearance:state.appearance(),state.description()==null?description:state.description(),new Capabilities(food,capabilities.attackDamage(),capabilities.durability(),capabilities.actions(),capabilities.equipment(),capabilities.potion(),capabilities.peek(),capabilities.book(),capabilities.visuals()),trace);
+                    state.appearance()==null?appearance:state.appearance(),state.description()==null?description:state.description(),new Capabilities(food,capabilities.attackDamage(),capabilities.durability(),capabilities.actions(),capabilities.equipment(),capabilities.potion(),capabilities.peek(),capabilities.book(),capabilities.visuals(),capabilities.maxStackSize()),trace);
         }
         return new Resolved(null,"默认状态",name,appearance,description,capabilities,trace);
     }
 
     /** Physical content boundary. Global rules reuse the graph container, not the item runtime. */
     public void validatePhysicalItem(){
+        if (canvas != null && canvas.nodes().stream().filter(n -> n.object()).anyMatch(n -> n.capabilities().maxStackSize() != null && n.capabilities().stackLimit() != capabilities.stackLimit()))
+            throw new IllegalArgumentException("同一物品的堆叠数量由入口对象决定，后续状态不能设置不同上限");
+        if (ground != null && ground.nodes().stream().filter(n -> n.object()).anyMatch(n -> n.capabilities().maxStackSize() != null && n.capabilities().stackLimit() != capabilities.stackLimit()))
+            throw new IllegalArgumentException("地面与手持状态必须共用同一堆叠数量");
+        if (requiresIndividual() && capabilities.maxStackSize() != null && capabilities.stackLimit() > 1)
+            throw new IllegalArgumentException("独立数值、耐久、装备或可编辑书籍需要单件保存，堆叠数量只能为 1");
         for(var p:events){
+            if(p.id()!=null&&areas().containsKey(p.id())){areas().get(p.id()).validate(p);continue;}
             if(ground!=null&&ground.nodes().stream().anyMatch(n->n.id().equals(p.owner())))CanvasPhysicalScripts.ground(p);else CanvasPhysicalScripts.item(p);
             if(p.nodes().stream().anyMatch(n->n.effect()!=null&&n.effect().worldAction()!=null))throw new IllegalArgumentException("世界设置子卡请在世界规则画板使用");
-            if(p.nodes().stream().anyMatch(n->n.effect()!=null&&(n.effect().displayAction()!=null||n.effect().behaviorAction()!=null)))throw new IllegalArgumentException("事件玩家显示／行为只用于玩家规则，不可夹带在物品内");
+            // A consumed item can leave a timed permission lease, owned by this content application.
+            for(var n:p.nodes())if(n.effect()!=null&&(n.effect().behaviorAction()!=null||n.effect().displayAction()!=null||n.effect().inventoryAction()!=null)){
+                var effect=n.effect();
+                var source=effect.behaviorAction()!=null?effect.behaviorAction().rule():effect.displayAction()!=null?effect.displayAction().rule():effect.inventoryAction().source();
+                var card=effect.behaviorAction()!=null?effect.behaviorAction().card():effect.displayAction()!=null?effect.displayAction().card():effect.inventoryAction().card();
+                if(!id.equals(source)||!Objects.equals(effect.sourceId(),card))
+                    throw new IllegalArgumentException("物品行为输出必须属于本物品及原效果子卡");
+                if(ground!=null&&ground.nodes().stream().anyMatch(g->g.id().equals(p.owner())))
+                    throw new IllegalArgumentException("地面物品没有食用或操作玩家，不能给予玩家行为限制");
+            }
             if(Set.of(com.reality.core.event.EventType.DAY_CHANGED,com.reality.core.event.EventType.PLAYER_JOIN,com.reality.core.event.EventType.PLAYER_LEAVE,com.reality.core.event.EventType.ON_ENTER_DIMENSION,com.reality.core.event.EventType.ON_LEAVE_DIMENSION,com.reality.core.event.EventType.WORLD_LOAD,com.reality.core.event.EventType.WEATHER_CHANGED).stream().anyMatch(p::accepts))throw new IllegalArgumentException("全局生命周期事件不能作为物品事件发布");
-            var binding=p.id()==null?null:budgets().get(p.id());
-            if(!CanvasSequenceBudget.of(p).isEmpty()){
-                p.validateItemRoles();var refs=new ArrayList<>(p.references());
-                for(var n:p.nodes())if(n.effect()!=null&&n.effect().timingValue())refs.add(StudioDataInput.timer(n.effect().subject(),n.effect().variable()));
-                for(var ref:refs)if(ref.kind()==StudioDataInput.Kind.TIMER){
-                    var b=budgets().values().stream().filter(value->value.id().equals(ref.key())).findFirst().orElseThrow(()->new IllegalArgumentException("连续物品流程引用未绑定的储量"));
-                    boolean own=b.value().scope().equals("player")?ref.source()==com.reality.core.variable.VariableDomain.PLAYER&&Set.of(StudioDataInput.Role.DEFAULT,StudioDataInput.Role.ACTOR).contains(ref.subject().role()):ref.source()==com.reality.core.variable.VariableDomain.ITEM&&ref.subject().role()==StudioDataInput.Role.DEFAULT;
-                    if(!own)throw new IllegalArgumentException("物品步骤储量只能使用原发起者或本物品");
-                }
-                continue;
-            }
-            if(binding==null){p.validateItemTargets();continue;}
-            p.validateItemRoles();
-            var refs=new ArrayList<>(p.references());
-            for(var n:p.nodes())if(n.effect()!=null&&n.effect().timingValue())refs.add(StudioDataInput.timer(n.effect().subject(),n.effect().variable()));
-            for(var ref:refs)if(ref.kind()==StudioDataInput.Kind.TIMER){
-                boolean own=binding.value().scope().equals("player")?ref.source()==com.reality.core.variable.VariableDomain.PLAYER&&Set.of(StudioDataInput.Role.DEFAULT,StudioDataInput.Role.ACTOR).contains(ref.subject().role()):ref.source()==com.reality.core.variable.VariableDomain.ITEM&&ref.subject().role()==StudioDataInput.Role.DEFAULT;
-                if(!own||!ref.key().equals(binding.id()))throw new IllegalArgumentException("物品计时事件只能读写本入口的储量：个人选发起者，共用选本物品");
-            }
+            validateEventBudgets(p);
         }
         for(var form:Form.values())for(var ref:references(form))if(ref.kind()==StudioDataInput.Kind.TIMER){
             if(CanvasBudgetView.canvas(this,form)==null)throw new IllegalArgumentException("物品储量外观请使用对象卡画板");
@@ -147,8 +150,44 @@ public record ItemBlueprint(UUID id, String name, String appearance, String desc
     }
     public List<StudioDataInput> references(){return canvas!=null?canvas.references():states.stream().flatMap(s->s.condition().references().stream()).distinct().toList();}
     public List<StudioDataInput> references(Form form){return form==Form.GROUND&&ground!=null?ground.references():references();}
+    private void validateEventBudgets(CanvasEventProgram program) {
+        var binding = program.id() == null ? null : budgets().get(program.id());
+        boolean hasSequenceBudget = !CanvasSequenceBudget.of(program).isEmpty();
+        if (binding == null && !hasSequenceBudget) {
+            program.validateItemTargets();
+            return;
+        }
+
+        program.validateItemRoles();
+        var refs = new ArrayList<>(program.references());
+        for (var node : program.nodes()) {
+            var effect = node.effect();
+            if (effect != null && effect.timingValue()) refs.add(StudioDataInput.timer(effect.subject(), effect.variable()));
+        }
+        for (var ref : refs) {
+            if (ref.kind() != StudioDataInput.Kind.TIMER) continue;
+            if (hasSequenceBudget) {
+                var owner = budgets().values().stream().filter(value -> value.id().equals(ref.key())).findFirst()
+                        .orElseThrow(() -> new IllegalArgumentException("连续物品流程引用未绑定的储量"));
+                if (!ownsEventTimer(owner, ref)) throw new IllegalArgumentException("物品步骤储量只能使用原发起者或本物品");
+            } else if (!ownsEventTimer(binding, ref) || !ref.key().equals(binding.id())) {
+                throw new IllegalArgumentException("物品计时事件只能读写本入口的储量：个人选发起者，共用选本物品");
+            }
+        }
+    }
+
+    private static boolean ownsEventTimer(CanvasTimeBudgetBinding binding, StudioDataInput ref) {
+        if (binding.value().scope().equals("player")) {
+            return ref.source() == com.reality.core.variable.VariableDomain.PLAYER
+                    && Set.of(StudioDataInput.Role.DEFAULT, StudioDataInput.Role.ACTOR).contains(ref.subject().role());
+        }
+        return ref.source() == com.reality.core.variable.VariableDomain.ITEM
+                && ref.subject().role() == StudioDataInput.Role.DEFAULT;
+    }
+
     /** Ground forms have no holder. Never guess a player or execute a viewer-dependent branch. */
     public boolean automaticAllowed(CanvasEventProgram program,Form form){
+        if(program.id()!=null&&areas().containsKey(program.id()))return false;
         if(form==Form.HELD)return ground==null||ground.nodes().stream().noneMatch(n->n.id().equals(program.owner()));
         return ground!=null&&ground.nodes().stream().anyMatch(n->n.id().equals(program.owner()))
                 &&ground.references().stream().noneMatch(r->r.source()==com.reality.core.variable.VariableDomain.PLAYER)
@@ -162,6 +201,12 @@ public record ItemBlueprint(UUID id, String name, String appearance, String desc
     }
     private static boolean groundRegion(CanvasRegion region){return region.subject().equals("self")&&(!region.shape().equals("sphere")||Set.of("fixed","self").contains(region.origin()));}
 
+    /** Includes event-granted skins so catalogs and instance overlays share asset authorization/budgets. */
+    public Set<VisualAssetReference> eventVisualAssets(){
+        var assets=new LinkedHashSet<VisualAssetReference>();
+        for(var program:events)for(var node:program.nodes())if(node.effect()!=null&&node.effect().displayAction()!=null){var skin=node.effect().displayAction().display().skin();if(skin!=null&&skin.asset()!=null)assets.add(skin.asset());}
+        return Set.copyOf(assets);
+    }
     public List<StudioDataInput> visualReferences(){var result=new LinkedHashSet<StudioDataInput>(references());if(ground!=null)result.addAll(ground.references());for(var b:placements.values())result.addAll(b.canvas().references());return List.copyOf(result);}
 
     /** Definition-level requirement, shared by new-item creation and safe hot-update migration. */
@@ -173,16 +218,18 @@ public record ItemBlueprint(UUID id, String name, String appearance, String desc
 
     // Capability groups are independent of appearance and of each other. Null food means not attached.
     // Future groups must be versioned, not folded into a mutually exclusive legacy useType.
-    public record Capabilities(Food food,Double attackDamage,Durability durability,Set<String> actions,Equipment equipment,Potion potion,CanvasPeek peek,BookContent book,ItemVisuals visuals) {
+    public record Capabilities(Food food,Double attackDamage,Durability durability,Set<String> actions,Equipment equipment,Potion potion,CanvasPeek peek,BookContent book,ItemVisuals visuals,Integer maxStackSize) {
+        public Capabilities(Food food,Double attackDamage,Durability durability,Set<String> actions,Equipment equipment,Potion potion,CanvasPeek peek,BookContent book,ItemVisuals visuals){this(food,attackDamage,durability,actions,equipment,potion,peek,book,visuals,null);}
+        public int stackLimit(){return maxStackSize==null?64:maxStackSize;}
         public Capabilities(Food food,Double attackDamage,Durability durability,Set<String> actions,Equipment equipment,Potion potion,CanvasPeek peek,BookContent book){this(food,attackDamage,durability,actions,equipment,potion,peek,book,null);}
         public Capabilities(Food food,Double attackDamage,Durability durability,Set<String> actions,Equipment equipment,Potion potion,CanvasPeek peek){this(food,attackDamage,durability,actions,equipment,potion,peek,null);}
         public Capabilities(Food food,Double attackDamage,Durability durability,Set<String> actions,Equipment equipment,Potion potion){this(food,attackDamage,durability,actions,equipment,potion,null);}
         public Capabilities(Food food,Double attackDamage,Durability durability,Set<String> actions,Equipment equipment){this(food,attackDamage,durability,actions,equipment,null);}
         public Capabilities(Food food,Double attackDamage,Durability durability,Set<String> actions){this(food,attackDamage,durability,actions,null);}
         public Capabilities(Food food){this(food,null,null,Set.of());}
-        public Capabilities{actions=actions==null?Set.of():Set.copyOf(actions);if(attackDamage!=null&&!Float.isFinite(attackDamage.floatValue()))throw new IllegalArgumentException("攻击伤害超出游戏可表示范围");if(potion!=null&&food!=null)throw new IllegalArgumentException("食用与药剂占用同一个使用动作，请放在不同对象阶段");if(book!=null&&(food!=null||potion!=null||equipment!=null||actions.contains("use")||actions.contains("use_air")))throw new IllegalArgumentException("书籍右键与食用、药剂、装备或右键功能冲突，请放在不同对象阶段");}
+        public Capabilities{if(maxStackSize!=null&&maxStackSize<1)throw new IllegalArgumentException("堆叠数量需要正整数");actions=actions==null?Set.of():Set.copyOf(actions);if(attackDamage!=null&&!Float.isFinite(attackDamage.floatValue()))throw new IllegalArgumentException("攻击伤害超出游戏可表示范围");if(potion!=null&&food!=null)throw new IllegalArgumentException("食用与药剂占用同一个使用动作，请放在不同对象阶段");if(book!=null&&(food!=null||potion!=null||equipment!=null||actions.contains("use")||actions.contains("use_air")))throw new IllegalArgumentException("书籍右键与食用、药剂、装备或右键功能冲突，请放在不同对象阶段");}
         public static Capabilities empty() { return new Capabilities(null); }
-        public Capabilities withVisuals(ItemVisuals value){return new Capabilities(food,attackDamage,durability,actions,equipment,potion,peek,book,value);}
+        public Capabilities withVisuals(ItemVisuals value){return new Capabilities(food,attackDamage,durability,actions,equipment,potion,peek,book,value,maxStackSize);}
         public Set<VisualAssetReference> visualAssets(){return visuals==null?Set.of():visuals.assets();}
     }
     /** Values are authored raw; Minecraft's own attributes may apply their native effective limits. */
@@ -203,6 +250,13 @@ public record ItemBlueprint(UUID id, String name, String appearance, String desc
             if (!Float.isFinite(saturation)) throw new IllegalArgumentException("饱和度必须是可表示的有限小数");
             if (useTicks < 1) throw new IllegalArgumentException("食用耗时至少为 1 刻（0.05 秒）");
         }
+    }
+
+    /** Stable physical label from the entry object; no condition evaluation or gameplay activation. */
+    public ObjectText baseText() {
+        if (canvas != null && !canvas.nodes().isEmpty() && canvas.nodes().getFirst().text() != null)
+            return canvas.nodes().getFirst().text();
+        return new ObjectText(name, description);
     }
 
     public String eventKey() { return "reality:crafted/" + id; }

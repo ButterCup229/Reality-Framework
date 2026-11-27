@@ -4,7 +4,7 @@
   "package": "com.reality.neoforge.compat.mixin",
   "plugin": "com.reality.neoforge.compat.OptionalCompatMixinPlugin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["JadeBlockRequestMixin", "JadeEntityRequestMixin", "AdAstraFloodFillAllocationMixin", "AxiomSetBlockMixin", "AxiomSetBufferMixin", "AxiomReadMixin", "AxiomNonStructuralMixin"],
-  "client": ["YsmPlayerRenderMixin", "Ysm241PlayerRenderMixin"],
+  "mixins": ["SophisticatedInventoryPlacementMixin", "SophisticatedInventoryMessageMixin", "SophisticatedInventoryOpenMixin", "JadeBlockRequestMixin", "JadeEntityRequestMixin", "AdAstraFloodFillAllocationMixin", "AxiomSetBlockMixin", "AxiomSetBufferMixin", "AxiomReadMixin", "AxiomNonStructuralMixin"],
+  "client": ["YsmPlayerRenderMixin", "Ysm241PlayerRenderMixin", "SoundPhysicsFilterMixin"],
   "injectors": {"defaultRequire": 1}
 }

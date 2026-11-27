@@ -10,7 +10,10 @@
     cCommit(()=>{const child={id:uid()};(owner.draftChildren??=[]).push(child);owner.collapsed=false;owner.mountsCollapsed=false;owner.childrenCollapsed=false;cSelectedEdge=null;cSelected=new Set([owner.id]);cSkinEditing=null;cTriggerEditing=null;cConditionEditing=null;cEffectExpanded=null;cEffectEditorKey=cBoard().id+':'+owner.id;cDraftEditing={owner:owner.id,id:child.id};cSelectedSubcard={owner:owner.id,kind:'draft',id:child.id};});
   }
   function cDraftChoices(owner){
-    if(owner.type==='check')return Object.entries(cSources).map(([source,title])=>({title,items:cRefs(source).map(v=>['condition:'+source+':'+v.id,v.name||v.id])}));
+    // Pick the definition once; the condition's source field selects whose value
+    // to read afterwards. Enumerating actor/target/observer here repeats player
+    // definitions, and a searchable select does not display optgroup headings.
+    if(owner.type==='check')return Object.entries(domains).map(([domain,title])=>({title,items:model.variables.filter(v=>v.domain===domain).map(v=>['condition:'+RFProject.source(v.domain)+':'+v.id,title+' · '+(v.name||v.id)])}));
     if(owner.type==='object'){
       const used=new Set(cMountChildren(owner.id).map(n=>n.ability));
       return [...(owner.kind==='player'?[{title:'外观',items:[['skin','皮肤',cHasSkinCard(owner)]]}]:[]),...cMountPresets.map(group=>({title:group.title,items:group.items.filter(item=>item[3].includes(owner.kind)).map(([id,title])=>[id,title,used.has(id)])}))];
@@ -20,8 +23,8 @@
       return [{title:'触发事件',items:allowed?choices.map(event=>['event:'+event,cTriggerEventLabel(owner,event),owner.eventMode!=='ordered'&&events.includes(event)]):[]},{title:'附加要求',items:[['range','范围'],['window','每日时段'],['timer','触发后等待'],['budget','计时储量'],['once','次数限制'],['restore','恢复次数']].map(([id,title])=>['mount:'+id,title,!!owner.mounts?.[id]&&id!=='range'&&!(id==='timer'&&cMergedTriggerClock(owner))])}];
     }
     const family=RFEffectGroups.family(owner);
-    if(family==='media')return [{title:'视听子卡',items:[['effect:audio','音频'],['effect:bgm','背景音乐 BGM'],['effect:video','视频'],['effect:image','图片'],['effect:media_control','播放控制 · 暂停／继续／停止'],['effect:voice','语音控制 · Simple Voice Chat'],['screen:vignette','屏幕效果 · 暗角'],['screen:image','屏幕效果 · 透明图片覆盖']]}];
-    if(family==='behavior')return ['移动','物品','方块','实体'].map(group=>({title:group,items:Object.entries(RFGraph.behaviorActions.entries).filter(([,d])=>d.group===group).map(([id,d])=>['behavior:'+id,d.label])}));
+    if(family==='media')return [{title:'视听子卡',items:[['effect:audio','音频'],['effect:bgm','背景音乐 BGM'],['effect:video','视频'],['effect:animation','动画'],['effect:scene_entry','场景演出'],['effect:image','图片'],['effect:media_control','播放控制 · 暂停／继续／停止'],['effect:voice','语音控制 · Simple Voice Chat'],['screen:filter','屏幕效果 · 滤镜'],['screen:vignette','屏幕效果 · 暗角'],['screen:image','屏幕效果 · 透明图片覆盖']]}];
+    if(family==='behavior')return ['移动','物品','方块','实体','生存'].map(group=>({title:group,items:Object.entries(RFGraph.behaviorActions.entries).filter(([,d])=>d.group===group).map(([id,d])=>['behavior:'+id,d.label])}));
     if(family==='status')return [{title:'Buff 子卡',items:[['effect:status','原版 Buff'],['effect:native_value','数值修改'],['effect:attribute','属性修改']]}];
     return [{title:cGroupTitle(owner),items:family==='numbers'?[['effect:add','增减数值'],['effect:set','设置数值']]:[['effect:'+owner.effect,cEffects[owner.effect]||'效果']]}];
   }

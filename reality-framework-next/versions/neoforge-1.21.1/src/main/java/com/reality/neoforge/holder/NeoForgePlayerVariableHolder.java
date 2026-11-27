@@ -18,17 +18,39 @@ import java.util.OptionalDouble;
  * It deliberately does not keep a second map: values therefore retain T02
  * clamping, network synchronisation and world-data persistence.
  */
-final class NeoForgePlayerVariableHolder implements com.reality.common.creator.content.ObjectStageTarget,com.reality.common.creator.trigger.TriggerQuotaTarget, com.reality.common.creator.media.PlayerMediaTarget, VariableHolder, com.reality.common.creator.effect.NativeAttributeTarget, com.reality.common.creator.effect.NativeStatusTarget,com.reality.common.creator.player.PlayerDisplayTarget,com.reality.common.creator.player.PlayerBehaviorTarget {
+final class NeoForgePlayerVariableHolder implements com.reality.common.creator.effect.PlayerRotationTarget, com.reality.common.creator.content.ObjectStageTarget,com.reality.common.creator.trigger.TriggerQuotaTarget, com.reality.common.creator.media.PlayerMediaTarget, VariableHolder, com.reality.common.creator.effect.NativeAttributeTarget, com.reality.common.creator.effect.NativeStatusTarget,com.reality.common.creator.player.PlayerDisplayTarget,com.reality.common.creator.player.PlayerBehaviorTarget, com.reality.common.creator.player.PlayerInventoryTarget {
     @Override public java.util.UUID objectStage(java.util.UUID flow){return ObjectStageData.get(player.getPersistentData(),flow);}
     @Override public void objectStage(java.util.UUID flow,java.util.UUID node){ObjectStageData.put(player.getPersistentData(),flow,node);}
     @Override public String playerName(){return player.getGameProfile().getName();}
     @Override public com.reality.common.creator.effect.ReversibleChange planMedia(java.util.List<com.reality.core.creator.trigger.CanvasEventProgram.Effect> effects,com.reality.core.holder.RuleEffectSource source){return com.reality.neoforge.creator.media.PlayerMediaEvents.plan(player,effects,source);}
+    @Override public com.reality.common.creator.effect.ReversibleChange planPlayerInventory(java.util.List<com.reality.core.creator.trigger.CanvasEventProgram.Effect> effects,com.reality.core.holder.RuleEffectSource source){return com.reality.neoforge.creator.player.PlayerInventoryEventSelection.plan(player,effects,source);}
     @Override public com.reality.common.creator.effect.ReversibleChange planPlayerBehaviors(java.util.List<com.reality.core.creator.trigger.CanvasEventProgram.Effect> effects){return com.reality.neoforge.creator.player.PlayerBehaviorTimedEvents.plan(player,effects);}
+    @Override public com.reality.common.creator.effect.ReversibleChange planPlayerBehaviors(java.util.List<com.reality.core.creator.trigger.CanvasEventProgram.Effect> effects,com.reality.core.holder.RuleEffectSource source){return com.reality.neoforge.creator.player.PlayerBehaviorTimedEvents.plan(player,effects,source);}
     @Override public com.reality.common.creator.effect.ReversibleChange planPlayerDisplays(java.util.List<com.reality.core.creator.trigger.CanvasEventProgram.Effect> effects){return com.reality.neoforge.creator.player.PlayerDisplayEvents.plan(player,effects);}
+    @Override public com.reality.common.creator.effect.ReversibleChange planPlayerDisplays(java.util.List<com.reality.core.creator.trigger.CanvasEventProgram.Effect> effects,com.reality.core.holder.RuleEffectSource source){return com.reality.neoforge.creator.player.PlayerDisplayEvents.plan(player,effects,source);}
     @Override public com.reality.common.creator.effect.ReversibleChange planNativeAttributes(java.util.List<com.reality.core.creator.effect.CanvasNativeAttributes.Action> actions){return NativeAttributeEffects.plan(player,actions);}
+    @Override public com.reality.common.creator.effect.ReversibleChange planNativeAttributes(java.util.List<com.reality.core.creator.effect.CanvasNativeAttributes.Action> actions,com.reality.core.holder.RuleEffectSource source){return NativeAttributeEffects.plan(player,actions,source);}
     @Override public Change planNativeStatus(java.util.List<com.reality.core.creator.trigger.CanvasEventProgram.NativeStatus> statuses){return NativeStatusEffects.plan(player,statuses);}
     @Override public Change planNativeStatus(java.util.List<com.reality.core.creator.trigger.CanvasEventProgram.NativeStatus> statuses,VariableHolder actor){return NativeStatusEffects.plan(player,statuses,NativeStatusEffects.source(actor));}
     @Override public Change planNativeStatus(java.util.List<com.reality.core.creator.trigger.CanvasEventProgram.NativeStatus> statuses,VariableHolder actor,com.reality.core.holder.RuleEffectSource source){return NativeStatusEffects.plan(player,statuses,NativeStatusEffects.source(actor),source);}
+    @Override
+    public com.reality.common.creator.effect.ReversibleChange planRotation(com.reality.core.creator.trigger.CanvasEventProgram.Rotation rotation) {
+        return new com.reality.common.creator.effect.ReversibleChange() {
+            private float oldYaw, oldPitch;
+            public void apply() {
+                oldYaw = player.getYRot();
+                oldPitch = player.getXRot();
+                rotate(rotation.yaw(), rotation.pitch());
+            }
+            public void restore() { rotate(oldYaw, oldPitch); }
+            private void rotate(float yaw, float pitch) {
+                player.connection.teleport(player.getX(), player.getY(), player.getZ(), yaw, pitch,
+                        java.util.EnumSet.of(net.minecraft.world.entity.RelativeMovement.X,
+                            net.minecraft.world.entity.RelativeMovement.Y, net.minecraft.world.entity.RelativeMovement.Z));
+            }
+        };
+    }
+
     net.minecraft.world.entity.Entity nativeEntity(){return player;}
     @Override public long gameTime(){return state().gameTime();}
     @Override public java.util.List<com.reality.core.holder.TemporaryModifier> modifiers(){return state().modifiers();}

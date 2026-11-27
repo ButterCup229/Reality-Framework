@@ -50,6 +50,27 @@ class ScreenEffectTest {
         var store=new ExternalRuleStore(folder);store.save(compiled.rule());assertEquals(store.catalog().rules(),new ExternalRuleStore(folder).catalog().rules());
         new MediaDraftStore(folder.resolve("media")).publish(List.of(first.mediaAction()),folder.resolve("assets"));
     }
+    @Test void filterCompilesAndRoundTripsWithNumericLeaseAndNoImageResource() {
+        var doc=document(false);
+        var output=node(board(doc),"out");
+        output.addProperty("screenType","filter");
+        output.addProperty("screenFilterColor","#a0b0c0");
+        output.addProperty("screenSaturation",1.4);
+        output.addProperty("mediaResource","unused-after-changing-type");
+        var program=ExternalPlayerRuleCompiler.compile(doc,"daily").rule().eventPrograms().getFirst();
+        var ctx=new ExternalCanvasCompilerTest.Context();
+        ctx.values.put("rule:score",10d);
+        var action=new CanvasSustainedState(program).sample(ctx,true,0).getFirst().mediaAction();
+        assertFalse(action.hasResource());
+        assertEquals(.1,action.screen().intensity());
+        assertEquals(0xa0b0c0,action.screen().color());
+        assertEquals(1.4,action.screen().saturation());
+        var codec=com.reality.common.creator.schema.CreatorJson.JSON;
+        assertEquals(action,codec.fromJson(codec.toJson(action),CanvasMediaAction.class));
+        assertFalse(codec.toJson(action(.5)).contains("saturation"));
+        output.addProperty("screenSaturation",2.1);
+        assertThrows(IllegalArgumentException.class,()->ExternalPlayerRuleCompiler.compile(doc,"daily"));
+    }
     @Test void timedRequiresActionAndContinuousCannotIgnoreAnActionGate(){
         var d=document(true);assertNotNull(ExternalPlayerRuleCompiler.compile(d,"daily").rule());
         node(board(d),"out").addProperty("screenMode","condition");assertThrows(IllegalArgumentException.class,()->ExternalPlayerRuleCompiler.compile(d,"daily"));

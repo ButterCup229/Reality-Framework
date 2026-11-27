@@ -53,6 +53,7 @@ public final class EntitySharedAbilityRuntime {
         var config = definition == null ? null : definition.sharedAbilities();
         if (config != null && config.attributes() != null || TOUCHED.contains(living))
             applyAttributes(living, config == null ? null : config.attributes());
+        if(living instanceof Mob controlled && config!=null && config.ai()!=null)NpcRouteGoal.capture(controlled,config.ai());
         if (living instanceof Mob mob && config != null && config.ai() != null && config.ai().controlsMovement()) {
             if (mob.getTarget() != null) mob.setTarget(null);
             if (mob.getBrain().checkMemory(MemoryModuleType.ATTACK_TARGET, MemoryStatus.REGISTERED))

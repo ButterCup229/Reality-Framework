@@ -2,6 +2,8 @@
 const RFGraphPlayerRules=dependencies=>{
   const behaviorActions=typeof RFBehaviorActions!=='undefined'?RFBehaviorActions:require('../workspace/behavior-actions.cjs');
   const {check,topology,inRegion,validate,scriptFlowError,periodicCombinationError,triggerChainIssues}=dependencies;
+  // Structured issues preserve the originating card through mixed player paths.
+  const issue=(message,node)=>({kind:'error',message,...(node?{a:node.id}:{})});
   const playerAbilities=['health','attack','player_attributes','player_mobility','player_survival'];
   const playerFields={health:['health'],attack:['damage'],player_attributes:['maxHealth','attackDamage','attackSpeed','armor','toughness','knockbackResistance','attackRange','blockRange','movementSpeed','miningSpeed'],player_mobility:['jumpStrength','stepHeight','gravity','safeFallDistance','fallDamageMultiplier','sneakingSpeed'],player_survival:['oxygenBonus','submergedMiningSpeed','waterMovementEfficiency','burningTime','explosionKnockbackResistance']};
   const expandedLimits={jumpStrength:32,stepHeight:10,safeFallDistance:1024,fallDamageMultiplier:100,sneakingSpeed:1,oxygenBonus:1024,submergedMiningSpeed:20,waterMovementEfficiency:1,burningTime:1024,explosionKnockbackResistance:1};
@@ -20,7 +22,7 @@ function playerFormsError(b){
   }
   return null;
 }
-function playerBehaviorApplies(b){return !playerForms(b)&&(b?.nodes||[]).some(n=>n.type==='effect'&&n.effect==='behavior'&&(b._playerPart!=='actual'||n.behaviorMode!=='timed'));}
+function playerBehaviorApplies(b){return (!(b?.nodes||[]).some(n=>n.type==='object')||(b?.nodes||[]).some(n=>n.type==='object'&&n.kind==='player'))&&!playerForms(b)&&(b?.nodes||[]).some(n=>n.type==='effect'&&n.effect==='behavior'&&(b._playerPart!=='actual'||n.behaviorMode!=='timed'));}
 
 function behaviorTargetsError(n,defs){
     if(n.behaviorTargets===undefined)return null;
@@ -43,26 +45,27 @@ function behaviorTargetDecision(n,read){
     return match(t.blacklist)?'deny':t.whitelist?.enabled?(match(t.whitelist)?'allow':'deny'):n.behaviorDecision;
   }
 
-function playerBehaviorError(b){
-    if(playerForms(b))return playerFormsError(b);
-    if(!playerBehaviorApplies(b))return null;if(!b._playerPart&&playerDisplayApplies(b))return playerDisplayError(b);
+function playerBehaviorError(b){return playerBehaviorIssue(b)?.message??null;}
+function playerBehaviorIssue(b){
+    if(playerForms(b)){const message=playerFormsError(b);return message?issue(message):null;}
+    if(!playerBehaviorApplies(b))return null;if(!b._playerPart&&playerDisplayApplies(b))return playerDisplayIssue(b);
     const nodes=b.nodes||[],edges=b.edges||[],roots=nodes.filter(n=>n.type==='object'),lookup=new Map(nodes.map(n=>[n.id,n]));
-    if(roots.length!==1||roots[0].kind!=='player')return '玩家行为需要唯一玩家主卡；检查实际操作玩家，不借观看者或历史目标';
+    if(roots.length!==1||roots[0].kind!=='player')return issue('玩家行为需要唯一玩家主卡；检查实际操作玩家，不借观看者或历史目标');
     const root=roots[0],props=root.props||{};
-    if((props.skinSource||'original')!=='original'||Object.keys(props).some(k=>!['skinSource','skinExcludeSelf','skinAvoidRepeat','skinFallback'].includes(k))||Object.keys(root.values||{}).length||Object.keys(b.values||{}).length||root.slots?.length)return '玩家行为主卡不改变外观、给予数值或配置库存';
-    if(nodes.length>256||edges.length>1024)return '玩家行为流程最多 256 张卡、1024 条连接';
+    if((props.skinSource||'original')!=='original'||Object.keys(props).some(k=>!['skinSource','skinExcludeSelf','skinAvoidRepeat','skinFallback'].includes(k))||Object.keys(root.values||{}).length||Object.keys(b.values||{}).length||root.slots?.length)return issue('玩家行为主卡不改变外观、给予数值或配置库存');
+    if(nodes.length>256||edges.length>1024)return issue('玩家行为流程最多 256 张卡、1024 条连接');
     for(const n of nodes){
-      if(n.effect==='behavior'){const targetError=behaviorTargetsError(n);if(targetError)return targetError;}
-      if(n.type==='effect'&&(n.effect!=='behavior'||!['actor','target'].includes(n.target)||!['condition',undefined].includes(n.behaviorMode)))return '行为流程只决定实际操作玩家的能力；显示与实际数值效果请保留独立流程';
-      if(n.type==='effect'&&(!behaviorActions.keys.includes(n.behaviorAction)||!['allow','deny'].includes(n.behaviorDecision)))return '请选择有效玩家行为与允许／禁止';
-      if(!['object','check','range','trigger','effect'].includes(n.type))return '玩家行为不能混用代码、功能或其它事件卡';
-      if(n.type==='trigger'&&(n.event!=='sustain'||n.events!==undefined||Object.keys(n.mounts||{}).length))return '按条件控制无需吃完等事件；事件之后限制一段时间，请在行为子卡选择“触发后计时”';
-      if(n.type==='check'&&n.playerId&&!['actor','target'].includes(n.playerIdSource||'actor'))return '玩家行为的 ID 锁定只检查实际操作玩家，不能使用观察者';
-      if(n.type==='check'&&(n.conditions||[]).some(c=>!['actor','target','world'].includes(c.source)||c.ref?.startsWith('timer:')||c.right!=='number'&&(!['actor','target','world'].includes(c.rightSource)||c.right?.startsWith('timer:'))))return '玩家行为只检查实际操作玩家与世界的普通数值';
-      if(n.type==='range'&&(!['actor','target'].includes(n.region?.subject)||n.region?.shape==='sphere'&&!['actor','target','fixed'].includes(n.region.origin)))return '玩家行为范围检查实际操作玩家的位置';
+      if(n.effect==='behavior'){const targetError=behaviorTargetsError(n);if(targetError)return issue(targetError,n);}
+      if(n.type==='effect'&&(n.effect!=='behavior'||!['actor','target'].includes(n.target)||!['condition',undefined].includes(n.behaviorMode)))return issue('行为流程只决定实际操作玩家的能力；显示与实际数值效果请保留独立流程',n);
+      if(n.type==='effect'&&(!behaviorActions.keys.includes(n.behaviorAction)||!['allow','deny'].includes(n.behaviorDecision)))return issue('请选择有效玩家行为与允许／禁止',n);
+      if(!['object','check','range','trigger','effect'].includes(n.type))return issue('玩家行为不能混用代码、功能或其它事件卡',n);
+      if(n.type==='trigger'&&(n.event!=='sustain'||n.events!==undefined||Object.keys(n.mounts||{}).length))return issue('按条件控制无需吃完等事件；事件之后限制一段时间，请在行为子卡选择“触发后计时”',n);
+      if(n.type==='check'&&n.playerId&&!['actor','target'].includes(n.playerIdSource||'actor'))return issue('玩家行为的 ID 锁定只检查实际操作玩家，不能使用观察者',n);
+      if(n.type==='check'&&(n.conditions||[]).some(c=>!['actor','target','world'].includes(c.source)||c.ref?.startsWith('timer:')||c.right!=='number'&&(!['actor','target','world'].includes(c.rightSource)||c.right?.startsWith('timer:'))))return issue('玩家行为只检查实际操作玩家与世界的普通数值',n);
+      if(n.type==='range'&&(!['actor','target'].includes(n.region?.subject)||n.region?.shape==='sphere'&&!['actor','target','fixed'].includes(n.region.origin)))return issue('玩家行为范围检查实际操作玩家的位置',n);
     }
-    const keys=new Set();for(const e of edges){const from=lookup.get(e.from),key=e.from+'/'+e.to+'/'+e.port;if(!from||!lookup.has(e.to)||e.mount||keys.has(key)||from.type==='effect'||!(['check','range'].includes(from.type)?['yes','no'].includes(e.port):e.port==='next'))return '玩家行为连线无效；效果卡是末端，检查使用满足／不满足出口';keys.add(key);}
-    const incoming=new Set(edges.map(e=>e.to));if(incoming.has(root.id)||nodes.some(n=>n!==root&&!incoming.has(n.id))||topology(b).cycle)return '玩家行为需要唯一相连且无循环的入口，请连接所有卡片';
+    const keys=new Set();for(const e of edges){const from=lookup.get(e.from),key=e.from+'/'+e.to+'/'+e.port;if(!from||!lookup.has(e.to)||e.mount||keys.has(key)||from.type==='effect'||!(['check','range'].includes(from.type)?['yes','no'].includes(e.port):e.port==='next'))return issue('玩家行为连线无效；效果卡是末端，检查使用满足／不满足出口');keys.add(key);}
+    const incoming=new Set(edges.map(e=>e.to));if(incoming.has(root.id)||nodes.some(n=>n!==root&&!incoming.has(n.id))||topology(b).cycle)return issue('玩家行为需要唯一相连且无循环的入口，请连接所有卡片');
     return null;
   }
 
@@ -95,7 +98,7 @@ function playerSkinPropsError(p){
   return p.skinSource==='fixed_player'&&(!p.skinPlayer||!dependencies.validPlayerId(p.skinPlayer)||!!p.textureAsset||!!p.skinModel)||p.skinSource!=='fixed_player'&&!!p.skinPlayer||!['original','online_random','fixed_player','custom','ysm'].includes(p.skinSource||'original')||Object.keys(p).some(k=>!['skinSource','skinPlayer','skinExcludeSelf','skinAvoidRepeat','skinFallback','textureAsset','skinModel','ysmModel','ysmTexture','modelAsset','rotationX','rotationY','rotationZ','visualScale'].includes(k))||p.modelAsset||['rotationX','rotationY','rotationZ'].some(k=>p[k]!==undefined&&Number(p[k])!==0)||p.visualScale!==undefined&&Number(p.visualScale)!==1||p.skinModel!==undefined&&!['wide','slim'].includes(p.skinModel)||p.skinSource==='custom'&&!p.textureAsset||p.skinSource==='online_random'&&!!p.textureAsset||(p.skinSource==='ysm'?(!name(p.ysmModel)||!name(p.ysmTexture??'default')||!!p.textureAsset||!!p.skinModel):!!p.ysmModel||!!p.ysmTexture);
 }
 
-function playerDisplayApplies(b){if(playerForms(b))return false;if((b?.nodes||[]).some(n=>n.type==='effect'&&n.effect==='behavior'&&n.behaviorMode==='timed'))return true;if(playerBehaviorApplies(b)&&(b?.nodes||[]).some(n=>n.type==='script'||n.type==='effect'&&n.effect!=='behavior'))return true;return (b?.nodes||[]).some(n=>n.type==='effect'&&(['glow','value'].includes(n.effect)||n.effect==='appearance'&&playerSkinConfigured(n))||n.type==='object'&&n.kind==='player'&&playerSkinConfigured(n.props));}
+function playerDisplayApplies(b){if((b?.nodes||[]).some(n=>n.type==='object')&&!(b?.nodes||[]).some(n=>n.type==='object'&&n.kind==='player')||playerForms(b))return false;if((b?.nodes||[]).some(n=>n.type==='object'&&n.kind==='player')&&(b?.nodes||[]).some(n=>n.type==='effect'&&n.effect==='behavior'&&n.behaviorMode==='timed'))return true;if(playerBehaviorApplies(b)&&(b?.nodes||[]).some(n=>n.type==='script'||n.type==='effect'&&n.effect!=='behavior'))return true;return (b?.nodes||[]).some(n=>n.type==='effect'&&(['glow','value','hide'].includes(n.effect)||n.effect==='appearance'&&playerSkinConfigured(n))||n.type==='object'&&n.kind==='player'&&playerSkinConfigured(n.props));}
 
 function playerDisplayMountsError(n){
     try{const m=n.mounts;(typeof RFTriggerMounts!=='undefined'?RFTriggerMounts:require('../triggers/trigger-mount-engine.cjs')).validate(m);
@@ -104,7 +107,8 @@ function playerDisplayMountsError(n){
     }catch(error){return error.message;}return null;
   }
 
-function playerDisplayNode(n){return n?.type==='effect'&&(['glow','value'].includes(n.effect)||n.effect==='appearance'&&playerSkinConfigured(n));}
+function playerDisplayNode(n){return n?.type==='effect'&&(['glow','value','hide'].includes(n.effect)||n.effect==='appearance'&&playerSkinConfigured(n));}
+function playerViewRefreshTrigger(n){const events=n.events??[n.event];return events.length===1&&['change','sustain'].includes(events[0]);}
 
 function playerDisplayParts(b){
     const nodes=b?.nodes||[],edges=b?.edges||[],roots=nodes.filter(n=>n.type==='object');
@@ -118,9 +122,16 @@ function playerDisplayParts(b){
     const ancestors=id=>{const ids=new Set(),todo=[id];while(todo.length){const next=todo.pop();if(ids.has(next))continue;ids.add(next);todo.push(...parents.get(next)||[]);}return ids;};
     if(playerSkinConfigured(root.props))visual.add(root.id);
     for(const n of nodes)if(['effect','script'].includes(n.type)){
+      if(n.type==='effect'&&n.effect==='hide'&&(n.hideMode||'condition')==='condition'){
+        for(const id of ancestors(n.id)){const node=map.get(id);
+          if(node.type==='function'||node.type==='trigger'&&!playerViewRefreshTrigger(node))throw Error('实体隐藏按观看者与目标的条件更新，触发卡可选数值改变或持续检查');
+          visual.add(id);
+        }
+        continue;
+      }
       if(n.type==='effect'&&n.effect==='behavior'&&n.behaviorMode!=='timed'){for(const id of ancestors(n.id))controls.add(id);continue;}const display=playerDisplayNode(n),mode=modes.get(n.id);if(display&&mode===3)throw Error('同一显示卡不能同时接实时与事件路径，请复制成两张显示卡分别连接');
-      const to=display&&mode===1?visual:actual;for(const id of ancestors(n.id))to.add(id);if(display&&mode===2)eventDisplays.add(n.id);
-      if(to===actual&&!((['screen','voice'].includes(n.effect)&&(n[n.effect==='voice'?'voiceMode':'screenMode']||'condition')==='condition'&&n.mediaMode!=='stop'))){const seen=new Set(),todo=[[n.id]];while(todo.length){const path=todo.pop(),id=path.at(-1);if(seen.has(id))continue;seen.add(id);const current=map.get(id);if(current.type==='trigger'||current.type==='function'&&current.ability==='tick')continue;if(current===root){
+      const to=display&&mode===1&&n.effect!=='hide'?visual:actual;for(const id of ancestors(n.id))to.add(id);if(display&&to===actual)eventDisplays.add(n.id);
+      if(to===actual&&!((['screen','voice','game_sound'].includes(n.effect)&&(n[n.effect!=='screen'?'voiceMode':'screenMode']||'condition')==='condition'&&n.mediaMode!=='stop'))){const seen=new Set(),todo=[[n.id]];while(todo.length){const path=todo.pop(),id=path.at(-1);if(seen.has(id))continue;seen.add(id);const current=map.get(id);if(current.type==='trigger'||current.type==='function'&&current.ability==='tick')continue;if(current===root){
         const route=[...path].reverse(),label=id=>{const node=map.get(id);return (node.name||({object:'对象卡',check:'检查卡',effect:'效果卡',script:'代码卡'}[node.type]||node.type))+(node.effect==='status'&&node.text?'（'+node.text+'）':'');};
         const error=Error('这条分支没有经过触发卡：'+route.map(label).join(' → ')+'。其他分支的触发卡不会触发它；请在这条连线上明确触发方式。');Object.assign(error,{code:'player-trigger-path',nodeId:n.id,path:route});throw error;
       }for(const parent of parents.get(id)||[])todo.push([...path,parent]);}}
@@ -130,64 +141,66 @@ function playerDisplayParts(b){
     const behavior=slice(controls,'behavior');if(behavior)behavior.nodes=behavior.nodes.map(n=>n.type==='object'?{...n,props:{}}:n);return {visual:slice(visual,'visual'),actual:slice(actual,'actual'),behavior,eventDisplays,visualIds:visual,actualIds:actual};
   }
 
-function playerDisplayMode(b,n){try{const p=playerDisplayParts(b);return p.actualIds.has(n.id)?p.visualIds.has(n.id)?'shared':'event':'realtime';}catch{return 'unknown';}}
+function playerDisplayMode(b,n){if((b?.nodes||[]).some(o=>o.type==='object'&&o.kind==='item')&&playerDisplayNode(n))return 'event';try{const p=playerDisplayParts(b);return p.actualIds.has(n.id)?p.visualIds.has(n.id)?'shared':'event':'realtime';}catch{return 'unknown';}}
 
 function playerTriggerPathIssue(b){if(!playerDisplayApplies(b)||b._playerPart)return null;try{playerDisplayParts(b);}catch(error){if(error.code==='player-trigger-path')return {kind:'error',code:error.code,a:error.nodeId,path:error.path,message:error.message};}return null;}
 
-function playerDisplayError(b){
-    if(playerForms(b))return playerFormsError(b);
+function playerDisplayError(b){return playerDisplayIssue(b)?.message??null;}
+function playerDisplayIssue(b){
+    if(playerForms(b)){const message=playerFormsError(b);return message?issue(message):null;}
     if(!playerDisplayApplies(b)||b._playerPart)return null;
     try{
       for(const n of b.nodes)if(n.type==='effect'&&n.effect==='appearance'&&playerSkinConfigured(n)){
         const p=Object.fromEntries(['skinSource','skinPlayer','skinExcludeSelf','skinAvoidRepeat','skinFallback','textureAsset','skinModel','ysmModel','ysmTexture','modelAsset','rotationX','rotationY','rotationZ','visualScale'].filter(k=>n[k]!==undefined).map(k=>[k,n[k]]));
-        if(playerSkinPropsError(p))return '皮肤来源不能混用；自定义图片需要有效素材，YSM 需要已安装的模型 ID 与贴图名称';
+        if(playerSkinPropsError(p))return issue('皮肤来源不能混用；自定义图片需要有效素材，YSM 需要已安装的模型 ID 与贴图名称');
       }
       const p=playerDisplayParts(b),root=b.nodes.find(n=>n.type==='object'),props=root.props||{};
-      if(playerSkinPropsError(props)||Object.keys(root.values||{}).length||Object.keys(b.values||{}).length)return '玩家显示主卡或画板的自定义外观／初始化配置尚未接通';
-      if(root.slots?.length)return '玩家主卡不是容器，不能忽略库存';
-      if(b.nodes.length>256||b.edges.length>1024)return '玩家画板超过 256 张卡或 1024 条连接';
-      if(p.behavior){const error=playerBehaviorError(p.behavior);if(error)return error;}if(p.visual){const error=purePlayerDisplayError(p.visual);if(error)return error;}
+      if(playerSkinPropsError(props)||Object.keys(root.values||{}).length||Object.keys(b.values||{}).length)return issue('玩家显示主卡或画板的自定义外观／初始化配置尚未接通');
+      if(root.slots?.length)return issue('玩家主卡不是容器，不能忽略库存');
+      if(b.nodes.length>256||b.edges.length>1024)return issue('玩家画板超过 256 张卡或 1024 条连接');
+      if(p.behavior){const error=playerBehaviorIssue(p.behavior);if(error)return error;}if(p.visual){const error=purePlayerDisplayIssue(p.visual);if(error)return error;}
       if(p.actual){
         for(const n of p.actual.nodes){
-          if(n.type==='check'&&(n.conditions||[]).some(c=>!['actor','target','world'].includes(c.source)||c.right!=='number'&&!['actor','target','world'].includes(c.rightSource)))return '实际事件只检查本次规则玩家与世界，不借用观看者条件';
-          for(const r of [n.region,n.mounts?.range?.enabled&&n.mounts.range.region].filter(Boolean))if(!['actor','target'].includes(r.subject)||r.shape==='sphere'&&!['actor','target','fixed'].includes(r.origin))return '实际事件范围只使用本次规则玩家或固定位置，不借用观看者';
-          if(n.type==='trigger'&&(n.watches||[]).some(w=>!['actor','target','world'].includes(w.source)))return '实际事件不监听观看者或本对象的数值';
-          if(n.type==='function'&&n.ability!=='tick')return '玩家主卡只挂载定时功能；实际动作请选择触发卡';
+          if(n.type==='check'&&(n.conditions||[]).some(c=>!['actor','target','world'].includes(c.source)||c.right!=='number'&&!['actor','target','world'].includes(c.rightSource)))return issue('实际事件只检查本次规则玩家与世界，不借用观看者条件',n);
+          for(const r of [n.region,n.mounts?.range?.enabled&&n.mounts.range.region].filter(Boolean))if(!['actor','target'].includes(r.subject)||r.shape==='sphere'&&!['actor','target','fixed'].includes(r.origin))return issue('实际事件范围只使用本次规则玩家或固定位置，不借用观看者',n);
+          if(n.type==='trigger'&&(n.watches||[]).some(w=>!['actor','target','world'].includes(w.source)))return issue('实际事件不监听观看者或本对象的数值',n);
+          if(n.type==='function'&&n.ability!=='tick')return issue('玩家主卡只挂载定时功能；实际动作请选择触发卡',n);
           if(n.type==='effect'){
             if(n.effect==='behavior'){
-              if(n.behaviorMode!=='timed'||!behaviorActions.keys.includes(n.behaviorAction)||!['allow','deny'].includes(n.behaviorDecision)||!['actor','target'].includes(n.target)||!Number.isSafeInteger(n.behaviorTicks??200)||(n.behaviorTicks??200)<1)return '定时行为需要有效动作、规则玩家和正整数持续 tick';
-              const error=behaviorTargetsError(n);if(error)return error;
+              if(n.behaviorMode!=='timed'||!behaviorActions.keys.includes(n.behaviorAction)||!['allow','deny'].includes(n.behaviorDecision)||!['actor','target'].includes(n.target)||!Number.isSafeInteger(n.behaviorTicks??200)||(n.behaviorTicks??200)<1)return issue('定时行为需要有效动作、规则玩家和正整数持续 tick',n);
+              const error=behaviorTargetsError(n);if(error)return issue(error,n);
             }
-            else if(playerDisplayNode(n)){if(n.target!=='target')return '玩家显示作用于目标玩家；事件流程里就是本次规则玩家';if(n.effect==='appearance'&&((n.range||'loaded')!=='loaded'||n.requireSight))return '随机皮肤不使用视锥或遮挡开关';if(!Number.isSafeInteger(n.displayTicks??200)||(n.displayTicks??200)<0)return '事件显示保持 tick 必须是非负安全整数';}
-            else if(!['add','set','grant','remove','revoke','status','buff','native_value','attribute','damage','heal','audio','video','image','bgm','media_control','screen','voice'].includes(n.effect)||!['actor','target','world'].includes(n.target))return '混合画板包含尚未接通的实际效果或作用对象';
+            else if(playerDisplayNode(n)){if(n.target!=='target')return issue('玩家显示作用于目标玩家；事件流程里就是本次规则玩家',n);if(n.effect==='appearance'&&((n.range||'loaded')!=='loaded'||n.requireSight))return issue('随机皮肤不使用视锥或遮挡开关',n);if(!Number.isSafeInteger(n.displayTicks??200)||(n.displayTicks??200)<0)return issue('事件显示保持 tick 必须是非负安全整数',n);}
+            else if(!['add','set','grant','remove','revoke','status','buff','native_value','attribute','damage','heal','audio','video','animation','scene_entry','image','bgm','media_control','screen','voice','game_sound'].includes(n.effect)||!['actor','target','world'].includes(n.target))return issue('混合画板包含尚未接通的实际效果或作用对象',n);
           }
         }
-        const error=scriptFlowError(p.actual)||sustainedError(p.actual)||periodicCombinationError(p.actual)||triggerChainIssues(p.actual)[0]?.message;if(error)return error;
+        const error=scriptFlowError(p.actual)||sustainedError(p.actual)||periodicCombinationError(p.actual)||triggerChainIssues(p.actual)[0]?.message;if(error)return issue(error);
       }
       return null;
-    }catch(error){return error.message;}
+    }catch(error){return {...issue(error.message),...(error.nodeId?{a:error.nodeId}:{}),...(error.path?{path:error.path}:{})};}
   }
 
-function purePlayerDisplayError(b){
+function purePlayerDisplayError(b){return purePlayerDisplayIssue(b)?.message??null;}
+function purePlayerDisplayIssue(b){
     const nodes=b?.nodes||[];if(!playerDisplayApplies(b))return null;
     const objects=nodes.filter(n=>n.type==='object');
-    if(objects.length!==1||objects[0].kind!=='player')return '玩家显示需要唯一玩家主卡；物品／生物等对象上的显示尚未接通';
-    const props=objects[0].props||{};if(playerSkinPropsError(props)||Object.keys(objects[0].values||{}).length||Object.keys(b.values||{}).length)return '玩家显示主卡或画板的自定义外观／初始化配置尚未接通，不会忽略这些配置';
-    if(objects[0].slots?.length)return '玩家显示主卡不是容器，不能忽略其中配置的物品';
-    if(nodes.length>256||(b.edges||[]).length>1024)return '玩家显示流程最多 256 张卡、1024 条连接';
+    if(objects.length!==1||objects[0].kind!=='player')return issue('玩家显示需要唯一玩家主卡；物品／生物等对象上的显示尚未接通');
+    const props=objects[0].props||{};if(playerSkinPropsError(props)||Object.keys(objects[0].values||{}).length||Object.keys(b.values||{}).length)return issue('玩家显示主卡或画板的自定义外观／初始化配置尚未接通，不会忽略这些配置');
+    if(objects[0].slots?.length)return issue('玩家显示主卡不是容器，不能忽略其中配置的物品');
+    if(nodes.length>256||(b.edges||[]).length>1024)return issue('玩家显示流程最多 256 张卡、1024 条连接');
     for(const n of nodes){
-      if(n.type==='effect'&&(!(['glow','value'].includes(n.effect)||n.effect==='appearance'&&playerSkinConfigured(n))||n.target!=='target'))return '玩家显示目前只输出目标玩家的发光／数值／在线随机皮肤；混合实际数值、药水或其他效果尚未接通，请保留为独立事件流程';
-      if(n.type==='effect'&&n.effect==='appearance'&&((n.range||'loaded')!=='loaded'||n.requireSight))return '随机皮肤请用前置检查／范围卡决定资格；皮肤效果本身不使用视锥或遮挡开关';
-      if(['script','function'].includes(n.type))return '玩家显示尚未接通代码／功能卡，不会仅发布其中的显示部分';
+      if(n.type==='effect'&&(!(['glow','value','hide'].includes(n.effect)||n.effect==='appearance'&&playerSkinConfigured(n))||n.target!=='target'))return issue('玩家显示目前只输出目标玩家的隐藏／发光／数值／皮肤；混合实际数值、药水或其他效果尚未接通，请保留为独立事件流程',n);
+      if(n.type==='effect'&&n.effect==='appearance'&&((n.range||'loaded')!=='loaded'||n.requireSight))return issue('随机皮肤请用前置检查／范围卡决定资格；皮肤效果本身不使用视锥或遮挡开关',n);
+      if(['script','function'].includes(n.type))return issue('玩家显示尚未接通代码／功能卡，不会仅发布其中的显示部分',n);
       if(n.type==='trigger'){
-        if(!['change','sustain'].includes(n.event)||n.events!==undefined)return '玩家显示实时重算；只支持数值改变／持续检查标记，动作与事件组合尚未接通';
-        const mountsError=playerDisplayMountsError(n);if(mountsError)return mountsError;
+        if(!playerViewRefreshTrigger(n))return issue('条件显示实时更新，请选择单个数值改变或持续检查事件',n);
+        const mountsError=playerDisplayMountsError(n);if(mountsError)return issue(mountsError,n);
       }
-      if(n.type==='check'&&n.playerId&&!['observer','target'].includes(n.playerIdSource||'actor'))return '实时显示的 ID 锁定请选择目标玩家或观察者，不存在历史发起者';
-      if(n.type==='check'&&(n.conditions||[]).some(c=>!['observer','target','world'].includes(c.source)||c.right!=='number'&&!['observer','target','world'].includes(c.rightSource)))return '玩家显示只读取观看者、目标玩家和世界数值，不存在历史事件发起者';
-      if(n.type==='range'&&(!['observer','target'].includes(n.region?.subject)||n.region?.shape==='sphere'&&!['observer','target','fixed'].includes(n.region.origin)))return '玩家显示范围只使用观看者／目标位置，距离原点也可选固定坐标';
+      if(n.type==='check'&&n.playerId&&!['observer','target'].includes(n.playerIdSource||'actor'))return issue('实时显示的 ID 锁定请选择目标玩家或观察者，不存在历史发起者',n);
+      if(n.type==='check'&&(n.conditions||[]).some(c=>!['observer','target','world'].includes(c.source)||!['has','missing'].includes(c.op)&&c.right!=='number'&&!['observer','target','world'].includes(c.rightSource)))return issue('玩家显示只读取观看者、目标玩家和世界数值，不存在历史事件发起者',n);
+      if(n.type==='range'&&(!['observer','target'].includes(n.region?.subject)||n.region?.shape==='sphere'&&!['observer','target','fixed'].includes(n.region.origin)))return issue('玩家显示范围只使用观看者／目标位置，距离原点也可选固定坐标',n);
     }
-    const incoming=new Set((b.edges||[]).map(e=>e.to));if(incoming.has(objects[0].id)||nodes.some(n=>n!==objects[0]&&!incoming.has(n.id)))return '玩家显示需要唯一相连入口，请连接所有卡片；未连接草稿不会被静默忽略';
+    const incoming=new Set((b.edges||[]).map(e=>e.to));if(incoming.has(objects[0].id)||nodes.some(n=>n!==objects[0]&&!incoming.has(n.id)))return issue('玩家显示需要唯一相连入口，请连接所有卡片；未连接草稿不会被静默忽略');
     return null;
   }
 
@@ -204,10 +217,10 @@ function sustainedError(b){
       const branch=new Set(),queue=[t.id];while(queue.length){const id=queue.pop();if(branch.has(id))continue;branch.add(id);for(const edge of b.edges.filter(e=>e.from===id))queue.push(edge.to);}
       if(global&&b.scope==='world'&&[...new Set([...seen,...branch])].map(id=>nodes.get(id)).some(n=>n?.type==='effect'&&(n.target!=='world'||n.effect==='status')||n?.region||n?.mounts?.range?.enabled||(n?.conditions||[]).some(c=>c.source!=='world'||c.right!=='number'&&c.rightSource!=='world')))return '世界独立持续状态只能使用世界数值；玩家状态和位置需要选择在线玩家执行';
       if(item&&[...new Set([...seen,...branch])].map(id=>nodes.get(id)).some(n=>n?.type==='check'&&(n.conditions||[]).some(c=>['target','observer'].includes(c.source)||c.right!=='number'&&['target','observer'].includes(c.rightSource))||n?.type==='range'&&(['target','observer'].includes(n.region?.subject)||n.region?.shape==='sphere'&&['target','observer'].includes(n.region.origin))))return '物品持续状态没有命中目标或观看者，请使用实际持有人、自身与世界';
-      if([...branch].map(id=>nodes.get(id)).some(n=>n?.type==='effect'&&(!(['status','buff'].includes(n.effect)||(['screen','voice'].includes(n.effect)&&(n[n.effect==='voice'?'voiceMode':'screenMode']||'condition')==='condition'&&n.mediaMode!=='stop')&&['actor','target'].includes(n.target))||!n.enabled||!(entity||block?(n.target==='self'&&(entity||n.effect==='buff')||n.target==='target'&&mode==='range'||n.target==='world'&&n.effect==='buff'):item?(n.target==='actor'||n.effect==='buff'&&['self','world'].includes(n.target)):(['actor','target'].includes(n.target)||n.target==='world'&&n.effect==='buff')))))return '持续检查仅续加所选对象状态；方块／世界只能使用临时数值状态，普通数值操作和清除请使用实际事件或间隔 tick';
+      if([...branch].map(id=>nodes.get(id)).some(n=>n?.type==='effect'&&(!(['status','buff'].includes(n.effect)||(['screen','voice','game_sound'].includes(n.effect)&&(n[n.effect!=='screen'?'voiceMode':'screenMode']||'condition')==='condition'&&n.mediaMode!=='stop')&&['actor','target'].includes(n.target))||!n.enabled||!(entity||block?(n.target==='self'&&(entity||n.effect==='buff')||n.target==='target'&&mode==='range'||n.target==='world'&&n.effect==='buff'):item?(n.target==='actor'||n.effect==='buff'&&['self','world'].includes(n.target)):(['actor','target'].includes(n.target)||n.target==='world'&&n.effect==='buff')))))return '持续检查仅续加所选对象状态；方块／世界只能使用临时数值状态，普通数值操作和清除请使用实际事件或间隔 tick';
     }
     return null;
   }
-  return {playerBehaviorApplies,behaviorTargetsError,behaviorTargetDecision,playerBehaviorError,evaluatePlayerBehavior,playerSkinConfigured,playerSkinPropsError,playerDisplayApplies,playerDisplayMountsError,playerDisplayNode,playerDisplayParts,playerDisplayMode,playerTriggerPathIssue,playerDisplayError,purePlayerDisplayError,sustainedError};
+  return {playerBehaviorApplies,behaviorTargetsError,behaviorTargetDecision,playerBehaviorError,playerBehaviorIssue,evaluatePlayerBehavior,playerSkinConfigured,playerSkinPropsError,playerDisplayApplies,playerDisplayMountsError,playerDisplayNode,playerDisplayParts,playerDisplayMode,playerTriggerPathIssue,playerDisplayError,playerDisplayIssue,purePlayerDisplayError,sustainedError};
 };
 if(typeof module!=='undefined'&&module.exports)module.exports=RFGraphPlayerRules;

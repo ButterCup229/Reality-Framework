@@ -36,6 +36,7 @@ function icons(){globalThis.lucide?.createIcons({root,attrs:{width:16,height:16}
 function announce(text){$('status').textContent=text;}
 
 function renderLibrary(){
+    if(cInstanceSidebar())return;
     const building=cCollectionView()==='building-library';$('library-list').innerHTML=building?'':cLibraryItems();$('building-list').innerHTML=building?cLibraryItems():'';
     for(const nav of root.querySelectorAll('[data-c-nav="library"],[data-c-nav="building-library"]'))nav.setAttribute('aria-pressed',String(nav.dataset.cNav===cCollectionView()));
     $('database').setAttribute('aria-pressed',String(model.view==='database'));

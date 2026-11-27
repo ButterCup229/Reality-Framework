@@ -1,0 +1,7 @@
+{
+  "format": "reality.audio-preset", "version": 3, "name": "低沉共振峰", "pitch": 0,
+  "effects": [
+    {"type": "spectral_voice", "parameters": {"pitchSemitones": -2, "formantSemitones": -3, "preserveFormants": 1}},
+    {"type": "limiter", "parameters": {"ceilingDb": -1}}
+  ]
+}

@@ -6,18 +6,21 @@ const RFNativeAttributes=(()=>{
   const operation=n=>n.effect==='attribute'?'attribute_'+(n.attributeMode??'set'):n.effect==='native_value'?(n.nativeOperation??'damage'):n.effect;
   const channel=n=>n.effect==='attribute'?(n.attribute??'max_health'):operation(n).startsWith('food_')?'food':'health';
   const additiveGroup=nodes=>nodes.length>0&&nodes.every(isNative)&&['damage','heal','food_add','attribute_add'].includes(operation(nodes[0]))&&nodes.every(n=>operation(n)===operation(nodes[0])&&channel(n)===channel(nodes[0]));
-  const same=(a,b)=>isNative(a)&&isNative(b)&&operation(a)===operation(b)&&channel(a)===channel(b)&&a.value===b.value;
+  const duration=n=>n.effect==='attribute'&&(n.attributeDurationMode??'permanent')==='timed'?(n.duration??200):0;
+  const same=(a,b)=>isNative(a)&&isNative(b)&&operation(a)===operation(b)&&channel(a)===channel(b)&&a.value===b.value&&duration(a)===duration(b);
   function validate(n,b){
     const op=operation(n),v=n.value;
     if(!['actor','target'].includes(n.target)&&!(n.target==='self'&&b?.kind==='entity'))throw Error('请选择实际玩家／事件目标，只有生物可选择自身');
     if(!Number.isFinite(v))throw Error('需要有限数字');
     if(n.effect==='attribute'){
+      if(!['permanent','timed'].includes(n.attributeDurationMode??'permanent'))throw Error('属性时长模式无效');
+      if((n.attributeDurationMode??'permanent')==='timed'&&(!Number.isInteger(duration(n))||duration(n)<1||duration(n)>2147483647))throw Error('限时属性需要正整数 tick，不超过 2147483647');
       const a=attributes[n.attribute??'max_health'];
       if(!a||!['attribute_set','attribute_add'].includes(op)||op==='attribute_set'&&(v<a[1]||v>a[2]))throw Error('属性或设置值超出原版范围');
     }else if(!Object.hasOwn(operations,op))throw Error('未知原版数值操作');
     else if(op==='damage'||op==='heal'){if(v<=0||v>3.4028234663852886e38)throw Error('伤害／恢复需要正数');}
     else if(!Number.isInteger(v)||Math.abs(v)>2147483647||op==='food_set'&&(v<0||v>20))throw Error('饥饿度需要整数，设置范围为 0–20');
   }
-  return {attributes,operations,isNative,operation,channel,additiveGroup,same,validate};
+  return {attributes,operations,isNative,operation,channel,additiveGroup,same,duration,validate};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=RFNativeAttributes;

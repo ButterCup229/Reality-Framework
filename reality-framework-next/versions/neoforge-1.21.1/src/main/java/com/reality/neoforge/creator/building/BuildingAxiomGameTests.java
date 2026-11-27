@@ -30,6 +30,18 @@ public final class BuildingAxiomGameTests {
         check(!BuildingExternalEdits.busy(id),"external batch must finish without an unbounded queue");
     }
     private static BuildingExternalEdits.Cursor cursor(List<Map<BlockPos,BlockState>> parts){var it=parts.iterator();return new BuildingExternalEdits.Cursor(){public boolean hasNext(){return it.hasNext();}public Map<BlockPos,BlockState> next(){return it.next();}};}
+    private static BuildingExternalEdits.Cursor observedCursor(List<Map<BlockPos,BlockState>> parts,Runnable beforePart,Runnable beforeCommit){
+        var iterator=parts.iterator();
+        return new BuildingExternalEdits.Cursor(){
+            boolean exhaustionObserved;
+            public boolean hasNext(){
+                boolean more=iterator.hasNext();
+                if(!more&&!exhaustionObserved){exhaustionObserved=true;beforeCommit.run();}
+                return more;
+            }
+            public Map<BlockPos,BlockState> next(){beforePart.run();return iterator.next();}
+        };
+    }
     @GameTest(template="empty",timeoutTicks=200)
     public static void sliced_atomic_edit_read_undo_and_cancel(GameTestHelper h)throws Exception{
         var level=h.getLevel();var server=level.getServer();var root=RealityMod.getInstance().getPathProvider().resolveWorldPaths(server).dataDir();
@@ -39,8 +51,20 @@ public final class BuildingAxiomGameTests {
         var doc=JsonParser.parseString("{\"privateContent\":{\"studio\":{\"buildingScenes\":[]}}}").getAsJsonObject();doc.getAsJsonObject("privateContent").getAsJsonObject("studio").getAsJsonArray("buildingScenes").add(new Gson().toJsonTree(cfg));
         try{
             BuildingSceneService.start(server,root.resolve("axiom-"+id));level.setBlockAndUpdate(pos,Blocks.STONE.defaultBlockState());act(a,"record",id,doc);
-            BuildingExternalEdits.submit(a,cursor(List.of(Map.of(pos,Blocks.GLASS.defaultBlockState()),Map.of(pos.above(),Blocks.REDSTONE_BLOCK.defaultBlockState()))));
-            BuildingSceneService.tick(new ServerTickEvent.Post(()->true,server));check(BuildingSceneService.visual(a,pos,level.getBlockState(pos)).isAir(),"first slice is not a partial commit");drain(a,id);
+            if(!net.neoforged.fml.ModList.get().isLoaded("axiom")){
+                a.setGameMode(GameType.SPECTATOR);BuildingSceneService.tick(new ServerTickEvent.Post(()->true,server));
+                check(!BuildingSceneService.externalRecording(a),"without Axiom ordinary spectator mode does not gain building editing");
+                a.setGameMode(GameType.CREATIVE);act(a,"record",id,doc);
+            }
+            // Observe preparation boundaries directly. A tick may legitimately
+            // prepare several slices while the whole batch is still private.
+            int[] boundaries={0,0};
+            BuildingExternalEdits.submit(a,observedCursor(List.of(Map.of(pos,Blocks.GLASS.defaultBlockState()),Map.of(pos.above(),Blocks.REDSTONE_BLOCK.defaultBlockState())),()->{
+                boundaries[0]++;check(BuildingSceneService.visual(a,pos,level.getBlockState(pos)).isAir(),"consuming the next slice must not expose a partial commit");
+            },()->{
+                boundaries[1]++;check(BuildingSceneService.visual(a,pos,level.getBlockState(pos)).isAir(),"all prepared slices remain private until commit");
+            }));
+            drain(a,id);check(boundaries[0]==2&&boundaries[1]==1,"both slice boundaries and the precommit boundary were exercised");
             check(level.getBlockState(pos).is(Blocks.STONE),"original stone is never overwritten");check(BuildingSceneService.visual(a,pos,level.getBlockState(pos)).is(Blocks.GLASS),"card receives glass");
             BuildingSceneService.refresh(viewer);check(BuildingSceneService.visual(viewer,pos,level.getBlockState(pos)).is(Blocks.STONE),"draft cannot leak into another viewer");
             var chunk=level.getChunkAt(pos);int index=chunk.getSectionIndex(pos.getY());var projected=BuildingSceneService.externalSection(a,chunk,index);
@@ -51,7 +75,9 @@ public final class BuildingAxiomGameTests {
             check(BuildingSceneService.visual(a,pos,level.getBlockState(pos)).is(Blocks.GLASS),"queued undo/redo keep order");
             BuildingExternalEdits.submit(a,cursor(List.of(Map.of(pos,Blocks.GOLD_BLOCK.defaultBlockState()))));act(a,"resume",id,null);drain(a,id);act(a,"record",id,doc);
             check(BuildingSceneService.visual(a,pos,level.getBlockState(pos)).is(Blocks.GLASS),"exiting a card cancels uncommitted work");
-            BuildingExternalEdits.submit(a,cursor(List.of(Map.of(pos,Blocks.GOLD_BLOCK.defaultBlockState()))));BuildingSceneService.tick(new ServerTickEvent.Post(()->true,server));a.admin=false;drain(a,id);a.admin=true;act(a,"record",id,doc);
+            boolean[] revoked={false};
+            BuildingExternalEdits.submit(a,observedCursor(List.of(Map.of(pos,Blocks.GOLD_BLOCK.defaultBlockState())),()->{},()->{revoked[0]=true;a.admin=false;}));
+            drain(a,id);check(revoked[0],"permission was revoked after preparation and before commit");a.admin=true;act(a,"record",id,doc);
             check(BuildingSceneService.visual(a,pos,level.getBlockState(pos)).is(Blocks.GLASS),"permission revoked after preparation cannot commit");
             BuildingSceneService.flushPendingSaves();try(var stored=new BuildingSceneStore(root.resolve("axiom-"+id))){check(stored.get(id).draft().selectedCell("base",new BuildingScene.Pos(pos.getX(),pos.getY(),pos.getZ())).block().equals("minecraft:glass"),"committed edits survive save/reload");}
             // Use a fresh coordinate: the earlier redstone backing is intentionally type-protected.

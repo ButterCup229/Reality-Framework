@@ -1,38 +1,53 @@
 package com.reality.scriptworker;
 
-import com.google.gson.*;
-import org.graalvm.polyglot.*;
-import java.io.*;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-/** Private Java helper entrypoint. All output is data; no game classes or state are present. */
+/** Private helper entrypoint. Protocol errors end the session; guest errors belong to the accepted request. */
 public final class WorkerMain {
-    public static void main(String[] args)throws Exception {
-        if(args.length!=1)throw new IllegalArgumentException("Generation required");long generation=Long.parseLong(args[0]);
+    public static void main(String[] args) throws Exception {
+        if (args.length != 1) throw new IllegalArgumentException("Generation required");
+        long generation = Long.parseLong(args[0]);
         var session = new WorkerSession(generation);
-        try(Engine engine=Engine.newBuilder("js").sandbox(SandboxPolicy.CONSTRAINED).allowExperimentalOptions(false)
-                .option("engine.WarnInterpreterOnly","false").useSystemProperties(false)
-                .in(InputStream.nullInputStream()).out(OutputStream.nullOutputStream()).err(OutputStream.nullOutputStream()).build()){
-            try(Context warm=GuestExecutor.context(engine)){warm.eval(GuestExecutor.BOOTSTRAP);}
-            var ready=new JsonObject();ready.addProperty("type","ready");ready.addProperty("protocol",WorkerProtocol.VERSION);ready.addProperty("generation",generation);
-            ready.addProperty("apiVersion",WorkerProtocol.API_VERSION);ready.addProperty("sourceVersion",1);ready.addProperty("engineVersion","24.1.2");ready.addProperty("heapMaxBytes",Runtime.getRuntime().maxMemory());WorkerProtocol.send(ready);
-            for(byte[] frame;(frame=WorkerProtocol.read(System.in))!=null;){
-                var envelope=JsonParser.parseString(new String(frame,StandardCharsets.UTF_8)).getAsJsonObject();
-                var accepted=session.accept(envelope);
-                var request=accepted.payload();
-                JsonObject result;
-                try(Context context=GuestExecutor.context(engine)){
-                    if(request.get("mode").getAsString().equals("syntax-check")){
-                        GuestExecutor.checkSyntax(context,request.get("source").getAsString());
-                        result=new JsonObject();result.addProperty("ok",true);result.add("actions",new JsonArray());
-                    }else result=JsonParser.parseString(GuestExecutor.execute(context,request.toString())).getAsJsonObject();
-                }
-                catch(Throwable failure){
-                    if(failure instanceof OutOfMemoryError||(failure instanceof PolyglotException polyglot&&polyglot.isResourceExhausted()))Runtime.getRuntime().halt(73);
-                    result=WorkerProtocol.error(failure.getClass().getSimpleName()+": "+failure.getMessage());
-                }
-                WorkerProtocol.send(session.result(accepted,result));
+        new GuestExecutor().checkSyntax("");
+        sendReady(generation);
+        for (byte[] frame; (frame = WorkerProtocol.read(System.in)) != null;) {
+            var envelope = JsonParser.parseString(new String(frame, StandardCharsets.UTF_8)).getAsJsonObject();
+            var request = session.accept(envelope);
+            WorkerProtocol.send(session.result(request, execute(request.payload())));
+        }
+    }
+
+    private static void sendReady(long generation) throws IOException {
+        var ready = new JsonObject();
+        ready.addProperty("type", "ready");
+        ready.addProperty("protocol", WorkerProtocol.VERSION);
+        ready.addProperty("generation", generation);
+        ready.addProperty("apiVersion", WorkerProtocol.API_VERSION);
+        ready.addProperty("sourceVersion", 1);
+        ready.addProperty("engineVersion", "kubejs-rhino-2101");
+        ready.addProperty("heapMaxBytes", Runtime.getRuntime().maxMemory());
+        WorkerProtocol.send(ready);
+    }
+
+    private static JsonObject execute(JsonObject request) {
+        try {
+            var guest = new GuestExecutor();
+            String source = request.get("source").getAsString();
+            if (request.get("mode").getAsString().equals("syntax-check")) {
+                guest.checkSyntax(source);
+                var result = new JsonObject();
+                result.addProperty("ok", true);
+                result.add("actions", new JsonArray());
+                return result;
             }
+            return JsonParser.parseString(guest.execute(source, request.toString())).getAsJsonObject();
+        } catch (Throwable failure) {
+            if (failure instanceof OutOfMemoryError) Runtime.getRuntime().halt(73);
+            return WorkerProtocol.error(failure.getClass().getSimpleName() + ": " + failure.getMessage());
         }
     }
 }

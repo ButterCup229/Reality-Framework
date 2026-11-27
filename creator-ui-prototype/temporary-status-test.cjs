@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const bags={actor:{'test:x':50},world:{'test:x':50},self:{'test:x':50}},model={canvas:{simClock:0}},cRead=()=>0;cRead.resolveTarget=x=>x==='actor'?'a':x;
-const context={RFVariableBounds:require('./features/variables/variable-bounds.cjs'),RFGraph:require('./features/workspace/canvas-engine.cjs'),model,cRead,cBoard:()=>({id:'one'}),cBag:x=>bags[x],document:{addEventListener(){}},n:null};vm.createContext(context);vm.runInContext(fs.readFileSync('features/workspace/canvas-advanced.js','utf8'),context);
+const context={RFVariableBounds:require('./features/variables/variable-bounds.cjs'),RFGraph:require('./features/workspace/canvas-engine.cjs'),model,cRead,cBoard:()=>({id:'one'}),cBag:x=>bags[x],document:{addEventListener(){}},n:null};context.RFNativeStatuses=require('./features/effects/native-statuses.cjs');vm.createContext(context);vm.runInContext(fs.readFileSync('features/workspace/canvas-advanced.js','utf8'),context);
 const apply=(target,id='test:buff',value=10,duration=20,enabled=true)=>{context.n={effect:'buff',name:'Test',text:id,target,ref:'test:x',value,duration,enabled};vm.runInContext('cApplyTimedEffect(n,[])',context);};
 const value=target=>{context.target=target;context.base=bags[target]['test:x'];return vm.runInContext('cBuffValue(target,"test:x",base)',context);};
 for(const target of Object.keys(bags)){apply(target);assert.equal(value(target),60);bags[target]['test:x']=20;assert.equal(value(target),30,'setting base never removes status');}

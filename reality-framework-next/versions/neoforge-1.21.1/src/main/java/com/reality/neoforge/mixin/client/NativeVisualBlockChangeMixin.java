@@ -20,7 +20,10 @@ public abstract class NativeVisualBlockChangeMixin {
     private void reality$changed(BlockPos pos,BlockState next,boolean moving,CallbackInfoReturnable<BlockState> result){
         var before=result.getReturnValue();
         if(!(level instanceof ClientLevel)||before==null)return;
-        if(before!=next)com.reality.neoforge.client.buildingcache.ClientBuildingCache.nativeChanged(pos,next);
+        if(before!=next){
+            SpatialBuildingLight.changed((ClientLevel)level,pos.getX()>>4,pos.getZ()>>4);
+            com.reality.neoforge.client.buildingcache.ClientBuildingCache.nativeChanged(pos,next);
+        }
         BlockVisualRefreshService.getInstance().onBlockChanged(pos,before,next);
         if(NativeBlockVisuals.resolve(next,pos)!=next||NativeBlockVisuals.resolve(before,pos)!=before) {
             NativeVisualLighting.enqueue(pos);

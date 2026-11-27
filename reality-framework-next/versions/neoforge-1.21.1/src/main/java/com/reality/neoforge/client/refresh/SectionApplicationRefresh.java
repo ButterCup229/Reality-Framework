@@ -76,6 +76,7 @@ final class SectionApplicationRefresh<K> {
     }
 
     record Diagnostics(int owners, int sections, long coalesced, long released, long expired, long discarded) {}
+    boolean hasOwners() { return !pending.isEmpty(); }
     Diagnostics diagnostics() {
         return new Diagnostics(pending.size(), pending.values().stream().mapToInt(e -> e.sections.size()).sum(),
                 coalesced, released, expired, discarded);

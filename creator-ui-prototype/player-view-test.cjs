@@ -20,7 +20,7 @@ for(const range of ['view','loaded','distance']){board.nodes[3].range=range;boar
 board.spatial.hasSight=true;board.spatial.inView=false;board.nodes[3].range='view';assert.match(reason(),/不在视野/);board.nodes[3].range='loaded';assert.equal(reason(),'','loaded permits behind-camera targets');
 board.nodes[3].range='distance';board.spatial.distance=21;assert.match(reason(),/超出/);board.spatial.distance=20;assert.equal(reason(),'','distance boundary inclusive');board.spatial.loaded=false;assert.match(reason(),/未加载/);
 board.spatial={loaded:true,inView:true,hasSight:true,distance:10};board.nodes[3].effect='value';board.nodes[3].enabled=false;assert.equal(reason(),'','disabled label still participates in priority selection to suppress weaker labels');board.nodes[3].enabled=true;
-assert.match(exec('cScopeEditor(cBoard().nodes[3])'),/data-c-field="requireSight"/);assert.match(exec('cScopeEditor(cBoard().nodes[3])'),/不会绕过观看条件/);
+assert.match(exec('cScopeEditor(cBoard().nodes[3])'),/data-c-field="requireSight"/);assert.doesNotMatch(exec('cScopeEditor(cBoard().nodes[3])'),/data-c-field="audience"/);
 assert.doesNotThrow(()=>exec('validateCanvas(model.canvas,model.variables)'));board.spatial.hasSight=1;assert.throws(()=>exec('validateCanvas(model.canvas,model.variables)'),/模拟范围/);delete board.spatial.hasSight;
 console.log('PASS sight UI: independent loaded/view/distance and occlusion, legacy defaults, disabled label and schema');
 
@@ -83,7 +83,7 @@ console.log('PASS realtime display windows: midnight, closed branch, range mount
 {
   const b=make();b.nodes[1].event='eat';b.nodes[2].conditions=b.nodes[2].conditions.filter(c=>c.source!=='observer');model.canvas.boards=[b];
   const html=exec('cScopeEditor(cBoard().nodes[3])');assert.match(html,/data-c-field="displayTicks"/);assert.match(html,/本次规则玩家/);assert.match(html,/不借用观看者|不能用观看者/);
-  vm.runInContext(fs.readFileSync('features/workspace/canvas-advanced.js','utf8'),ctx);
+ctx.RFNativeStatuses=require('./features/effects/native-statuses.cjs');  vm.runInContext(fs.readFileSync('features/workspace/canvas-advanced.js','utf8'),ctx);
   assert.equal(exec('cEffectTargets(cBoard().nodes[3]).length'),1);assert.equal(exec('cEffectTargets(cBoard().nodes[3])[0][1]'),'本次规则选中的玩家');
   b.nodes[3].effect='add';assert.deepEqual(Array.from(exec('cEffectTargets(cBoard().nodes[3]).map(x=>x[0])')),['target','world']);
   b.nodes[3].effect='status';assert.equal(exec('cEffectTargets(cBoard().nodes[3]).length'),1);model.canvas.boards=[board];

@@ -42,6 +42,7 @@ public final class ExternalContentCompiler {
     private static Product compilePrimary(JsonObject state,String boardId,Map<AssetBundle.Reference,VisualAssetReference> assets) {
         var boards=state.getAsJsonObject("privateContent").getAsJsonObject("studio").getAsJsonObject("canvas").getAsJsonArray("boards");
         JsonObject selected=null;for(var value:boards){var b=value.getAsJsonObject();if(boardId.equals(text(b,"id",""))){if(selected!=null)throw new IllegalArgumentException("画板身份重复");selected=b;}}
+        if(selected!=null&&selected.has("nativeBinding"))throw new IllegalArgumentException("原生实物绑定不能生成模板物品或替换原物，请使用绑定设置入口");
         if(selected!=null&&selected.has("nodes")&&java.util.stream.StreamSupport.stream(selected.getAsJsonArray("nodes").spliterator(),false).anyMatch(n->text(n.getAsJsonObject(),"ability","").equals("place")))return ExternalPlacementCompiler.compile(state,selected,assets);
         if(selected!=null&&selected.has("nodes"))for(var n:selected.getAsJsonArray("nodes"))if(text(n.getAsJsonObject(),"type","").equals("object")&&text(n.getAsJsonObject(),"kind","").equals("item"))return ExternalCanvasCompiler.compile(state,selected,assets);
         if(selected!=null&&selected.has("nodes"))for(var n:selected.getAsJsonArray("nodes"))if(text(n.getAsJsonObject(),"type","").equals("object")&&text(n.getAsJsonObject(),"kind","").equals("block"))return ExternalPlacementCompiler.compileStandalone(state,selected,assets);

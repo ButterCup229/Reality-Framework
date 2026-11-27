@@ -1,7 +1,6 @@
 package com.reality.neoforge.creator.player;
 
 import com.reality.neoforge.creator.rule.ExternalRuleService;
-
 import com.reality.core.creator.player.CanvasPlayerBehavior;
 import com.reality.core.creator.trigger.CanvasRegion;
 import com.reality.core.creator.graph.StudioDataInput;
@@ -37,6 +36,28 @@ public final class PlayerBehaviorEvents {
         public boolean available(StudioDataInput.Subject subject){return present&&subject.domain()==VariableDomain.PLAYER&&subject.role()==StudioDataInput.Role.TARGET;}
         public OptionalDouble variable(StudioDataInput.Subject subject,VariableId id){return available(subject)?values.getOrDefault(id,OptionalDouble.empty()):OptionalDouble.empty();}
     }
+    // A lethal effect downstream can re-enter die() before the first dispatch returns.
+    private static final Set<UUID> dispatchingRescue = new HashSet<>();
+
+    @SubscribeEvent(priority=EventPriority.LOW)
+    public static void interceptDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent event) {
+        if (event.isCanceled() || !(event.getEntity() instanceof ServerPlayer player)
+                || !hasRules(CanvasPlayerBehavior.Action.DEATH)) return;
+        var outputs = select(player, CanvasPlayerBehavior.Action.DEATH);
+        // An evaluation error cannot grant a rescue. Only an actual matching policy can.
+        if (outputs == null || outputs.isEmpty() || decide(outputs, "", NO_TARGET)) return;
+        event.setCanceled(true);
+        // Vanilla still runs tickDeath at zero health even when die() was canceled.
+        // Leave any positive health from other handlers alone; authors can attach a heal to the event below.
+        if (player.isDeadOrDying()) player.setHealth(1.0F);
+        if (!dispatchingRescue.add(player.getUUID())) return;
+        try {
+            ExternalRuleService.nativePlayerEvent(com.reality.core.event.EventType.PLAYER_DEATH_INTERCEPTED, player, null);
+        } finally {
+            dispatchingRescue.remove(player.getUUID());
+        }
+    }
+
     private static final TargetInput NO_TARGET=new TargetInput(false,Map.of());
     private static Map<CanvasPlayerBehavior.Action,Entry> index=Map.of();
     private static final Map<UUID,Long> warned=new HashMap<>();
@@ -147,11 +168,17 @@ public final class PlayerBehaviorEvents {
     }
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void useOnEntity(PlayerInteractEvent.EntityInteract event){
-        if(!PlayerActions.canInteract(event.getEntity(),event.getTarget())||!event.getItemStack().isEmpty()&&!PlayerActions.canUse(event.getEntity(),event.getItemStack())){event.setCanceled(true);event.setCancellationResult(net.minecraft.world.InteractionResult.FAIL);}
+        if (blocksEntityUse(event.getEntity(), event.getTarget(), event.getItemStack())) {
+            event.setCanceled(true);
+            event.setCancellationResult(net.minecraft.world.InteractionResult.FAIL);
+        }
     }
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void useOnEntityPart(PlayerInteractEvent.EntityInteractSpecific event){
-        if(!PlayerActions.canInteract(event.getEntity(),event.getTarget())||!event.getItemStack().isEmpty()&&!PlayerActions.canUse(event.getEntity(),event.getItemStack())){event.setCanceled(true);event.setCancellationResult(net.minecraft.world.InteractionResult.FAIL);}
+        if (blocksEntityUse(event.getEntity(), event.getTarget(), event.getItemStack())) {
+            event.setCanceled(true);
+            event.setCancellationResult(net.minecraft.world.InteractionResult.FAIL);
+        }
     }
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void startUsing(net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Start event){
@@ -176,6 +203,7 @@ public final class PlayerBehaviorEvents {
         var selected=new EnumMap<CanvasPlayerBehavior.Action,List<CanvasPlayerBehavior.Output>>(CanvasPlayerBehavior.Action.class);
         var candidates=new LinkedHashSet<String>();boolean targetValues=false;int defaults=0;
         for(var action:CanvasPlayerBehavior.Action.values()){
+            if(action==CanvasPlayerBehavior.Action.DEATH)continue; // The server decides this during die(), with live values.
             var outputs=select(player,action);
             if(outputs==null){defaults|=PlayerBehaviorPolicy.bit(action);continue;}
             selected.put(action,outputs);if(!decide(outputs,"",NO_TARGET))defaults|=PlayerBehaviorPolicy.bit(action);
@@ -213,4 +241,7 @@ public final class PlayerBehaviorEvents {
     @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent event){policies.remove(event.getEntity().getUUID());if(event.getEntity() instanceof ServerPlayer player)syncContactState(player);}
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event){memos.remove(event.getEntity().getUUID());policies.remove(event.getEntity().getUUID());warned.remove(event.getEntity().getUUID());PlayerBehaviorTimedEvents.forget(event.getEntity().getUUID());}
     private PlayerBehaviorEvents() {}
+    private static boolean blocksEntityUse(Player player, net.minecraft.world.entity.Entity target, ItemStack stack) {
+        return !PlayerActions.canInteract(player, target) || !stack.isEmpty() && !PlayerActions.canUse(player, stack);
+    }
 }

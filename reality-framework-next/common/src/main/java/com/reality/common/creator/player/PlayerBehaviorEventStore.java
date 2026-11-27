@@ -39,6 +39,11 @@ public final class PlayerBehaviorEventStore {
         }
         index();
     }
+    /** Immutable snapshot for the server's action index; callers never mutate the store in-place. */
+    public List<Entry> entries(){return entries;}
+    public void retain(java.util.function.Predicate<Entry> valid)throws IOException {
+        var next=entries.stream().filter(valid).toList();if(!next.equals(entries))write(next);
+    }
     public List<Entry> player(UUID id){return byPlayer.getOrDefault(id,List.of());}
     public void discardExpired(long now)throws IOException{if(now>=nextExpiry)write(entries.stream().filter(e->e.active(now)).toList());}
     private void index(){
@@ -51,7 +56,7 @@ public final class PlayerBehaviorEventStore {
         var next=new ArrayList<>(entries);next.removeIf(e->e.target().equals(target));next.addAll(after);write(next);
     }
     public void retain(Map<UUID,ExternalRule> rules,long now)throws IOException {
-        var next=entries.stream().filter(e->valid(e,rules,now)).toList();if(!next.equals(entries))write(next);
+        retain(e->valid(e,rules,now));
     }
     public static boolean valid(Entry e,Map<UUID,ExternalRule> rules,long now){
         var r=rules.get(e.action().rule());return e.active(now)&&r!=null&&r.enabled()&&r.generation()==e.generation();

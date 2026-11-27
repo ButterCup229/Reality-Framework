@@ -20,16 +20,18 @@ function renderDatabase(keepInputs=false){
   function cBoardApplicationRows(b=cBoard()){return (databaseRules.catalog?.rules||[]).filter(r=>r.boardId===b?.id&&r.applied!==false);}
   function cApplied(b=cBoard()){return cBoardApplicationRows(b).length>0;}
   function cRuleControlContents(b){
-    const rows=cBoardApplicationRows(b),running=rows.some(r=>r.enabled),busy=!!databaseRules.pending||cDeliveryBusy;
-    return `<button type="button" data-c-live-rule title="${rows.length?'开启／关闭当前画板已应用的全部规则':'请先应用到游戏'}" ${busy||!rows.length?'disabled':''}>${running?'关闭':'开启'}</button>`;
+    const rows=cBoardApplicationRows(b),running=rows.length>0&&rows.every(r=>r.enabled),busy=!!databaseRules.pending||cDeliveryBusy;
+    return `<button type="button" data-c-live-rule title="${rows.length?'开启／关闭当前画板已应用的全部规则':'请先应用到游戏'}" ${busy||!rows.length?'disabled':''}>${running?'关闭':rows.some(r=>r.enabled)?'开启全部':'开启'}</button>`;
   }
   function cSyncRuleControl(){const panel=root.querySelector('[data-c-live-rule-controls]');if(panel&&cBoard())panel.innerHTML=cRuleControlContents(cBoard());}
   function renderDatabaseRules(){
     if(model.view!=='test')return;
     let panel=$('database-rules');
     if(!panel){panel=document.createElement('section');panel.id='rf-database-rules';panel.className='rf-inspector-section';$('c-game-test-panels').append(panel);}
-    const rows=databaseRules.catalog?.rules||[];
-    panel.innerHTML=`<div class="rf-section-title"><h3>规则运行</h3><button type="button" data-db-rules-refresh ${databaseRules.pending?'disabled':''}>刷新游戏状态</button></div><div role="status" class="rf-help">${esc(databaseRules.message)}</div>${rows.map(rule=>`<div class="rf-section-title"><span>${esc(rule.name)} · ${rule.applied===false?'已撤销应用':rule.enabled?'运行中':'已应用 · 已关闭'}</span><button type="button" data-db-rule="${esc(rule.id)}" ${databaseRules.pending||rule.applied===false?'disabled':''}>${rule.enabled?'关闭':'开启'}</button></div>`).join('')}${databaseRules.catalog&&!rows.length?'<div class="rf-help">这里没有已应用规则；请先将草稿应用到游戏。</div>':''}<div class="rf-help">关闭会立即清除本规则的药水、临时数值状态、显示和行为限制，并取消等待效果；其他来源保留，已经完成的数值增减不回退。规则适用哪些玩家由画板条件决定。</div>`;
+    const rules=databaseRules.catalog?.rules||[],groups=new Map();
+    for(const rule of rules){const key=rule.boardId||rule.id;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(rule);}
+    const rows=[...groups.values()].map(parts=>{const applied=parts.filter(r=>r.applied!==false),board=model.canvas?.boards?.find(b=>b.id===parts[0].boardId);return {...parts[0],name:board?.name||parts[0].name,applied:applied.length>0,enabled:applied.length>0&&applied.every(r=>r.enabled),mixed:applied.some(r=>r.enabled)&&!applied.every(r=>r.enabled)};});
+    panel.innerHTML=`<div class="rf-section-title"><h3>规则运行</h3><button type="button" data-db-rules-refresh ${databaseRules.pending?'disabled':''}>刷新游戏状态</button></div><div role="status" class="rf-help">${esc(databaseRules.message)}</div>${rows.map(rule=>`<div class="rf-section-title"><span>${esc(rule.name)} · ${rule.applied===false?'已撤销应用':rule.mixed?'部分开启':rule.enabled?'运行中':'已应用 · 已关闭'}</span><button type="button" ${rule.boardId?`data-db-board="${esc(rule.boardId)}"`:`data-db-rule="${esc(rule.id)}"`} ${databaseRules.pending||rule.applied===false?'disabled':''}>${rule.enabled?'关闭':rule.mixed?'开启全部':'开启'}</button></div>`).join('')}${databaseRules.catalog&&!rows.length?'<div class="rf-help">这里没有已应用规则；请先将草稿应用到游戏。</div>':''}<div class="rf-help">关闭会立即清除本规则的药水、临时数值状态、显示和行为限制，并取消等待效果；其他来源保留，已经完成的数值增减不回退。规则适用哪些玩家由画板条件决定。</div>`;
     if(!databaseRules.requested){databaseRules.requested=true;requestDatabaseRules();}
   }
   function requestDatabaseRules(change){
@@ -49,20 +51,17 @@ function renderDatabase(keepInputs=false){
     databaseRules.message=change?'正在修改游戏运行状态…':'正在读取游戏运行状态…';renderDatabaseRules();cSyncRuleControl();
     return promise;
   }
-  async function cToggleBoardRules(){
+  async function cToggleBoardRules(b=cBoard()){
     if(cDeliveryBusy||databaseRules.pending)return;
-    const b=cBoard(),rows=cBoardApplicationRows(b);if(!rows.length)return;
-    const enabled=!rows.some(r=>r.enabled);let completed=0;cDeliveryBusy=true;cSyncRuleControl();
+    const rows=cBoardApplicationRows(b);if(!rows.length)return;
+    const enabled=!rows.every(r=>r.enabled);cDeliveryBusy=true;cSyncRuleControl();
     try{
-      for(const row of rows){
-        if(row.enabled===enabled)continue;
-        const result=await requestDatabaseRules({id:row.id,enabled,revision:databaseRules.catalog.revision});
-        if(!result.ok)throw Error(result.message);completed++;
-      }
-      announce(enabled?'已开启当前画板':'已关闭当前画板');
-    }catch(error){
-      await requestDatabaseRules();announce(`操作未全部完成（已处理 ${completed} 条）：${error.message}`);
-    }finally{cDeliveryBusy=false;cSyncRuleControl();}
+      // A single server operation owns membership, revision checks and all component switches.
+      const result=await requestDatabaseRules({boardId:b.id,enabled,revision:databaseRules.catalog.revision});
+      if(!result.ok)throw Error(result.message);
+      announce(enabled?'已开启整个画板':'已关闭整个画板');
+    }catch(error){await requestDatabaseRules();announce(`画板启停未完成：${error.message}`);}
+    finally{cDeliveryBusy=false;cSyncRuleControl();}
   }
   root.addEventListener('click',event=>{
     const control=event.target.closest('[data-c-live-rule]');
@@ -70,8 +69,9 @@ function renderDatabase(keepInputs=false){
       event.stopImmediatePropagation();if(control.disabled)return;
       cToggleBoardRules();return;
     }
-    const button=event.target.closest('[data-db-rules-refresh],[data-db-rule]');if(!button||button.disabled||cDeliveryBusy)return;
+    const button=event.target.closest('[data-db-rules-refresh],[data-db-rule],[data-db-board]');if(!button||button.disabled||cDeliveryBusy)return;
     if(button.hasAttribute('data-db-rules-refresh')){requestDatabaseRules();return;}
+    if(button.hasAttribute('data-db-board')){cToggleBoardRules({id:button.dataset.dbBoard});return;}
     const rule=databaseRules.catalog?.rules.find(rule=>rule.id===button.dataset.dbRule);
     if(rule)requestDatabaseRules({id:rule.id,enabled:!rule.enabled,revision:databaseRules.catalog.revision});
   });

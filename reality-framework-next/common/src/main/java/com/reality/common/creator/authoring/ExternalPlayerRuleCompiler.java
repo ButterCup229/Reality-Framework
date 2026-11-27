@@ -1,15 +1,11 @@
 package com.reality.common.creator.authoring;
 import com.reality.common.creator.assets.AssetBundle;
-import com.reality.common.creator.schema.ExternalStatusPresentation;
-
 import com.reality.common.creator.assets.PublishedAssetStore;
 import com.reality.core.creator.content.ItemBlueprint;
 import com.reality.core.creator.player.CanvasPlayerBehavior;
-import com.reality.core.creator.player.CanvasPlayerBehaviorAction;
 import com.reality.core.creator.player.CanvasPlayerDisplayAction;
 import com.reality.core.creator.player.CanvasPlayerView;
 import com.reality.core.creator.rule.ExternalRule;
-
 import com.google.gson.*;
 import com.reality.core.variable.VariableDefinition;
 import java.util.*;
@@ -46,6 +42,17 @@ public final class ExternalPlayerRuleCompiler {
         for(var n:nodes.values()){
             String id=text(n,"id",""),type=text(n,"type","");if(!Set.of("effect","script").contains(type))continue;
             var branch=ancestors(id,parents);boolean display=ExternalPlayerViewCompiler.displayNode(n);
+            boolean hide=display&&text(n,"effect","").equals("hide");
+            String hideMode=hide?text(n,"hideMode","condition"):"";
+            if(hide&&!Set.of("condition","timed","permanent").contains(hideMode))throw new IllegalArgumentException("未知实体隐藏持续方式");
+            if(hide&&hideMode.equals("condition")){
+                for(String key:branch){
+                    var ancestor=nodes.get(key);String kind=text(ancestor,"type","");
+                    if(kind.equals("function")||kind.equals("trigger")&&!ExternalPlayerViewCompiler.refreshTrigger(ancestor))
+                        throw new IllegalArgumentException("实体隐藏按观看者与目标的条件更新，触发卡可选数值改变或持续检查");
+                }
+                visual.addAll(branch);continue;
+            }
             boolean behaviorOutput=type.equals("effect")&&text(n,"effect","").equals("behavior");
             if(behaviorOutput){
                 String mode=text(n,"behaviorMode","condition");
@@ -54,19 +61,17 @@ public final class ExternalPlayerRuleCompiler {
                 if(!Set.of("actor","target").contains(text(n,"target",""))||!Set.of("allow","deny").contains(text(n,"behaviorDecision","")))throw new IllegalArgumentException("定时行为作用于本次规则玩家，需要允许或禁止");
             }
             if(display&&modes.get(id)==3)throw new IllegalArgumentException("同一显示卡不能同时接实时与事件路径，请复制成两张显示卡分别连接");
-            boolean event=display&&modes.get(id)==2;
+            boolean event=display&&(hide||modes.get(id)==2);
             if(display&&!event)visual.addAll(branch);
             else{
                 requireEventPath(n,rootId,nodes,parents);
                 actual.addAll(branch);
                 if(behaviorOutput){
-                    var action=new CanvasPlayerBehaviorAction(identity("reality:external-rule:"+boardId),id,
-                        CanvasPlayerBehavior.Action.parse(text(n,"behaviorAction","")),text(n,"behaviorDecision","").equals("allow"),
-                        ExternalPlayerBehaviorCompiler.targets(n,definitions,used),ExternalFunctions.integer(n,"behaviorTicks",200),ExternalStatusPresentation.read(n));
+                    var action=ExternalTimedPlayerBehavior.read(identity("reality:external-rule:"+boardId),n,definitions,used);
                     n.addProperty("effect","player_behavior");n.add("behaviorOutput",com.reality.common.creator.schema.CreatorJson.JSON.toJsonTree(action));
                 }
                 if(display){
-                    long duration=n.has("displayTicks")?ExternalFunctions.integer(n,"displayTicks",200):200;
+                    long duration=ExternalPlayerViewCompiler.eventDuration(n);
                     var action=new CanvasPlayerDisplayAction(identity("reality:external-rule:"+boardId),id,ExternalPlayerViewCompiler.display(n,definitions,used,assets,boardId),duration);
                     n.addProperty("effect","player_display");n.add("displayAction",com.reality.common.creator.schema.CreatorJson.JSON.toJsonTree(action));
                 }
@@ -76,11 +81,11 @@ public final class ExternalPlayerRuleCompiler {
         CanvasPlayerView view=null;ExternalRule rule=null;
         CanvasPlayerBehavior behavior=null;
         if(!controls.isEmpty()){
-            var behaviorState=state.deepCopy();var b=select(behaviorState,boardId);filter(b,controls);
+            var behaviorState=state.deepCopy();var b=ExternalPlayerObjects.board(behaviorState,boardId);filter(b,controls);
             for(var raw:b.getAsJsonArray("nodes"))if(text(raw.getAsJsonObject(),"type","").equals("object"))raw.getAsJsonObject().add("props",new JsonObject());
             var compiled=ExternalPlayerBehaviorCompiler.compile(behaviorState,boardId);behavior=compiled.behavior();used.addAll(compiled.definitions());
         }
-        if(!visual.isEmpty()){var viewState=state.deepCopy();var v=select(viewState,boardId);filter(v,visual);var compiled=ExternalPlayerViewCompiler.compile(viewState,boardId,assets);view=compiled.view();used.addAll(compiled.definitions());}
+        if(!visual.isEmpty()){var viewState=state.deepCopy();var v=ExternalPlayerObjects.board(viewState,boardId);filter(v,visual);var compiled=ExternalPlayerViewCompiler.compile(viewState,boardId,assets);view=compiled.view();used.addAll(compiled.definitions());}
         if(!actual.isEmpty()){
             // Validate root appearance even when every display is event-driven.
             if(root.has("props")&&!root.getAsJsonObject("props").isEmpty()){
@@ -118,7 +123,7 @@ public final class ExternalPlayerRuleCompiler {
         }
     }
     private static Set<String> ancestors(String id,Map<String,List<String>> parents){var found=new LinkedHashSet<String>();var todo=new ArrayDeque<String>();todo.add(id);while(!todo.isEmpty()){var at=todo.remove();if(found.add(at))todo.addAll(parents.getOrDefault(at,List.of()));}return found;}
-    private static JsonObject select(JsonObject state,String id){return state.getAsJsonObject("privateContent").getAsJsonObject("studio").getAsJsonObject("canvas").getAsJsonArray("boards").asList().stream().map(JsonElement::getAsJsonObject).filter(b->id.equals(text(b,"id",""))).findFirst().orElseThrow();}
+
     private static void filter(JsonObject board,Set<String> keep){board.getAsJsonArray("nodes").asList().removeIf(n->!keep.contains(text(n.getAsJsonObject(),"id","")));board.getAsJsonArray("edges").asList().removeIf(e->!keep.contains(text(e.getAsJsonObject(),"from",""))||!keep.contains(text(e.getAsJsonObject(),"to","")));}
     private ExternalPlayerRuleCompiler(){}
 }

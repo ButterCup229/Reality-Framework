@@ -1,0 +1,9 @@
+{
+  "format": "reality.audio-preset", "version": 3, "name": "轻度人声修复",
+  "effects": [
+    {"type": "spectral_denoise", "parameters": {"reductionDb": 9}},
+    {"type": "dereverb", "parameters": {"strength": 0.35, "taps": 4}},
+    {"type": "deesser", "parameters": {"maxReductionDb": 6}},
+    {"type": "limiter", "parameters": {"ceilingDb": -1}}
+  ]
+}

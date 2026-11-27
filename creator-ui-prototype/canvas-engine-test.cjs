@@ -29,5 +29,19 @@ const childCopy=G.copy(mountBoard,['f']);assert.equal(childCopy.nodes[0].parentI
 const childDetach=structuredClone(mountBoard);delete childDetach.nodes[1].parentId;childDetach.edges=childDetach.edges.filter(e=>!e.mount);assert.equal(G.evaluate(childDetach,()=>20,'eat').chosen.length,0);
 console.log('PASS mounted ownership, owner/child copy boundaries, disabled event, invalid parent and detached inactivity');
 
+// Autosave keeps an unfinished target. Publication and non-player variable domains remain strict.
+{
+  const hide={...effect('hide'),effect:'hide',hideTargetMode:'value',hideVariable:''};
+  const board={...b,nodes:[o,hide],edges:[edge('o','hide')]};
+  G.validateDraft(board,defs);assert.equal(hide.hideTargetMode,'value');assert.throws(()=>G.validate(board,defs),/目标玩家或玩家数值/);
+  hide.hideVariable='world';assert.throws(()=>G.validateDraft(board,defs),/目标玩家或玩家数值/);
+  hide.hideVariable='san';G.validate(board,defs);
+  hide.hideViewerCheck={mode:'all',conditions:[{source:'observer',ref:'san',op:'has',right:'number',value:0}]};
+  const result=(viewer,target)=>G.evaluate(board,(role)=>role==='observer'?viewer:target).chosen.some(p=>p.node.id==='hide');
+  assert.equal(result(undefined,0),true);assert.equal(result(0,0),false);assert.equal(result(0,undefined),false);
+  hide.hideViewerCheck.conditions.push({source:'observer',ref:'san',op:'>',right:'number',value:5});
+  assert.equal(result(0,1),true);hide.hideViewerCheck.mode='any';assert.equal(result(0,1),false);
+  hide.hideViewerCheck.conditions[0].source='actor';assert.throws(()=>G.validate(board,defs),/可见者/);
+}
 // Newly added cards have their own IDs: connection, not hidden group metadata, establishes variants.
 {const object=(id,look)=>({id,type:'object',kind:'item',groupId:id,props:{appearance:look},slots:[]});const b={nodes:[object('base','minecraft:stone'),check('condition',[cond('<',30)]),object('apple','minecraft:apple')],edges:[edge('base','condition'),edge('condition','apple','yes')]};assert.deepEqual(G.evaluate(b,()=>20).objects.map(x=>x.node.id),['apple']);assert.deepEqual(G.evaluate(b,()=>50).objects.map(x=>x.node.id),['base']);}

@@ -7,6 +7,9 @@ import com.reality.neoforge.client.resource.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.core.BlockPos;
+import net.neoforged.neoforge.client.model.data.ModelData;
 import net.minecraft.world.item.*;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -38,19 +41,35 @@ public final class PublishedMeshPeek {
         // A near-plane crossing must not clip away the visible part or reuse stale pixels.
         return behind&&inFront?new PeekViewVolume.PixelRect(0,0,width,height):aperture.pixels(width,height);
     }
-    public static void item(ItemStack stack,ItemDisplayContext context,boolean left,PoseStack pose,MultiBufferSource housing,PublishedMeshBakedModel mesh,int light,int overlay){
+    static boolean canSeeThrough(ItemStack stack){
+        var mc=Minecraft.getInstance();var model=mc.getItemRenderer().getModel(stack,mc.level,mc.player,0);
+        return !PeekApertures.quads(model,null,ModelData.EMPTY,!model.isGui3d(),42).isEmpty();
+    }
+    static boolean canSeeThrough(BlockPos pos){return !blockPanes(pos).isEmpty();}
+    private static List<BakedQuad> blockPanes(BlockPos pos){
+        var mc=Minecraft.getInstance();var visual=ClientBlueprintBlocks.visual(pos);
+        var state=visual==null?mc.level.getBlockState(pos):visual;
+        var model=mc.getBlockRenderer().getBlockModel(state);
+        return PeekApertures.quads(model,state,java.util.Objects.requireNonNullElse(mc.level.getModelData(pos),ModelData.EMPTY),false,state.getSeed(pos));
+    }
+    public static void item(ItemStack stack,ItemDisplayContext context,boolean left,PoseStack pose,MultiBufferSource housing,BakedModel model,int light,int overlay){
         if(PeekShaders.mesh==null||!PublishedPeek.surfaceHand(stack,context))return;
         try(var state=new PeekRenderState()){
-            itemSurface(stack,context,left,pose,housing,mesh,light,overlay);
+            itemSurface(stack,context,left,pose,housing,model,light,overlay);
         }catch(RuntimeException failure){PeekRenderer.failed(failure);}
     }
-    private static void itemSurface(ItemStack stack,ItemDisplayContext context,boolean left,PoseStack pose,MultiBufferSource housing,PublishedMeshBakedModel mesh,int light,int overlay){
+    private static void itemSurface(ItemStack stack,ItemDisplayContext context,boolean left,PoseStack pose,MultiBufferSource housing,BakedModel model,int light,int overlay){
         var surface=PublishedPeek.surface();
-        var selected=com.reality.neoforge.client.render.item.ClientBlueprintView.resolve(stack,com.reality.core.creator.content.ItemBlueprint.Form.HELD).orElse(null);
-        if(selected==null||!surface.matches(selected.visualAsset()))return;
-        var quads=mesh.parts(surface.parts());pose.pushPose();
+        List<BakedQuad> quads;
+        if(surface!=null){
+            var selected=com.reality.neoforge.client.render.item.ClientBlueprintView.resolve(stack,com.reality.core.creator.content.ItemBlueprint.Form.HELD).orElse(null);
+            if(selected==null||!surface.matches(selected.visualAsset())||!(model instanceof PublishedMeshBakedModel mesh))return;
+            quads=mesh.parts(surface.parts());
+        }else quads=PeekApertures.quads(model,null,ModelData.EMPTY,!model.isGui3d(),42);
+        if(quads.isEmpty())return;
+        pose.pushPose();
         try{
-            mesh.applyTransform(context,pose,left);pose.translate(-.5,-.5,-.5);
+            model.applyTransform(context,pose,left);pose.translate(-.5,-.5,-.5);
             var transform=new Matrix4f(RenderSystem.getProjectionMatrix()).mul(RenderSystem.getModelViewMatrix()).mul(pose.last().pose());
             var main=Minecraft.getInstance().getMainRenderTarget();var rect=bounds(transform,quads,main.width,main.height);
             if(rect.empty())return;
@@ -71,13 +90,22 @@ public final class PublishedMeshPeek {
         }catch(RuntimeException failure){PeekRenderer.failed(failure);}
     }
     private static void blockSurface(RenderLevelStageEvent event){
-        var surface=PublishedPeek.surface();var pos=PublishedPeek.surfaceBlock();var visual=ClientBlueprintBlocks.visual(pos);
-        if(surface==null||visual==null)return;var ref=ClientBlueprintBlocks.texture(pos,visual);
-        if(!surface.matches(ref)||!(ClientPublishedItemAssets.model(ref) instanceof PublishedMeshBakedModel mesh))return;
-        var plane=mesh.plane(surface.parts());var quads=mesh.parts(surface.parts());var camera=event.getCamera().getPosition();
-        PeekSession.center=new Vec3(pos.getX()+plane.x(),pos.getY()+plane.y(),pos.getZ()+plane.z());
-        PeekSession.normal=new Vec3(plane.nx(),plane.ny(),plane.nz());
-        PeekSession.right=PeekSession.normal.cross(Math.abs(plane.ny())>.99?new Vec3(1,0,0):new Vec3(0,1,0)).normalize();
+        var surface=PublishedPeek.surface();var pos=PublishedPeek.surfaceBlock();if(pos==null)return;
+        var camera=event.getCamera().getPosition();List<BakedQuad> quads;
+        if(surface!=null){
+            var visual=ClientBlueprintBlocks.visual(pos);if(visual==null)return;var ref=ClientBlueprintBlocks.texture(pos,visual);
+            if(!surface.matches(ref)||!(ClientPublishedItemAssets.model(ref) instanceof PublishedMeshBakedModel mesh))return;
+            var plane=mesh.plane(surface.parts());quads=mesh.parts(surface.parts());
+            PeekSession.center=new Vec3(pos.getX()+plane.x(),pos.getY()+plane.y(),pos.getZ()+plane.z());
+            PeekSession.normal=new Vec3(plane.nx(),plane.ny(),plane.nz());
+        }else{
+            var center=Vec3.atCenterOf(pos);var delta=camera.subtract(center);
+            var face=net.minecraft.core.Direction.getNearest(delta.x,delta.y,delta.z);
+            quads=blockPanes(pos).stream().filter(q->delta.dot(Vec3.atLowerCornerOf(q.getDirection().getNormal()))>0).toList();
+            if(quads.isEmpty())return;
+            PeekSession.normal=Vec3.atLowerCornerOf(face.getNormal());PeekSession.center=center;
+        }
+        PeekSession.right=PeekSession.normal.cross(Math.abs(PeekSession.normal.y)>.99?new Vec3(1,0,0):new Vec3(0,1,0)).normalize();
         var pose=new PoseStack();pose.translate(pos.getX()-camera.x,pos.getY()-camera.y,pos.getZ()-camera.z);
         var main=Minecraft.getInstance().getMainRenderTarget();var transform=new Matrix4f(event.getProjectionMatrix()).mul(event.getModelViewMatrix()).mul(pose.last().pose());
         if(!PeekRenderer.prepareSurface(bounds(transform,quads,main.width,main.height)))return;

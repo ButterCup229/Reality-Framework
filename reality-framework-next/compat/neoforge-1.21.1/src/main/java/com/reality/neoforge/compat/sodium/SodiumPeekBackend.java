@@ -7,7 +7,7 @@ import com.reality.neoforge.client.work.ClientWorkAllocation;
 import static com.reality.common.diagnostics.PipelineMetrics.Stage.*;
 import java.lang.reflect.*;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
+import static com.reality.neoforge.compat.sodium.SodiumPeekBindings.*;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -27,9 +27,6 @@ public final class SodiumPeekBackend implements AutoCloseable {
     public record Completed(BlockPos origin, Set<ResourceLocation> sources, Object output, Throwable failure, long bytes) {
         public Completed { sources=Set.copyOf(sources); }
     }
-    private static final Class<?>[] NONE = {};
-    private static final Map<String,Class<?>> CLASSES=new ConcurrentHashMap<>();
-    private static final Map<List<?>,Method> METHODS=new ConcurrentHashMap<>();
     private final ClientLevel level;
     private final Object worldRenderer;
     private final Field managerField;
@@ -284,20 +281,5 @@ public final class SodiumPeekBackend implements AutoCloseable {
             try(var commands=(AutoCloseable)call(device,c("gl.device.RenderDevice"),"createCommandList",NONE)){action.accept(commands);}
             finally{call(null,c("gl.device.RenderDevice"),"exitManagedCode",NONE);}
         }catch(RuntimeException failure){throw failure;}catch(Exception failure){throw new IllegalStateException(failure);}
-    }
-    private static Class<?> c(String suffix){return CLASSES.computeIfAbsent(suffix,key->{try{return Class.forName("net.caffeinemc.mods.sodium.client."+key);}catch(ClassNotFoundException e){throw new IllegalStateException(e);}});}
-    private static Object create(String suffix,Class<?>[] types,Object...args){try{return c(suffix).getConstructor(types).newInstance(args);}catch(ReflectiveOperationException e){throw new IllegalStateException("Sodium constructor: "+suffix,e);}}
-    private static Object field(Object owner,String name){try{return (owner instanceof Class<?> type?type:owner.getClass()).getField(name).get(owner instanceof Class<?>?null:owner);}catch(ReflectiveOperationException e){throw new IllegalStateException("Sodium field: "+name,e);}}
-    private static Object privateField(Object owner,String name)throws ReflectiveOperationException{
-        var field=owner.getClass().getDeclaredField(name);field.setAccessible(true);return Objects.requireNonNull(field.get(owner));
-    }
-    private static Object call(Object owner,String name){return call(owner,owner.getClass(),name,NONE);}
-    private static Object call(Object owner,String name,Class<?>[] types,Object...args){return call(owner,owner.getClass(),name,types,args);}
-    private static Object call(Object owner,Class<?> type,String name,Class<?>[] types,Object...args){
-        try {
-            var key=List.of(type,name,List.of(types));
-            var method=METHODS.computeIfAbsent(key,k->{try{return type.getMethod(name,types);}catch(NoSuchMethodException e){throw new IllegalStateException(e);}});
-            return method.invoke(owner,args);
-        }catch(ReflectiveOperationException e){throw new IllegalStateException("Sodium method: "+name,e);}
     }
 }

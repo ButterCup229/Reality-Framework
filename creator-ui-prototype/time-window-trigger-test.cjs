@@ -31,6 +31,7 @@ const board={id:'b',name:'time window',timerElapsed:10,worldDayTime:1000,simulat
 const read=()=>8;read.acceptTrigger=()=>true;
 const env={model:{view:'canvas',actor:'a'},cRead:read,cBoard:()=>board,cCurrent:()=>t,RFGraph:G,RFTriggerMounts:M,document:{addEventListener(){}},clone:structuredClone,
   cCommit:fn=>fn(),cInspector(){},announce(){},opts:(values,selected)=>values.map(([v,label])=>`<option value="${v}"${v===selected?' selected':''}>${label}</option>`).join(''),esc:String,numberFrom:el=>Number(el.value)};
+env.cUseCurrentRangeDimension=()=>{}; // Isolated trigger test; context hydration has its own integration coverage.
 vm.createContext(env);vm.runInContext(fs.readFileSync(path.join(__dirname,'features/triggers/canvas-trigger-mounts.js'),'utf8'),env);
 require('./test-trigger-ui.cjs')(env);
 vm.runInContext('cInspector=()=>{}',env);

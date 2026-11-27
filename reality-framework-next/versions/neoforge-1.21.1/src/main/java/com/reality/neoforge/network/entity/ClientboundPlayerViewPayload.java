@@ -45,7 +45,7 @@ public record ClientboundPlayerViewPayload(ResourceLocation dimension, UUID targ
             if(skinAsset==null&&"".equals(skinModel))skinModel=null;
             if(skinAsset!=null&&(!skinAsset.category().equals(com.reality.core.creator.appearance.VisualAssetReference.PLAYER_SKIN)||!Set.of("wide","slim").contains(skinModel)||skinSource!=null)||skinAsset==null&&skinModel!=null)throw new IllegalArgumentException("Invalid custom skin");
             if (key == null || key.isEmpty() || key.length() > MAX_KEY_LENGTH
-                    || kind == null || !Set.of("glow", "value", "skin").contains(kind)
+                    || kind == null || !Set.of("glow", "value", "skin", "hide").contains(kind)
                     || label == null || label.length() > MAX_LABEL_LENGTH
                     || !Double.isFinite(value) || color < 0 || color > 0xffffff
                     || range == null || !Set.of("view", "loaded", "distance").contains(range)
@@ -54,8 +54,8 @@ public record ClientboundPlayerViewPayload(ResourceLocation dimension, UUID targ
             if (kind.equals("skin")) {
                 if (!key.equals("skin") || enabled != (skinSource != null||skinAsset!=null||ysm!=null||!skinPlayer.isEmpty()) || !range.equals("loaded") || requireSight)
                     throw new IllegalArgumentException("Invalid player skin entry");
-            } else if (kind.equals("glow")) {
-                if (!key.equals("glow")) throw new IllegalArgumentException("Invalid glow display key");
+            } else if (kind.equals("glow") || kind.equals("hide")) {
+                if (!key.equals(kind)) throw new IllegalArgumentException("Invalid player display key");
             } else {
                 if (!key.startsWith("value:")) throw new IllegalArgumentException("Invalid value display key");
                 String variable = key.substring("value:".length());

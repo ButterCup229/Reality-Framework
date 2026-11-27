@@ -1,9 +1,7 @@
 package com.reality.common.script.javascript;
 
+import com.reality.common.resource.ContentHash;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.Objects;
 
 /** Versioned real JavaScript source; deliberately unrelated to the legacy Reality DSL. */
@@ -33,7 +31,6 @@ public record JavaScriptProgram(int sourceVersion, String apiVersion, String sou
     }
 
     public static String hash(byte[] bytes) {
-        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)); }
-        catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+        return ContentHash.sha256(bytes);
     }
 }

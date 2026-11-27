@@ -221,6 +221,7 @@ public final class BlueprintBlockRuntime {
                     if(changed!=null&&(matches.isEmpty()||ExternalRuleService.changeSuppressed(com.reality.neoforge.creator.trigger.BlueprintCausality.key(event.program(),targetKey(r,target),key.participant()))))continue;
                     sources.computeIfAbsent(key,k->new HashSet<>()).addAll(matches);
                     var snapshot=captures.computeIfAbsent(targetId,k->capture(r,null,target));
+                    if(changed==null&&r.timers.conditional.contains(event.program().id())&&(!r.timers.conditional.sample(event.program().id(),key.participant(),targetId,snapshot.owner(),snapshot.context())||!event.program().acceptsTime(r.block.getLevel().getDayTime())))continue;
                     inputs.putIfAbsent(key,new Input(r,null,target,snapshot.owner(),snapshot.context(),participant));
                     selected.computeIfAbsent(key,k->new ArrayList<>()).add(event);
                 }

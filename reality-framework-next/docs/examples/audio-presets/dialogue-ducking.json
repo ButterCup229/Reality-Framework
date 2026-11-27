@@ -1,0 +1,6 @@
+{
+  "format": "reality.audio-preset", "version": 3, "name": "收听语音时压低音轨",
+  "effects": [
+    {"type": "sidechain_compressor", "parameters": {"detector": 2, "thresholdDb": -30, "ratio": 5, "attackMs": 10, "releaseMs": 300}}
+  ]
+}

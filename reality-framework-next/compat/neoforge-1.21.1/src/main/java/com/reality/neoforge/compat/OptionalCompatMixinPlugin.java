@@ -9,9 +9,17 @@ import net.neoforged.fml.loading.FMLLoader;
 
 /** Do not load optional mod classes (especially client renderers) during discovery. */
 public final class OptionalCompatMixinPlugin implements IMixinConfigPlugin {
+    /** Both optional packet guards and the reflection adapter share this gate. */
+    public static boolean sophisticatedInventorySupported(){
+        var mods=FMLLoader.getLoadingModList().getMods();
+        return mods.stream().anyMatch(mod->mod.getModId().equals("sophisticatedbackpacks")&&mod.getVersion().toString().equals("3.26.21"))
+                &&mods.stream().anyMatch(mod->mod.getModId().equals("sophisticatedcore")&&mod.getVersion().toString().equals("1.5.35"));
+    }
     @Override public void onLoad(String mixinPackage) {}
     @Override public String getRefMapperConfig() { return null; }
     @Override public boolean shouldApplyMixin(String target, String mixin) {
+        if(mixin.contains("SophisticatedInventory"))return sophisticatedInventorySupported();
+        if(mixin.contains("SoundPhysicsFilter"))return FMLLoader.getLoadingModList().getMods().stream().anyMatch(mod->mod.getModId().equals("sound_physics_remastered")&&mod.getVersion().toString().equals("1.21.1-1.5.1"));
         if(mixin.contains("Axiom"))return FMLLoader.getLoadingModList().getMods().stream().anyMatch(mod->mod.getModId().equals("axiom")&&mod.getVersion().toString().equals("6.1.3"));
         if(mixin.contains("AdAstraFloodFill"))return FMLLoader.getLoadingModList().getMods().stream().anyMatch(mod->mod.getModId().equals("ad_astra")&&mod.getVersion().toString().equals("1.16.26"));
         if(mixin.contains("Ysm")&&Boolean.getBoolean("reality.compatSmokeBaseline"))return false;

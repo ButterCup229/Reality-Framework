@@ -40,7 +40,7 @@ class EntitySharedAbilitiesStoreTest {
             var directory=data.resolve(ability);var doc=document(ability);var entity=definition(doc);var row=source(doc,entity);
             var library=new EntityBlueprintStore(directory);library.save(entity,null);assertEquals(EntityBlueprintStore.FORMAT,new EntityBlueprintStore(directory).catalog().format());assertEquals(entity,new EntityBlueprintStore(directory).find(entity.id()).orElseThrow());
             var target=new EntityInstanceOverrideStore.Locator(UUID.randomUUID(),entity.id());var saved=new EntityInstanceOverrideStore(directory).replace(target,0,entity);assertEquals(EntityInstanceOverrideStore.FORMAT,saved.format());assertEquals(saved,new EntityInstanceOverrideStore(directory).find(target).orElseThrow());
-            new EntityAuthoringSourceStore(directory).save(row);assertEquals(16,row.format());assertEquals(row,new EntityAuthoringSourceStore(directory).find(row.template(),row.hash()).orElseThrow());
+            new EntityAuthoringSourceStore(directory).save(row);assertEquals(EntityAuthoringSourceStore.FORMAT,row.format());assertEquals(row,new EntityAuthoringSourceStore(directory).find(row.template(),row.hash()).orElseThrow());
         }
     }
 
@@ -82,7 +82,7 @@ class EntitySharedAbilitiesStoreTest {
         write(catalogFile,catalogBytes);write(authorFile,authorBytes);write(overrideFile,overrideBytes);
         var upgraded=definition(document("entity_ai"));new EntityBlueprintStore(data).save(upgraded,old);new EntityAuthoringSourceStore(data).save(oldSource);var stored=new EntityInstanceOverrideStore(data).replace(locator,3,upgraded);
         assertEquals(4,stored.revision());assertEquals(EntityInstanceOverrideStore.FORMAT,stored.format());assertEquals(upgraded,stored.definition());
-        assertEquals(EntityBlueprintStore.FORMAT,new EntityBlueprintStore(data).catalog().format());var refreshed=new EntityAuthoringSourceStore(data).find(old.id(),oldSource.hash()).orElseThrow();assertEquals(16,refreshed.format());assertEquals(oldSource.hash(),refreshed.hash());
+        assertEquals(EntityBlueprintStore.FORMAT,new EntityBlueprintStore(data).catalog().format());var refreshed=new EntityAuthoringSourceStore(data).find(old.id(),oldSource.hash()).orElseThrow();assertEquals(EntityAuthoringSourceStore.FORMAT,refreshed.format());assertEquals(oldSource.hash(),refreshed.hash());
         for(var expected:Map.of(data,catalogBytes,authorFile.getParent(),authorBytes,overrideFile.getParent(),overrideBytes).entrySet())try(var files=Files.list(expected.getKey())){
             var backups=files.filter(p->p.toString().endsWith(".backup")).toList();assertEquals(1,backups.size());assertEquals(expected.getValue(),Files.readString(backups.getFirst()));
         }

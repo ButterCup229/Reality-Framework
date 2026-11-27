@@ -41,6 +41,7 @@ public final class ClientRealityRaycastService {
      * distances with vanilla HitResult.
      */
     public Optional<RaycastHit<RealityObjectDefinition>> updateTargetPicking(float partialTick) {
+        currentHoveredObject = null;
         Minecraft mc = Minecraft.getInstance();
         Player player = mc.player;
         if (player == null || mc.level == null) {
@@ -52,11 +53,13 @@ public final class ClientRealityRaycastService {
         Vec3 viewVec = player.getViewVector(partialTick);
         double reach = Math.max(player.blockInteractionRange(), player.entityInteractionRange());
 
-        Ray3d ray = Ray3d.of(
+        var pickingRay = pickingRay(
                 new Vector3d(eyePos.x, eyePos.y, eyePos.z),
                 new Vector3d(viewVec.x, viewVec.y, viewVec.z),
                 reach
         );
+        if (pickingRay.isEmpty()) return Optional.empty();
+        Ray3d ray = pickingRay.get();
 
         List<RealityObjectDefinition> activeObjects = ClientRealityObjectCache.getInstance().getActiveObjects();
         Optional<RaycastHit<RealityObjectDefinition>> realityHitOpt = RaycastEngine.raycastObjects(
@@ -91,6 +94,13 @@ public final class ClientRealityRaycastService {
             currentHoveredObject = null;
             return Optional.empty();
         }
+    }
+
+    /** Zero reach is a valid player restriction, not a zero-length geometric ray.
+     * Invalid external attributes also produce no target; never grant fallback reach. */
+    static Optional<Ray3d> pickingRay(Vector3d origin, Vector3d direction, double reach) {
+        return reach > 0 && Double.isFinite(reach)
+                ? Optional.of(Ray3d.of(origin, direction, reach)) : Optional.empty();
     }
 
     /**

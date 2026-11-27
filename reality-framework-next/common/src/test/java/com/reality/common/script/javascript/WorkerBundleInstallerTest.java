@@ -15,7 +15,7 @@ class WorkerBundleInstallerTest {
     @TempDir Path root;
     private record Bundle(byte[] bytes,String hash){}
     private Bundle validBundle() throws IOException {
-        var manifest=JsonParser.parseString("{\"format\":1,\"protocol\":2,\"sourceVersion\":1,\"apiVersion\":\"reality-js-1\",\"engineVersion\":\"24.1.2\",\"mainClass\":\"com.reality.scriptworker.WorkerMain\",\"jars\":[]}").getAsJsonObject();
+        var manifest=JsonParser.parseString("{\"format\":1,\"protocol\":2,\"sourceVersion\":1,\"apiVersion\":\"reality-js-1\",\"engineVersion\":\"kubejs-rhino-2101\",\"mainClass\":\"com.reality.scriptworker.WorkerMain\",\"jars\":[]}").getAsJsonObject();
         var entries=new LinkedHashMap<String,byte[]>();
         for(int i=0;i<2;i++){
             String path="lib/"+i+".jar";byte[] content={(byte)i};entries.put(path,content);

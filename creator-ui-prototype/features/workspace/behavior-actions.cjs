@@ -9,7 +9,7 @@ const RFBehaviorActions=(()=>{
     ['drink_item','饮用物品','item','物品'],['drop_item','丢弃物品','item','物品'],
     ['interact_block','右键操作方块','block','方块'],['interact_entity','与实体互动','entity','实体'],
     ['attack_entity','攻击接触实体','entity','实体'],['sprint','疾跑','none','移动'],
-    ['sneak','潜行','none','移动']
+    ['sneak','潜行','none','移动'],['death','死亡','none','生存']
   ];
   const entries=Object.fromEntries(rows.map(([key,label,target,group])=>[key,{label,target,group}]));
   return {entries,keys:rows.map(r=>r[0]),labels:Object.fromEntries(rows.map(r=>r.slice(0,2))),

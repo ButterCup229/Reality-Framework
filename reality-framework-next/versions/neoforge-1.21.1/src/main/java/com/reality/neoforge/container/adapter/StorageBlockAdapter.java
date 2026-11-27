@@ -1,5 +1,7 @@
 package com.reality.neoforge.container.adapter;
 
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.inventory.ChestMenu;
 import com.reality.core.container.PersonalInventoryState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -9,7 +11,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-
 import java.util.Optional;
 
 /**
@@ -77,13 +78,20 @@ public interface StorageBlockAdapter {
     /**
      * Creates the appropriate container menu for the player.
      */
-    AbstractContainerMenu createMenu(
+    default AbstractContainerMenu createMenu(
             int windowId,
             Inventory playerInventory,
             Container container,
             Component title,
             int slotCount
-    );
+    ) {
+        if (slotCount <= 9) return new ChestMenu(MenuType.GENERIC_9x1, windowId, playerInventory, container, 1);
+        if (slotCount <= 18) return new ChestMenu(MenuType.GENERIC_9x2, windowId, playerInventory, container, 2);
+        if (slotCount <= 27) return ChestMenu.threeRows(windowId, playerInventory, container);
+        if (slotCount <= 36) return new ChestMenu(MenuType.GENERIC_9x4, windowId, playerInventory, container, 4);
+        if (slotCount <= 45) return new ChestMenu(MenuType.GENERIC_9x5, windowId, playerInventory, container, 5);
+        return ChestMenu.sixRows(windowId, playerInventory, container);
+    }
 
     /**
      * Priority of this adapter when matching. Higher priority adapters are checked first.

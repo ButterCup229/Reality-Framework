@@ -1,6 +1,6 @@
 package com.reality.common.creator.trigger;
 
-
+import com.reality.common.resource.ContentHash;
 import com.google.gson.*;
 import com.reality.common.path.DefaultRealityPathService;
 import java.io.*;
@@ -145,9 +145,8 @@ final class CanvasTimeBudgetRecordStore {
         var key=key(row);capacity(key,bytes);total+=bytes-lengths.getOrDefault(key,0);lengths.put(key,bytes);index.put(key,row);
     }
     private static CanvasTimeBudgetStore.Key key(CanvasTimeBudgetRuntime.Snapshot row){return new CanvasTimeBudgetStore.Key(row.source(),row.generation());}
-    private static String name(CanvasTimeBudgetStore.Key key){
-        try{return key.source()+"-"+HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(key.generation().getBytes(StandardCharsets.UTF_8)))+".json";}
-        catch(NoSuchAlgorithmException impossible){throw new IllegalStateException(impossible);}
+    private static String name(CanvasTimeBudgetStore.Key key) {
+        return key.source() + "-" + ContentHash.sha256Utf8(key.generation()) + ".json";
     }
     private static byte[] serialize(CanvasTimeBudgetRuntime.Snapshot row){return com.reality.common.creator.schema.CreatorJson.JSON.toJson(row).getBytes(StandardCharsets.UTF_8);}
     private byte[] read(Path path)throws IOException{

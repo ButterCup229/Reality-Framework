@@ -19,9 +19,14 @@ public final class BuildingLayerCompiler {
     }
     private BuildingLayerCompiler() {}
 
+    // 输入是按优先级排列的不可变切片，可以后台计算；不能在这里访问活动世界或功能方块数据。
+    // managed 位表示被覆盖的坐标，显式空气同样占位；不能把空气当“缺失”再透出低层建筑。
     public static Compiled compile(List<BuildingScene.ProjectionSlice> sources) throws IOException {
         try (var metric = PipelineMetrics.begin(PipelineMetrics.Stage.LAYER_COMPILE)) {
         if (sources.isEmpty() || sources.size() > BuildingSectionManifest.MAX_LAYERS) throw new IOException("Invalid layer count");
+        if (Thread.currentThread().isInterrupted()) throw new IOException("Cancelled manifest");
+        var prepared=sources.getFirst().prepared();
+        if(prepared!=null)return prepared;
         var occupied = new BitSet(4096); var blobs = new ArrayList<BuildingCacheBlob>();
         var contents = new ArrayList<Content>(); var palette = new HashSet<String>();
         for (var source : sources) {

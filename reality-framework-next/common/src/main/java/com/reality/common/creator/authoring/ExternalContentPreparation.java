@@ -28,6 +28,8 @@ public final class ExternalContentPreparation {
         }
     }
 
+    // 这里只生成素材地址计划和内容产物，不写文件、不发布规则；发布和实例编辑共用同一准备顺序。
+    // 调用方仍须在游戏提交前检查权限、会话／版本及注册表，不能把 Prepared 当作已授权结果。
     public static Prepared prepare(JsonObject authored, String boardId) {
         var assets = ExternalAssetCompiler.prepare(authored, boardId);
         var plan = PublishedAssetStore.plan(assets);

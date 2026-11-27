@@ -1,7 +1,8 @@
 package com.reality.common.creator.authoring;
+
+import com.reality.common.resource.ContentHash;
 import com.reality.common.creator.assets.AssetBundle;
 import com.reality.common.creator.schema.ExternalStatusPresentation;
-
 import com.reality.core.creator.appearance.VisualAssetReference;
 import com.reality.core.creator.content.CanvasObjectStage;
 import com.reality.core.creator.content.ItemBlueprint;
@@ -20,7 +21,6 @@ import com.reality.core.creator.trigger.CanvasTimeWindow;
 import com.reality.core.creator.trigger.CanvasTimer;
 import com.reality.core.creator.trigger.CanvasTriggerMounts;
 import com.reality.core.creator.trigger.CanvasTriggerQuota;
-
 import com.google.gson.*;
 import com.reality.core.variable.*;
 import java.nio.charset.StandardCharsets;
@@ -31,7 +31,9 @@ final class ExternalCanvasCompiler {
     static String text(JsonObject o,String k,String fallback){return com.reality.common.creator.graph.DraftFields.text(o,k,fallback);}
     static boolean flag(JsonObject o,String k,boolean fallback){return o.has(k)?o.get(k).getAsBoolean():fallback;}
     static UUID identity(String text){return UUID.nameUUIDFromBytes(text.getBytes(StandardCharsets.UTF_8));}
-    static String fingerprint(String data){try{return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(data.getBytes(StandardCharsets.UTF_8)));}catch(java.security.NoSuchAlgorithmException impossible){throw new IllegalStateException(impossible);}}
+    static String fingerprint(String data) {
+        return ContentHash.sha256Utf8(data);
+    }
     private record Behavior(com.reality.core.event.EventType event,List<CanvasEventProgram.Node> nodes,CanvasTimer schedule,CanvasEventCombination combination,CanvasTriggerMounts delay,CanvasTriggerMounts.Range transition,CanvasObjectChangeWatch changeWatch,CanvasTimeWindow timeWindow,CanvasTimeBudgetBinding budget,Long actionInterval,CanvasEventSequence sequence){}
     static ExternalContentCompiler.Product compile(JsonObject state,JsonObject board){
         return compile(state,board,Map.of());
@@ -100,7 +102,7 @@ final class ExternalCanvasCompiler {
                     ||outputs.getOrDefault(owner,List.of()).stream().noneMatch(e->text(e,"to","").equals(id)&&flag(e,"mount",false)))throw new IllegalArgumentException("此功能或效果链尚未接通："+text(n,"name",id));
             }else if(!Set.of("check","range","trigger","effect").contains(type)&&!(allowScript&&type.equals("script")))throw new IllegalArgumentException("此卡片尚未接通游戏发布："+text(n,"name",type));
         }
-        var events=ExternalItemEventCompiler.compile(boardId,ordered,compilationNodes,outputs,id->{var n=compilationNodes.get(id);if(text(n,"type","").equals("script")){if(!allowScript)throw new IllegalArgumentException("代码卡仅支持明确的全局即时事件");return new CanvasEventProgram.Node(List.of(),true,Integer.MIN_VALUE,null,List.of(),null,false,ExternalJavaScriptCompiler.compile(boardId,n,definitions,used));}return eventNode(n,definitions,used);},id->changeWatch(compilationNodes.get(id),definitions,used),false,budgetSources.keySet(),budgetSources);
+        var events=ExternalItemEventCompiler.compile(boardId,ordered,compilationNodes,outputs,id->{var n=compilationNodes.get(id);if(text(n,"type","").equals("script")){if(!allowScript)throw new IllegalArgumentException("代码卡仅支持明确的全局即时事件");return new CanvasEventProgram.Node(List.of(),true,Integer.MIN_VALUE,null,List.of(),null,false,ExternalJavaScriptCompiler.compile(boardId,n,definitions,used));}var playerEffect=ExternalItemPlayerEffects.node(boardId,n,definitions,used,assets);return playerEffect!=null?playerEffect:eventNode(n,definitions,used,false,identity("reality:external-content:"+boardId));},id->changeWatch(compilationNodes.get(id),definitions,used),false,budgetSources.keySet(),budgetSources);
         var eventPrograms=events.programs();
         var budgets=new LinkedHashMap<UUID,CanvasTimeBudgetBinding>();
         for(var p:eventPrograms){
@@ -131,7 +133,8 @@ final class ExternalCanvasCompiler {
             String hand=product==null?null:text(n.getAsJsonObject("props"),"handSkin",product.appearance());if(hand!=null&&!hand.contains(":"))hand="minecraft:"+hand;
             program.add(new CanvasItemProgram.Node(owner,text(n,"name","对象"),product==null?null:product.appearance(),product==null?null:product.item().capabilities().food(),all,tests,priority,next,product==null?null:clickCapabilities(product.item().capabilities(),owner,eventPrograms),signature,hand,product==null?null:ExternalVisualAssetBindings.texture(n,boardId,assets),product==null?null:ExternalObjectText.read(board,id)));
         }
-        var base=products.get(rootId);var item=new ItemBlueprint(base.id(),base.name(),base.appearance(),"",base.item().capabilities(),List.of(),values,Map.of(),new CanvasItemProgram(program,objectStages(eventPrograms,program)),eventPrograms,Map.of(),null,budgets);
+        var areas=ExternalItemAreas.compile(boardId,nodes,eventPrograms);
+        var base=products.get(rootId);var item=new ItemBlueprint(base.id(),base.name(),base.appearance(),"",base.item().capabilities(),List.of(),values,Map.of(),new CanvasItemProgram(program,objectStages(eventPrograms,program)),eventPrograms,Map.of(),null,budgets,areas);
         return new ExternalContentCompiler.Product(base.id(),base.name(),"item",base.appearance(),item,List.copyOf(used));
     }
     private static CanvasItemProgram.Stages objectStages(List<CanvasEventProgram> events,List<CanvasItemProgram.Node> nodes){
@@ -146,7 +149,7 @@ final class ExternalCanvasCompiler {
         var actions=new HashSet<>(base.actions());
         for(String action:List.of("use","use_air","sneak_use","attack_air","sneak_attack_air"))
             if(programs.stream().anyMatch(p->p.owner().equals(owner)&&p.accepts(ExternalFunctions.event(action))))actions.add(action);
-        return new ItemBlueprint.Capabilities(base.food(),base.attackDamage(),base.durability(),actions,base.equipment(),base.potion(),base.peek(),base.book(),base.visuals());
+        return new ItemBlueprint.Capabilities(base.food(),base.attackDamage(),base.durability(),actions,base.equipment(),base.potion(),base.peek(),base.book(),base.visuals(),base.maxStackSize());
     }
     static CanvasObjectChangeWatch changeWatch(JsonObject node,Map<String,VariableDefinition> definitions,Set<VariableDefinition> used){
         String mode=text(node,"watchMode","selected");if(!Set.of("all","selected").contains(mode))throw new IllegalArgumentException("监听方式无效");
@@ -158,6 +161,9 @@ final class ExternalCanvasCompiler {
         return eventNode(n,definitions,used,false);
     }
     static CanvasEventProgram.Node eventNode(JsonObject n,Map<String,VariableDefinition> definitions,Set<VariableDefinition> used,boolean entitySelf){
+        return eventNode(n,definitions,used,entitySelf,null);
+    }
+    private static CanvasEventProgram.Node eventNode(JsonObject n,Map<String,VariableDefinition> definitions,Set<VariableDefinition> used,boolean entitySelf,UUID behaviorSource){
         String type=text(n,"type","");var tests=new ArrayList<CanvasItemProgram.Test>();boolean all=true;int priority=Integer.MIN_VALUE;CanvasEventProgram.Effect effect=null;CanvasRegion region=null;
         if(type.equals("script"))throw new IllegalArgumentException("代码卡仅支持明确的全局即时事件，物品 / 方块 / 生物尚未接通");
         if(type.equals("check")){all=text(n,"mode","").equals("all");if(!all&&!text(n,"mode","").equals("any"))throw new IllegalArgumentException("检查模式无效");priority=flag(n,"_randomInternal",false)?Integer.MIN_VALUE:priority(n);
@@ -167,16 +173,26 @@ final class ExternalCanvasCompiler {
         if(type.equals("trigger")&&n.has("quota")){var q=CanvasTriggerQuota.parse(n.get("quota").getAsString());tests.add(new CanvasItemProgram.Test(StudioDataInput.builtin(q.subject(),q.key()),">",StudioDataInput.constant(q.minimum())));}
         if(type.equals("trigger")){var mounts=ExternalItemEventCompiler.mounts(n);if(mounts!=null&&mounts.range()!=null&&mounts.range().enabled()&&!mounts.spatialTransition())region=mounts.range().region();}
         if(type.equals("effect")&&Set.of("quota_restore","quota_reset").contains(text(n,"effect",""))){var q=CanvasTriggerQuota.parse(text(n,"quota",""));effect=q.effect(text(n,"effect",""),n.get("value").getAsBigDecimal().intValueExact(),text(n,"id",""));}
-        else if(type.equals("effect")&&Set.of("audio","video","image","bgm","media_control","screen","voice").contains(text(n,"effect",""))){
+        else if(type.equals("effect")&&Set.of("audio","video","animation","scene_entry","image","bgm","media_control","screen","voice","game_sound").contains(text(n,"effect",""))){
             String target=text(n,"target","actor");if(!Set.of("actor","target").contains(target))throw new IllegalArgumentException("音视频需选择事件发起者或实际目标玩家");
-            var action=text(n,"effect","").equals("voice")?ExternalVoiceEffects.action(n):text(n,"effect","").equals("screen")?ExternalScreenEffects.action(n,definitions,used):ExternalMediaActions.action(n);
+            var action=text(n,"effect","").equals("game_sound")?ExternalAudioEffects.game(n):text(n,"effect","").equals("voice")?ExternalVoiceEffects.action(n):text(n,"effect","").equals("screen")?ExternalScreenEffects.action(n,definitions,used):ExternalMediaActions.action(n);
             effect=new CanvasEventProgram.Effect("media",VariableDomain.PLAYER,null,0,0,null,text(n,"id",""),target.equals("target")?StudioDataInput.Role.TARGET:null,null,null,null,null,null,null,action);
+        }else if(type.equals("effect")&&text(n,"effect","").equals("behavior")){
+            if(behaviorSource==null||!text(n,"target","actor").equals("actor"))
+                throw new IllegalArgumentException("物品玩家行为作用于实际操作玩家，请选择事件发起者");
+            var action=ExternalTimedPlayerBehavior.read(behaviorSource,n,definitions,used);
+            effect=new CanvasEventProgram.Effect("player_behavior",VariableDomain.PLAYER,null,0,0,null,action.card(),null,null,null,null,null,null,action);
         }else if(type.equals("effect")&&Set.of("damage","heal","native_value","attribute").contains(text(n,"effect",""))){
             String target=text(n,"target","actor"),kind=text(n,"effect","");
             if(!Set.of("actor","target").contains(target)&&!(entitySelf&&target.equals("self")))throw new IllegalArgumentException("属性效果请选择实际操作玩家／事件目标，只有生物可选择自身");
             String operation=kind.equals("attribute")?"attribute_"+text(n,"attributeMode","set"):kind.equals("native_value")?text(n,"nativeOperation","damage"):kind;
             if(kind.equals("native_value")&&!Set.of("damage","heal","food_add","food_set").contains(operation))throw new IllegalArgumentException("未知原版数值操作");
             effect=new CanvasEventProgram.Effect(operation,entitySelf&&target.equals("self")?VariableDomain.ENTITY:VariableDomain.PLAYER,kind.equals("attribute")?text(n,"attribute","max_health"):null,n.has("value")?n.get("value").getAsDouble():kind.equals("attribute")?20:1,0,null,text(n,"id",""),target.equals("target")?StudioDataInput.Role.TARGET:null);
+            if(kind.equals("attribute")){
+                String mode=text(n,"attributeDurationMode","permanent");
+                if(!Set.of("permanent","timed").contains(mode))throw new IllegalArgumentException("属性时长模式无效");
+                if(mode.equals("timed"))effect=effect.withAttributeDuration(n.has("duration")?n.get("duration").getAsBigDecimal().intValueExact():200);
+            }
         }else if(type.equals("effect")&&text(n,"effect","").equals("status")){
             String target=text(n,"target","");if(!Set.of("actor","target").contains(target)&&!(entitySelf&&target.equals("self")))throw new IllegalArgumentException("药水状态目前支持事件发起者或命中生物；观察者需要明确观察范围，物品与世界请用自定义数值状态");
             var status=new CanvasEventProgram.NativeStatus(text(n,"text",""),n.has("duration")?n.get("duration").getAsBigDecimal().intValueExact():200,n.has("value")?n.get("value").getAsBigDecimal().intValueExact():1,flag(n,"enabled",true),ExternalStatusPresentation.read(n));

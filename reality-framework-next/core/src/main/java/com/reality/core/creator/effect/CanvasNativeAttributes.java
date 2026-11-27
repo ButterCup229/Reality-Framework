@@ -32,7 +32,11 @@ public final class CanvasNativeAttributes {
             if(bounds==null||operation.equals("attribute_set")&&!bounds.accepts(value))throw new IllegalArgumentException("未知原版属性或设置值超出原版范围："+attribute);
         }else throw new IllegalArgumentException("未知原版属性效果");
     }
-    public record Action(String operation,String attribute,double value){public Action{validate(operation,attribute,value);}}
+    public record Action(String operation,String attribute,double value,int duration,String key){
+        public Action(String operation,String attribute,double value){this(operation,attribute,value,0,null);}
+        public Action{validate(operation,attribute,value);if(duration<0||duration>0&&(!operation.startsWith("attribute_")||key==null||key.isBlank()||key.length()>512))throw new IllegalArgumentException("限时属性的时间或来源无效");}
+    }
+    private static Action action(CanvasEventProgram.Effect effect){return new Action(effect.operation(),effect.variable(),effect.value(),effect.attributeDuration()==null?0:effect.attributeDuration(),effect.sourceId());}
     /** Same-card fanout was deduplicated by the effect engine. Distinct additions sum once. */
     public static List<Action> resolve(List<CanvasEventProgram.Effect> effects){
         var groups=new LinkedHashMap<String,List<CanvasEventProgram.Effect>>();
@@ -42,12 +46,17 @@ public final class CanvasNativeAttributes {
             var first=group.getFirst();String op=first.operation();
             if(Set.of("attribute_add","damage","heal","food_add").contains(op)&&group.stream().allMatch(e->e.operation().equals(op))){
                 double total=group.stream().map(e->java.math.BigDecimal.valueOf(e.value())).reduce(java.math.BigDecimal.ZERO,java.math.BigDecimal::add).doubleValue();
-                result.add(new Action(op,first.variable(),total));
+                // Timed additions keep separate identities and expiry; merging them would lose independent lifetimes.
+                if(op.equals("attribute_add")&&group.stream().anyMatch(e->e.attributeDuration()!=null)){
+                    double permanent=group.stream().filter(e->e.attributeDuration()==null).mapToDouble(CanvasEventProgram.Effect::value).sum();
+                    if(group.stream().anyMatch(e->e.attributeDuration()==null))result.add(new Action(op,first.variable(),permanent));
+                    group.stream().filter(e->e.attributeDuration()!=null).map(CanvasNativeAttributes::action).forEach(result::add);
+                }else result.add(new Action(op,first.variable(),total));
             }else{
                 int priority=group.stream().mapToInt(CanvasEventProgram.Effect::priority).max().orElseThrow();
                 var top=group.stream().filter(e->e.priority()==priority).toList();var chosen=top.getFirst();
-                if(top.stream().anyMatch(e->!e.operation().equals(chosen.operation())||Double.compare(e.value(),chosen.value())!=0))throw new IllegalArgumentException("同优先级属性效果冲突："+(chosen.variable()==null?"生命":chosen.variable()));
-                result.add(new Action(chosen.operation(),chosen.variable(),chosen.value()));
+                if(top.stream().anyMatch(e->!e.operation().equals(chosen.operation())||Double.compare(e.value(),chosen.value())!=0||!Objects.equals(e.attributeDuration(),chosen.attributeDuration())))throw new IllegalArgumentException("同优先级属性效果冲突："+(chosen.variable()==null?"生命":chosen.variable()));
+                result.add(action(chosen));
             }
         }
         return List.copyOf(result);

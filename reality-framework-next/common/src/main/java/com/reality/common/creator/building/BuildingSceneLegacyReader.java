@@ -24,6 +24,7 @@ final class BuildingSceneLegacyReader {
         var fields = new HashSet<String>();
         in.beginObject();
         while (in.hasNext()) {
+            BuildingSceneStore.checkLoadingInterrupted();
             String name = field(in, fields);
             switch (name) {
                 case "revision" -> revision = in.nextLong();
@@ -48,6 +49,7 @@ final class BuildingSceneLegacyReader {
         var fields = new HashSet<String>();
         in.beginObject();
         while (in.hasNext()) {
+            BuildingSceneStore.checkLoadingInterrupted();
             switch (field(in, fields)) {
                 case "config" -> config = JSON.getAdapter(BuildingScene.Config.class).read(in);
                 case "original" -> original = cells(in);
@@ -56,6 +58,7 @@ final class BuildingSceneLegacyReader {
                     states = new LinkedHashMap<>();
                     in.beginObject();
                     while (in.hasNext()) {
+                        BuildingSceneStore.checkLoadingInterrupted();
                         String id = in.nextName();
                         UUID.fromString(id);
                         if (states.containsKey(id) || states.size() >= 32) throw new IOException("建筑状态重复或超过 32 个");
@@ -80,6 +83,7 @@ final class BuildingSceneLegacyReader {
         var pending = new HashMap<String, BuildingScene.Cell[]>();
         in.beginObject();
         while (in.hasNext()) {
+            BuildingSceneStore.checkLoadingInterrupted();
             var pos = BuildingScene.Pos.parse(in.nextName());
             String section = (pos.x() >> 4) + "," + (pos.y() >> 4) + "," + (pos.z() >> 4);
             var cells = pending.computeIfAbsent(section, key -> new BuildingScene.Cell[4096]);
@@ -89,6 +93,7 @@ final class BuildingSceneLegacyReader {
             var fields = new HashSet<String>();
             in.beginObject();
             while (in.hasNext()) {
+                BuildingSceneStore.checkLoadingInterrupted();
                 if (field(in, fields).equals("block")) block = in.nextString(); else in.skipValue();
             }
             in.endObject();

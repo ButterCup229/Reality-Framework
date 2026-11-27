@@ -9,6 +9,7 @@ import net.minecraft.world.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
+import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.item.component.*;
 import net.minecraft.world.level.Level;
 import java.util.*;
@@ -28,8 +29,19 @@ public final class BlueprintItem extends Item {
     private static final Map<LivingEntity,Use> CLIENT_USES=new WeakHashMap<>();
     private static final Map<LivingEntity,Completed> COMPLETED=new WeakHashMap<>();
     public BlueprintItem(Properties properties){super(properties);}
+    @Override public int getMaxStackSize(ItemStack stack){return BlueprintStacks.configuredLimit(stack);}
+    @Override public boolean overrideOtherStackedOnMe(ItemStack stack,ItemStack carried,net.minecraft.world.inventory.Slot slot,ClickAction action,Player player,SlotAccess access){
+        // Vanilla's (count + 1) / 2 overflows only at the signed integer boundary.
+        if(action==ClickAction.SECONDARY&&carried.isEmpty()&&stack.getCount()==Integer.MAX_VALUE&&slot.mayPickup(player)){
+            slot.tryRemove(stack.getCount()/2+stack.getCount()%2,Integer.MAX_VALUE,player).ifPresent(taken->{access.set(taken);slot.onTake(player,taken);});return true;
+        }
+        return false;
+    }
     public static Optional<UUID> id(ItemStack stack) {
-        if(!(stack.getItem() instanceof BlueprintItem))return Optional.empty();
+        if(!(stack.getItem() instanceof BlueprintItem)){
+            return !stack.isEmpty() && stack.has(DataComponents.CUSTOM_DATA) && !BlueprintItemOverrides.reference(stack).isEmpty()
+                    ? Optional.of(NativeItemBoard.template(stack)) : Optional.empty();
+        }
         var data=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).getUnsafe();
         try{return Optional.of(UUID.fromString(data.getString(BLUEPRINT_KEY)));}catch(IllegalArgumentException e){return Optional.empty();}
     }
@@ -48,10 +60,12 @@ public final class BlueprintItem extends Item {
         if(definition.requiresIndividual())BlueprintStacks.makeIndividual(stack);
         metadata(stack,definition);return stack;
     }
-    static void metadata(ItemStack stack,ItemBlueprint definition) {
-        var name=Component.literal(definition.name());
+    public static void metadata(ItemStack stack,ItemBlueprint definition) {
+        BlueprintStacks.configureLimit(stack,definition);
+        var text=definition.baseText();
+        var name=Component.literal(text.name());
         if(!name.equals(stack.get(DataComponents.ITEM_NAME)))stack.set(DataComponents.ITEM_NAME,name);
-        var lore=new ItemLore(definition.description().isBlank()?List.of():List.of(Component.literal(definition.description())));
+        var lore=new ItemLore(text.description().lines().<Component>map(Component::literal).toList());
         if(!lore.equals(stack.get(DataComponents.LORE)))stack.set(DataComponents.LORE,lore);
     }
     @Override public void inventoryTick(ItemStack stack,Level level,Entity entity,int slot,boolean selected) {
@@ -59,7 +73,6 @@ public final class BlueprintItem extends Item {
         if(!level.isClientSide()&&shielding(stack)&&(!(entity instanceof LivingEntity living)||!living.isUsingItem()||living.getUseItem()!=stack))shieldUse(stack,false);
         if(!level.isClientSide()&&entity.tickCount%20==0){com.reality.neoforge.holder.TemporaryModifierData.retain(stack);BlueprintStacks.normalize(stack);definition(stack,level).ifPresent(d->{metadata(stack,d);if(stack.getCount()==1)BlueprintStacks.prepareRuntime(stack,d,level,null);});}
     }
-    @Override public int getMaxStackSize(ItemStack stack){return BlueprintStacks.individual(stack)?1:super.getMaxStackSize(stack);}
     @Override public boolean canEquip(ItemStack stack,EquipmentSlot slot,LivingEntity wearer){var equipment=BlueprintEquipmentRuntime.equipment(stack,wearer);return stack.getCount()==1&&equipment!=null&&equipment.activeIn(slot.getName());}
     @Override public void onDestroyed(net.minecraft.world.entity.item.ItemEntity entity,net.minecraft.world.damagesource.DamageSource source){
         if(!entity.level().isClientSide())BlueprintDeferredRuntime.destroyed(entity.getItem());
@@ -83,6 +96,18 @@ public final class BlueprintItem extends Item {
         com.reality.neoforge.event.PlacementTransactions.blueprint(context,entity,definition,selected.stateId());
         // ItemStack.useOn invokes NeoForge snapshot protection and restores both block and stack on cancellation.
         if(!player.getAbilities().instabuild)stack.shrink(1);return InteractionResult.CONSUME;
+    }
+    /** Read-only classification for the shared client/server pre-use gate. Keep precedence
+     * aligned with use(): sneak/book, offhand shield, potion, then food. No use flags,
+     * sessions, identity allocation or effects may be created by this permission probe. */
+    public static UseAnim startUseAnimation(ItemStack stack,Player player,InteractionHand hand){
+        var definition=definition(stack,player.level()).orElse(null);
+        if(definition==null||player.isSpectator())return UseAnim.NONE;
+        var caps=definition.resolve(new BlueprintContext(stack,player.level(),player)).capabilities();
+        if(player.isShiftKeyDown()&&caps.actions().contains("sneak_use")||caps.book()!=null)return UseAnim.NONE;
+        if(caps.equipment()!=null&&caps.equipment().shield()&&hand==InteractionHand.OFF_HAND&&stack.getCount()==1)return UseAnim.BLOCK;
+        if(caps.potion()!=null)return caps.potion().delivery().equals("drink")?UseAnim.DRINK:UseAnim.NONE;
+        return caps.food()!=null?UseAnim.EAT:UseAnim.NONE;
     }
     @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand) {
         ItemStack stack=player.getItemInHand(hand);
@@ -143,6 +168,8 @@ public final class BlueprintItem extends Item {
         Use use=USES.get(entity);
         if(use==null||use.stack()!=stack||!Objects.equals(use.definition(),definition(stack,level).orElse(null)))entity.stopUsingItem();
     }
+    // 结算使用开始时记录的实际物品、定义和阶段，检查真实使用时长；外观载体的原版食物行为不参与结算。
+    // 只在服务端改饥饿度，随后留下本 tick 的一次性完成凭据，供事件桥接触发这次食用。
     @Override public ItemStack finishUsingItem(ItemStack stack,Level level,LivingEntity entity) {
         if(BlueprintPotionRuntime.drinking(stack))return BlueprintPotionRuntime.finish(stack,level,entity);
         if(level.isClientSide()||!(entity instanceof Player player))return stack;
@@ -169,6 +196,7 @@ public final class BlueprintItem extends Item {
     static void completed(LivingEntity entity,ItemStack original,String state,boolean potion){
         COMPLETED.put(entity,new Completed(original.copy(),entity.level().getGameTime(),new Completion(state,potion)));
     }
+    // 先移除凭据再匹配 tick 与组件，防止同次食用被多个原生回调重复结算。
     public static Optional<Completion> takeCompletionInfo(LivingEntity entity,ItemStack original) {
         Completed done=COMPLETED.remove(entity);
         return done!=null&&done.tick()==entity.level().getGameTime()&&ItemStack.isSameItemSameComponents(done.original(),original)?Optional.of(done.completion()):Optional.empty();

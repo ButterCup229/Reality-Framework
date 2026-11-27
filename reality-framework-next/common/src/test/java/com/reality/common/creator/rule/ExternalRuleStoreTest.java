@@ -13,6 +13,20 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ExternalRuleStoreTest {
     @TempDir Path temp;
+    @Test void batchSwitchPersistsAllPartsAndKeepsUnrelatedRules()throws Exception{
+        var mixed=com.reality.common.creator.authoring.ExternalPlayerRuleCompiler.compile(com.reality.common.creator.player.PlayerBehaviorTimeTest.draft(),"behavior");
+        var other=ExternalRuleCompiler.compile(ExternalRuleCompilerTest.document(),"daily").rule();
+        var store=new ExternalRuleStore(temp);store.save(mixed.rule(),mixed.view(),mixed.behavior());store.save(other);
+        var before=store.catalog();var id=mixed.rule().id();
+        store.setEnabled(java.util.Map.of(id,false));var restored=new ExternalRuleStore(temp).catalog();
+        assertEquals(before.revision()+1,restored.revision());assertTrue(restored.rules().stream().filter(r->r.id().equals(id)).noneMatch(r->r.enabled()));
+        assertTrue(restored.views().stream().filter(r->r.id().equals(id)).noneMatch(r->r.enabled()));assertTrue(restored.behaviors().stream().filter(r->r.id().equals(id)).noneMatch(r->r.enabled()));
+        assertEquals(before.rules().stream().filter(r->r.id().equals(other.id())).toList(),restored.rules().stream().filter(r->r.id().equals(other.id())).toList());
+        store.setEnabled(java.util.Map.of(id,false));assertEquals(restored,store.catalog());
+        assertThrows(IllegalArgumentException.class,()->store.setEnabled(java.util.Map.of(id,true,java.util.UUID.randomUUID(),false)));assertEquals(restored,store.catalog());
+        var locked=new ExternalRuleStore(temp,(source,target,options)->{throw new AccessDeniedException(target.toString());});
+        assertThrows(AccessDeniedException.class,()->locked.setEnabled(java.util.Map.of(id,true,other.id(),false)));assertEquals(restored,locked.catalog());assertEquals(restored,new ExternalRuleStore(temp).catalog());
+    }
     @Test void realtimeDisplayWindowRequiresV14AndUpgradeBacksUpUnchangedV13()throws Exception{
         var view=ExternalPlayerViewCompiler.compile(ExternalPlayerViewCompilerTest.windowDocument(),"sight").view();
         assertThrows(IllegalArgumentException.class,()->new ExternalRuleStore.Catalog(13,0,java.util.List.of(),java.util.List.of(view)));

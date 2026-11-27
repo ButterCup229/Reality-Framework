@@ -1,5 +1,6 @@
 package com.reality.neoforge.drop;
 
+import com.reality.neoforge.rule.NeoForgeRuleLifecycleManager;
 import com.reality.common.drop.DropSettlementService;
 import com.reality.core.action.drop.DropEntry;
 import com.reality.core.realityitem.RealityItemId;
@@ -19,7 +20,6 @@ import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.level.BlockDropsEvent;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -82,7 +82,7 @@ public class NeoForgeDropHandler {
         // 2. Resolve target and active rules
         ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(event.getState().getBlock());
         TargetDescriptor target = new com.reality.neoforge.target.NeoForgeTargetAdapter().fromBlock(event.getLevel(),event.getPos(),event.getState());
-        Collection<RuleDefinition> rules = getActiveRules();
+        Collection<RuleDefinition> rules = NeoForgeRuleLifecycleManager.activeRules();
 
         // 3. Extract in-flight drops list
         List<ItemEntity> dropsList = event.getDrops();
@@ -157,13 +157,4 @@ public class NeoForgeDropHandler {
         return Items.STONE;
     }
 
-    private Collection<RuleDefinition> getActiveRules() {
-        if (RealityMod.getInstance() != null && RealityMod.getInstance().getRuleLifecycleManager() != null) {
-            var publishServiceOpt = RealityMod.getInstance().getRuleLifecycleManager().getPublishService();
-            if (publishServiceOpt.isPresent() && publishServiceOpt.get().getPublishedRuleSet() != null) {
-                return publishServiceOpt.get().getPublishedRuleSet().rules();
-            }
-        }
-        return List.of();
-    }
 }

@@ -52,7 +52,8 @@ public final class ClientMediaPlayback {
     }
     public static void accept(MediaPlaybackPayload command){
         if(Minecraft.getInstance().level==null)return;
-        if(command.operation().equals("stop_all"))clear();else if(command.operation().equals("stop_source")){queue.stopSource(command.source());for(var p:List.copyOf(playing.values()))if(p.entry.source().equals(command.source())){playing.remove(p.entry.id());p.close();}ClientScreenEffects.stopSource(command.source());}
+        if(command.operation().equals("stop_all"))clear();else if(command.operation().equals("stop_source")){queue.stopSource(command.source());for(var p:List.copyOf(playing.values()))if(p.entry.source().equals(command.source())){playing.remove(p.entry.id());p.close();}ClientScreenEffects.stopSource(command.source());ClientGameSoundEffects.stopSource(command.source());}
+        else if(command.action().gameSound()!=null)ClientGameSoundEffects.accept(command.source(),command.action());
         else if(command.action().screen()!=null)ClientScreenEffects.accept(command.source(),command.action());
         else if(!queue.submit(new MediaPlaybackQueue.Entry(command.id(),command.source(),command.action())))warn("播放容量已满，本次媒体未加入（最多 8 个同时播放、32 个排队）");
     }
@@ -61,18 +62,18 @@ public final class ClientMediaPlayback {
         int index=0;var entries=new ArrayList<MediaPlaybackQueue.Entry>();
         for(var action:batch.actions()){
             UUID id=UUID.nameUUIDFromBytes((batch.id()+":"+index++).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            if(action.screen()==null)entries.add(new MediaPlaybackQueue.Entry(id,batch.source(),action,batch.id()));
+            if(action.screen()==null&&action.gameSound()==null)entries.add(new MediaPlaybackQueue.Entry(id,batch.source(),action,batch.id()));
         }
         if(!queue.submitBatch(entries)){warn("播放容量已满，本组视听素材均未加入（最多 8 个同时播放、32 个排队）");return;}
-        for(var action:batch.actions())if(action.screen()!=null)ClientScreenEffects.accept(batch.source(),action);
+        for(var action:batch.actions()){if(action.screen()!=null)ClientScreenEffects.accept(batch.source(),action);else if(action.gameSound()!=null)ClientGameSoundEffects.accept(batch.source(),action);}
     }
-    public static void clear(){com.reality.neoforge.compat.voice.ClientVoiceState.clear();queue.clear();for(var p:List.copyOf(playing.values()))p.close();playing.clear();ClientScreenEffects.clear();last=System.nanoTime();}
+    public static void clear(){com.reality.neoforge.compat.voice.ClientVoiceState.clear();queue.clear();for(var p:List.copyOf(playing.values()))p.close();playing.clear();ClientScreenEffects.clear();ClientGameSoundEffects.clear();last=System.nanoTime();}
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){clear();}
     @SubscribeEvent public static void tick(ClientTickEvent.Post e){update();}
     private static void update(){
         var mc=Minecraft.getInstance();long now=System.nanoTime();double delta=Math.max(0,(now-last)/1e9);last=now;
         if(mc.level==null){clear();return;}
-        ClientScreenEffects.update(mc.isPaused()?0:delta);
+        ClientScreenEffects.update(mc.isPaused()?0:delta);ClientGameSoundEffects.update(mc.isPaused()?0:delta);
         for(var p:List.copyOf(playing.values())){
             if(p.closed)continue;
             if(p.ending>=0){
@@ -90,14 +91,20 @@ public final class ClientMediaPlayback {
             if(p.media.frameCount()>0)frame(p,Math.min(p.media.frameCount()-1,(int)(p.elapsed*p.media.fps)));
         }
         for(var p:prepareStarts(false))startAudio(p);
+        double mediaPower=0;
+        for(var p:playing.values())if(p.started&&p.sound!=null&&!p.closed){double level=p.sound.playbackLevel(p.elapsed,mc.isPaused()||p.paused);mediaPower+=level*level;}
+        double master=mc.options.getSoundSourceVolume(net.minecraft.sounds.SoundSource.MASTER);
+        ClientAudioSidechains.BUS.mediaLevel(Math.sqrt(mediaPower)*master*ClientGameSoundEffects.current("media").gain());
     }
+    // 同组图片／视频首帧就绪后才启动对应声音，避免音频先响而画面仍在解码。
+    // 后台只解码；播放状态与纹理操作回客户端线程，覆盖绘制不创建接管玩家输入的 Screen。
     private static List<Playing> prepareStarts(boolean rendering){
         if(Minecraft.getInstance().isPaused())return List.of();
         var waiting=playing.values().stream().filter(p->!p.started&&!p.closed).toList();
         var groups=MediaStartBarrier.ready(waiting.stream().map(p->new MediaStartBarrier.Track<>(MediaStartBarrier.scope(p.entry),!p.paused&&p.media!=null&&(p.media.frameCount()==0||p.texture!=null),!p.entry.action().kind().equals("audio"))).toList(),rendering);
         var result=new ArrayList<Playing>();for(var p:waiting)if(groups.contains(MediaStartBarrier.scope(p.entry))){p.started=true;p.elapsed=0;result.add(p);}return result;
     }
-    private static void startAudio(Playing p){if(p.sound!=null)Minecraft.getInstance().getSoundManager().stop(p.sound);if(!p.paused&&p.media.audioLength>0&&p.entry.action().volume()>0){p.sound=new MediaPcmSound(p.media,p.entry.action().volume(),p.elapsed);p.sound.gain(p.gain());Minecraft.getInstance().getSoundManager().play(p.sound);}}
+    private static void startAudio(Playing p){if(p.sound!=null)Minecraft.getInstance().getSoundManager().stop(p.sound);if(!p.paused&&p.media.audioLength>0&&p.entry.action().volume()>0){p.sound=new MediaPcmSound(p.media,p.entry.action().volume(),p.elapsed,p.entry.action().audioEffects());p.sound.gain(p.gain());Minecraft.getInstance().getSoundManager().play(p.sound);}}
     private static void load(Playing p){
         var manager=NeoForgeClientResourceManager.getInstance();var cache=manager.getCache();var a=p.entry.action();var id=ResourceId.parse(a.resource());var descriptor=manager.getLatestManifest().find(id).orElse(null);
         if(cache==null||descriptor==null||!descriptor.hash().equals(a.hash())||!cache.hasResource(id,a.hash())){p.retry=System.nanoTime()+500_000_000L;return;}
@@ -142,6 +149,7 @@ public final class ClientMediaPlayback {
     public static void render(GuiGraphics g){
         update();var mc=Minecraft.getInstance();if(mc.level==null)return;var starting=prepareStarts(true);
         for(var p:List.copyOf(playing.values()))if(p.started&&p.textureId!=null){var a=p.entry.action();int sw=g.guiWidth(),sh=g.guiHeight(),x=(int)Math.round(a.x()*sw/100),y=(int)Math.round(a.y()*sh/100),w=Math.max(1,(int)Math.round(a.width()*sw/100)),h=Math.max(1,(int)Math.round(a.height()*sh/100));int dw=w,dh=h;
+            if(a.animation()!=null){var bounds=a.animation().bounds(mc.getWindow().getWidth(),mc.getWindow().getHeight(),mc.getWindow().getGuiScale());x=bounds.x();y=bounds.y();w=bounds.width();h=bounds.height();dw=w;dh=h;}
             if(!a.fit().equals("stretch")){double scale=a.fit().equals("cover")?Math.max(w/(double)p.media.width,h/(double)p.media.height):Math.min(w/(double)p.media.width,h/(double)p.media.height);dw=Math.max(1,(int)Math.round(p.media.width*scale));dh=Math.max(1,(int)Math.round(p.media.height*scale));}
             g.enableScissor(x,y,x+w,y+h);RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();g.setColor(1,1,1,(float)(a.opacity()*p.gain()));
             try{g.blit(p.textureId,x+(w-dw)/2,y+(h-dh)/2,dw,dh,0,0,p.media.width,p.media.height,p.media.width,p.media.height);}finally{g.setColor(1,1,1,1);g.disableScissor();RenderSystem.disableBlend();}

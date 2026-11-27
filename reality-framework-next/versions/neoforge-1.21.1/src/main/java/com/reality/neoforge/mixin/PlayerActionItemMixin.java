@@ -18,7 +18,7 @@ public abstract class PlayerActionItemMixin {
     @Inject(method="use",at=@At("HEAD"),cancellable=true)
     private void reality$use(Level level,Player player,InteractionHand hand,CallbackInfoReturnable<InteractionResultHolder<ItemStack>> cir){
         var stack=(ItemStack)(Object)this;
-        if(!PlayerActions.canStartUse(player,stack))cir.setReturnValue(InteractionResultHolder.fail(stack));
+        if(!PlayerActions.canStartUse(player,stack,hand))cir.setReturnValue(InteractionResultHolder.fail(stack));
     }
     @Inject(method={"useOn","onItemUseFirst"},at=@At("HEAD"),cancellable=true)
     private void reality$useOn(UseOnContext context,CallbackInfoReturnable<InteractionResult> cir){

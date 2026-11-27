@@ -2,7 +2,7 @@ param([switch]$Offline)
 $ErrorActionPreference='Stop'
 $lock=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'dependencies.lock.json') -Raw | ConvertFrom-Json
 foreach($entry in $lock.entries){
-    if($entry.file -notmatch '^dependencies/(guest|host)/[A-Za-z0-9_.-]+\.(jar|pom)$' -or $entry.source -notmatch '^https://repo\.maven\.apache\.org/maven2/' -or $entry.sha256 -notmatch '^[a-f0-9]{64}$'){throw 'Invalid pinned dependency entry'}
+    if($entry.file -notmatch '^dependencies/(guest|host|mods)/[A-Za-z0-9_.-]+\.(jar|pom)$' -or $entry.source -notmatch '^https://(repo\.maven\.apache\.org/maven2/|cdn\.modrinth\.com/data/(umyGl7zF|sk9knFPE)/versions/)' -or $entry.sha256 -notmatch '^[a-f0-9]{64}$'){throw 'Invalid pinned dependency entry'}
     $destination=Join-Path $PSScriptRoot $entry.file
     if(-not (Test-Path -LiteralPath $destination)){
         New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null

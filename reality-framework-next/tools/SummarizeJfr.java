@@ -11,6 +11,10 @@ class SummarizeJfr {
                 .limit(limit).forEach(e -> System.out.println(e.getValue() + " " + e.getKey()));
     }
     public static void main(String[] args) throws Exception {
+        // Optional UTC bounds isolate startup from later movement and switching.
+        var from = args.length > 1 ? java.time.Instant.parse(args[1]) : java.time.Instant.MIN;
+        var until = args.length > 2 ? java.time.Instant.parse(args[2]) : java.time.Instant.MAX;
+        if (!from.isBefore(until)) throw new IllegalArgumentException("Empty JFR time window");
         var threads = new HashMap<String, Long>();
         var leaves = new HashMap<String, Long>();
         var stacks = new HashMap<String, Long>();
@@ -20,6 +24,7 @@ class SummarizeJfr {
         try (var file = new RecordingFile(Path.of(args[0]))) {
             while (file.hasMoreEvents()) {
                 var event = file.readEvent();
+                if (event.getStartTime().isBefore(from) || !event.getStartTime().isBefore(until)) continue;
                 var type = event.getEventType().getName();
                 if (type.equals("jdk.ExecutionSample") || type.equals("jdk.NativeMethodSample")) {
                     samples++;
@@ -46,7 +51,7 @@ class SummarizeJfr {
                 }
             }
         }
-        System.out.println("Samples=" + samples);
+        System.out.println("Samples=" + samples + " Window=[" + from + ", " + until + ")");
         top("THREADS", threads, 20); top("LEAVES", leaves, 30);
         top("RENDER/SERVER STACKS", stacks, 25); top("REALITY FRAMES", reality, 40);
         System.out.println("\nLONG EVENTS"); longEvents.stream().limit(40).forEach(System.out::println);

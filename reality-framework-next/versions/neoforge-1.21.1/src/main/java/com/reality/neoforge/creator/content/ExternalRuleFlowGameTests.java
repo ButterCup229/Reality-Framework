@@ -36,13 +36,27 @@ public final class ExternalRuleFlowGameTests {
     }
     @GameTest(template="empty",batch="global_flow",timeoutTicks=38)
     public static void publish_personal_flow_paid_steps_reload_and_disable(GameTestHelper h)throws Exception{
+        exercisePaidFlow(h, false);
+    }
+
+    @GameTest(template="empty",batch="global_flow_closed",timeoutTicks=38)
+    public static void closing_condition_cancels_paid_waits_for_both_players(GameTestHelper h)throws Exception{
+        exercisePaidFlow(h, true);
+    }
+
+    private static void exercisePaidFlow(GameTestHelper h, boolean closeGate) throws Exception {
         var level=h.getLevel();var server=level.getServer();var mod=RealityMod.getInstance();var data=mod.getPathProvider().resolveWorldPaths(server).dataDir();var workspace=data.resolve("global-flow-"+UUID.randomUUID());
         var a=new ExternalEditorGameTests.Actor(level);a.admin=true;var b=new ExternalEditorGameTests.Actor(level);var leave=ExternalEditorGameTests.onlineForTest(server,a,b);var closed=new boolean[1];
         Runnable cleanup=()->{if(closed[0])return;closed[0]=true;leave.run();a.discard();b.discard();ExternalRuleService.start(server,data);};
         java.util.function.Consumer<Runnable> guarded=body->{try{body.run();}catch(Throwable failure){cleanup.run();throw failure;}};
         try{
             for(var p:List.of(a,b))mod.getPlayerStateManager().getPlayerStateService().getOrCreate(p.getUUID());ExternalRuleService.start(server,workspace);
-            ExternalRuleService.publish(a,document(),"flow");check(ExternalRuleService.rows().size()==1,"one authored rule, one switch");
+            var receipt=ExternalRuleService.publish(a,document(),"flow");check(ExternalRuleService.rows().size()==1,"one authored rule, one switch");
+            var ruleId = UUID.fromString(receipt.get("id").getAsString());
+            var flow = new com.reality.common.creator.rule.ExternalRuleStore(workspace).catalog().rules().stream()
+                    .filter(rule -> rule.id().equals(ruleId)).findFirst().orElseThrow();
+            var progress = new com.reality.common.creator.rule.ExternalRuleProgressStore(workspace);
+            int expectedCompletions = closeGate ? 0 : 2;
             var world=mod.getHolderBridge().ofLevel(level);var personal=VariableId.parse("flowqa:player");for(var p:List.of(a,b))mod.getHolderBridge().ofPlayer(p).set(personal,0);
             var count=VariableId.parse("flowqa:count");var early=VariableId.parse("flowqa:early");var gate=VariableId.parse("flowqa:gate");world.set(count,0);world.set(early,0);world.set(gate,10);
             long sample=level.getGameTime();check(sample>30,"isolation world has a usable absolute clock");
@@ -56,20 +70,33 @@ public final class ExternalRuleFlowGameTests {
             h.runAfterDelay(2,()->guarded.accept(()->ExternalRuleService.start(server,workspace)));
             h.runAfterDelay(5,()->guarded.accept(()->{
                 check(world.get(worldClock)==1&&world.get(allClock)==1,"all-player delayed batch merges shared world output after reload");
-                check(world.get(early)==1&&world.get(count)==0,"first branch wait and shared debit survived restart");world.set(gate,50);ExternalRuleService.dispatch("attack",a,"minecraft:overworld");check(world.get(count)==0,"current condition rejects attack");
-                world.set(gate,10);ExternalRuleService.dispatch("attack",a,"minecraft:overworld");ExternalRuleService.dispatch("attack",a,"minecraft:overworld");ExternalRuleService.dispatch("interact",b,"minecraft:overworld");
+                check(world.get(early)==1&&world.get(count)==0,"first branch wait and shared debit survived restart");ExternalRuleService.dispatch("attack",a,"minecraft:overworld");ExternalRuleService.dispatch("attack",a,"minecraft:overworld");ExternalRuleService.dispatch("interact",b,"minecraft:overworld");
             }));
             h.runAfterDelay(7,()->guarded.accept(()->ExternalRuleService.start(server,workspace)));
-            h.runAfterDelay(9,()->guarded.accept(()->{check(world.get(early)==2,"B owns separate first step");ExternalRuleService.dispatch("attack",b,"minecraft:overworld");world.set(gate,50);}));
+            h.runAfterDelay(9,()->guarded.accept(()->{
+                check(world.get(early)==2,"B owns separate first step");
+                ExternalRuleService.dispatch("attack",b,"minecraft:overworld");
+                try {
+                    for (var player : List.of(a,b)) {
+                        var rows = progress.flowEntries(flow, player.getUUID());
+                        check(rows.stream().anyMatch(row -> row.pending() != null),
+                                "both accepted waits must exist on disk before changing the guard");
+                    }
+                } catch (java.io.IOException failure) { throw new IllegalStateException(failure); }
+                // Both runs change the value. Only crossing the authored <=20 threshold closes the guard.
+                world.set(gate,closeGate ? 50 : 19);
+                if (closeGate) ExternalRuleService.dispatch("attack",a,"minecraft:overworld");
+            }));
             h.runAfterDelay(17,()->guarded.accept(()->{
-                check(world.get(count)==2,"two accepted waits complete once despite changed prefix");for(var p:List.of(a,b))check(mod.getHolderBridge().ofPlayer(p).get(personal)==1,"effects retain their original player");
+                check(world.get(count)==expectedCompletions,"pending outputs follow the current guard");
+                for(var player:List.of(a,b))check(mod.getHolderBridge().ofPlayer(player).get(personal)==(closeGate?0:1),"effects retain their original player");
                 try{var credits=new CanvasTimeBudgetStore(workspace).catalog().entries();check(credits.size()==2,"one account per authored source, not per branch");check(credits.stream().flatMap(s->s.counters().stream()).allMatch(c->c.state().balance().signum()==0),"successful earlier consumption is not refunded");
                     ExternalRuleService.setEnabled("全局连续测试",false);ExternalRuleService.setEnabled("全局连续测试",true);
                 }catch(Exception error){throw new IllegalStateException(error);}
                 world.set(gate,10);ExternalRuleService.dispatch("interact",a,"minecraft:overworld");
             }));
             h.runAfterDelay(21,()->guarded.accept(()->{ExternalRuleService.dispatch("attack",a,"minecraft:overworld");try{ExternalRuleService.setEnabled("全局连续测试",false);}catch(Exception error){throw new IllegalStateException(error);}ExternalRuleService.start(server,workspace);}));
-            h.runAfterDelay(30,()->guarded.accept(()->{try{check(world.get(count)==2,"disabled generation never replays paid waits");RealityMod.LOGGER.info("GLOBAL_FLOW_NATIVE_PASS one publication/switch, per-player current guards, source debit sharing, middle/final waits, private persistence, reload and generation invalidation");h.succeed();}finally{cleanup.run();}}));
+            h.runAfterDelay(30,()->guarded.accept(()->{try{check(world.get(count)==expectedCompletions,"disabled generation never replays paid waits");RealityMod.LOGGER.info("GLOBAL_FLOW_NATIVE_PASS one publication/switch, per-player current guards, source debit sharing, middle/final waits, private persistence, reload and generation invalidation");h.succeed();}finally{cleanup.run();}}));
         }catch(Throwable failure){cleanup.run();throw failure;}
     }
 }

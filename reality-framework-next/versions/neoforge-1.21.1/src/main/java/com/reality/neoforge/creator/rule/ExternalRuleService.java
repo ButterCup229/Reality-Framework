@@ -218,6 +218,7 @@ public final class ExternalRuleService {
         }
         com.reality.neoforge.holder.NativeRuleStatuses.refresh(server,rulesById);
         PlayerMediaEvents.retainSources();
+        PlayerRuleRuntime.refreshContentEffects(server);
     }
     public static boolean changeRuntimeAvailable(){
         return server!=null&&store!=null&&!changeHalted;
@@ -320,7 +321,6 @@ public final class ExternalRuleService {
         for(var player:server.getPlayerList().getPlayers())syncWaits(player.getUUID());
         // Hot close is an explicit revocation, unlike a condition that merely stops renewal.
         refreshOwnedEffects();
-        for(var player:server.getPlayerList().getPlayers())PlayerInventoryRules.update(player);
     }
     public static JsonObject publish(ServerPlayer actor,JsonObject state,String board)throws Exception{
         if(!actor.hasPermissions(2)||server!=actor.getServer()||store==null)throw new IllegalStateException("没有创作权限或规则目录未就绪");
@@ -427,9 +427,16 @@ public final class ExternalRuleService {
     }
     /** Parses real JS outside the game thread; the exact draft/authority is checked again before replacing a rule. */
     public static CompletableFuture<JsonObject> uploadAsync(ServerPlayer actor,JsonObject state,String board,BooleanSupplier draftStillCurrent){
+        return uploadAsync(actor,state,board,draftStillCurrent,null);
+    }
+    public static CompletableFuture<JsonObject> uploadAsync(ServerPlayer actor,JsonObject state,String board,BooleanSupplier draftStillCurrent,Boolean boardEnabled){
         if(store==null)return CompletableFuture.failedFuture(new IllegalStateException("游戏规则未就绪"));
         try{
-            return publishAsync(actor,ExternalRulePublication.prepareUpload(state,board,store.catalog()),board,draftStillCurrent).thenApply(receipt->{
+            var prepared=ExternalRulePublication.prepareUpload(state,board,store.catalog());
+            if(boardEnabled!=null)for(var raw:prepared.getAsJsonObject("privateContent").getAsJsonObject("studio").getAsJsonObject("canvas").getAsJsonArray("boards")){
+                var part=raw.getAsJsonObject();if(board.equals(part.get("id").getAsString()))part.addProperty("enabled",boardEnabled);
+            }
+            return publishAsync(actor,prepared,board,draftStillCurrent).thenApply(receipt->{
                     var result=receipt.deepCopy();String id="external:"+receipt.get("id").getAsString();
                     var live=rows().asList().stream().map(JsonElement::getAsJsonObject).filter(r->r.get("id").getAsString().equals(id)).findFirst().orElseThrow();
                     boolean enabled=live.get("enabled").getAsBoolean();result.addProperty("enabled",enabled);
@@ -542,6 +549,19 @@ public final class ExternalRuleService {
             reindex();
         }
         return (enabled?"已启用":"已停用")+rule.name();
+    }
+    /** Board switches retain the same readiness checks as individual switches, but persist only once. */
+    public static void setEnabled(Map<UUID,Boolean> changes)throws IOException{
+        if(store==null)throw new IllegalStateException("规则未就绪");
+        for(var change:changes.entrySet()){
+            var selection=com.reality.common.creator.rule.ExternalRuleCatalog.select(store.catalog(),"external:"+change.getKey());
+            if(change.getValue())for(var rule:selection.rules()){
+                requireDisplayStore(rule);
+                if((rule.budget()!=null||rule.flow()!=null&&!rule.flow().budgets().isEmpty())&&timeBudgets==null)throw new IllegalStateException("规则计时储量存储未就绪，不能启用");
+                if(ExternalRuleDelayRuntime.supports(rule)&&singleDelays==null)throw new IllegalStateException("普通规则延迟存储未就绪，不能启用");
+            }
+        }
+        long before=store.catalog().revision();store.setEnabled(changes);if(before!=store.catalog().revision())reindex();
     }
     public static void dispatch(String event,ServerPlayer player,String dimension){
         dispatch(event,player,dimension,session+":"+(++serial));
@@ -1045,6 +1065,7 @@ public final class ExternalRuleService {
             case ON_INTERACT->"interact";
             case ON_EQUIP->"equip";
             case ON_UNEQUIP->"unequip";
+            case PLAYER_DEATH_INTERCEPTED->"death_intercepted";
             case ON_DEATH->"die";
             case ON_EQUIPMENT_TICK->"equipment_tick";
             case ON_BLOCK->"block_hit";

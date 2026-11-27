@@ -7,12 +7,13 @@ const board={id:'regions-test',name:'触发组合与范围',kind:'item',enabled:
  {id:'out',type:'effect',effect:'add',target:'world',ref:'qa:out',name:'效果',text:'',color:'#ffffff',value:1,enabled:true,x:390,y:20}
 ],edges:[{id:'a',from:'root',to:'trigger',port:'next'},{id:'b',from:'trigger',to:'out',port:'next'}]};seed.variables.push({id:'qa:out',name:'计数',domain:'world',initial:0});
 require('./features/workspace/canvas-engine.cjs').validate(board,seed.variables,[board]);seed.objects=[];seed.view='canvas';seed.canvas=require('./features/workspace/project-model.cjs').canvas([board]);
-let state={privateContent:{studio:seed},modelContent:{}},revision=0;
+let state={privateContent:{studio:seed},modelContent:{}},revision=0,currentDimension='ad_astra:earth_orbit';
 (async()=>{let browser;const errors=[],server=http.createServer(async(req,res)=>{
  if(req.url==='/'){res.setHeader('Content-Type','text/html;charset=utf-8');res.end(fs.readFileSync(path.join(__dirname,'../reality-framework-next/versions/neoforge-1.21.1/src/main/resources/assets/reality/editor/index.html')));return;}
  assert.equal(req.headers.authorization,'Bearer regions-test');
  if(req.url.startsWith('/api/render-preview')||req.url==='/api/skin-preview'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({available:false,message:'isolated test'}));return;}
  if(req.url==='/api/rules'&&req.method==='GET'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({revision:0,rules:[]}));return;}
+ if(req.url==='/api/context'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({dimension:currentDimension}));return;}
  assert.equal(req.url,'/api/state','no real game request');
  if(req.method==='PUT'){let raw='';for await(const chunk of req)raw+=chunk;state=JSON.parse(raw).state;revision++;}
  res.setHeader('Content-Type','application/json');res.end(JSON.stringify({state,revision,format:1}));
@@ -46,7 +47,7 @@ let state={privateContent:{studio:seed},modelContent:{}},revision=0;
   await save();await page.reload();await ui.locator('[data-c-node="trigger"] [data-mount-kind="range"]').click();
   assert.equal(await inspector.locator('[data-c-region-mode]').inputValue(),'subtract');
   const data=await page.frames().find(f=>f.parentFrame()).evaluate(()=>structuredClone(window.openai.widgetState.privateContent.studio.canvas.boards[0]));const t=data.nodes.find(n=>n.id==='trigger');
-  assert.deepEqual(t.events,['change','tick']);assert.equal(t.eventMode,'all');assert.equal(data.nodes.filter(n=>n.type==='trigger').length,1);assert.equal(t.mounts.range.region.boxes.length,1);assert.equal(t.mounts.range.region.minX,8);assert.equal(t.mounts.range.region.maxX,0);require('./features/workspace/canvas-engine.cjs').validate(data,seed.variables,[data]);
+  assert.deepEqual(t.events,['change','tick']);assert.equal(t.eventMode,'all');assert.equal(data.nodes.filter(n=>n.type==='trigger').length,1);assert.equal(t.mounts.range.region.boxes.length,1);assert.equal(t.mounts.range.region.dimension,'ad_astra:earth_orbit');assert.equal(t.mounts.range.region.minX,8);assert.equal(t.mounts.range.region.maxX,0);require('./features/workspace/canvas-engine.cjs').validate(data,seed.variables,[data]);
   const layout=await inspector.locator('.rf-region-xyz').first().locator('input').evaluateAll(es=>es.map(e=>({x:e.getBoundingClientRect().x,y:e.getBoundingClientRect().y,w:e.getBoundingClientRect().width})));
   assert.equal(layout.length,3);assert.ok(layout.every(e=>Math.abs(e.y-layout[0].y)<1),'XYZ must share a row');assert.ok(layout[1].x>layout[0].x&&layout[2].x>layout[1].x);
 
@@ -56,6 +57,11 @@ let state={privateContent:{studio:seed},modelContent:{}},revision=0;
   await inspector.locator('[data-c-region-remove="0"]').click();assert.equal(await inspector.locator('[data-c-region-coordinate="0:minX"]').inputValue(),'8');assert.equal(await inspector.locator('[data-c-region-coordinate="0:maxX"]').inputValue(),'16');assert.equal(await inspector.locator('[data-c-region-mode]').count(),0);
   assert.equal(await regionPanel(0).evaluate(e=>e.open),false,'remaining region keeps its own folding state after deletion');await regionPanel(0).locator('summary').click();assert.equal(await inspector.locator('[data-c-region-coordinate="0:minX"]').isVisible(),true);
   await inspector.locator('[data-c-region-add]').click();assert.equal(await regionPanel(1).evaluate(e=>e.open),true,'new regions always start expanded');
-  assert.deepEqual(errors,[]);console.log('PASS bundled trigger/region editor: independent folding, keyboard expansion, no rule mutation, fold retained on rerender/removal, newly added area expanded; change+tick ALL, partial drafts, region math and XYZ layout regressions');
+  currentDimension='ad_astra:moon';
+  await inspector.getByRole('button',{name:'移除此范围挂载',exact:true}).click();
+  await ui.locator('[data-c-node="trigger"] [data-c-trigger-event-select="trigger"][data-event-index="0"]').click();
+  await inspector.locator('[data-c-combination="event"][data-index="0"]').selectOption('enter_range');
+  await page.frames().find(f=>f.parentFrame()).waitForFunction(()=>window.openai.widgetState.privateContent.studio.canvas.boards[0].nodes.find(n=>n.id==='trigger').mounts?.range?.region.dimension==='ad_astra:moon');
+  assert.deepEqual(errors,[]);console.log('PASS bundled trigger/region editor: independent folding, keyboard expansion, partial drafts, whole-cell regions, current dimension on explicit range and automatic spatial-event creation, fresh dimension after travel');
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

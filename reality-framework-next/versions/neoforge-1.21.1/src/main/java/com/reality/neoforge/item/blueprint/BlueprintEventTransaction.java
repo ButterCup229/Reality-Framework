@@ -28,8 +28,10 @@ import java.util.function.*;
 /** One settlement path for real actions and queued changes, including delivered potion
  * targets. All debits, progress, waits and output writes share the same failure boundary. */
 public final class BlueprintEventTransaction {
+    // 按真实 ItemStack 引用及目标通道隔离待执行动作，外观或组件相同的另一堆物品不能借用 pending。
     private static final Map<ItemStack,Map<String,UUID>> PENDING=new IdentityHashMap<>();
     private static final Map<ItemStack,UUID> ACTIONS=new IdentityHashMap<>();
+    private static final Map<net.minecraft.server.level.ServerPlayer,Long> FAILURE_NOTICES=new WeakHashMap<>();
     private static final ThreadLocal<UUID> ACTION_TOKEN=new ThreadLocal<>();
     private record Input(ItemBlueprint item,UUID owner,EventContext event,BlueprintContext actual,
             StudioDataInput.Context input,CanvasEffectEngine.Holders targets,
@@ -40,6 +42,7 @@ public final class BlueprintEventTransaction {
     }
     /** Collect only the synchronous lifecycle callbacks of this exact native operation.
      * This is not an action queue: no later click or clock is replayed after a worker. */
+    // 仅收集本次原生动作同步派发的事件；后续点击不会排队重放，避免脚本等待后重复消费物品。
     public static void nativeAction(Runnable dispatch){
         if(NATIVE_ACTION.get()!=null){dispatch.run();return;}
         settledAction(dispatch);
@@ -83,9 +86,28 @@ public final class BlueprintEventTransaction {
                     finally{if(previousToken==null)ACTION_TOKEN.remove();else ACTION_TOKEN.set(previousToken);}
                 });
             }
-            futures.add(chain.whenComplete((unused,error)->{ACTIONS.remove(stack,token);if(error!=null)com.reality.neoforge.RealityMod.LOGGER.warn("原生物品动作停止；已完成目标保留，未完成目标不重放：{}",error.getMessage());}));
+            var origin=source.getValue().getFirst().getFirst();
+            futures.add(chain.whenComplete((unused,error)->{ACTIONS.remove(stack,token);if(error!=null)reportFailure(origin,error);}));
         }
         return CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new));
+    }
+    private static void reportFailure(Input origin,Throwable error){
+        while((error instanceof java.util.concurrent.CompletionException||error instanceof java.util.concurrent.ExecutionException)&&error.getCause()!=null)error=error.getCause();
+        String reason=Objects.toString(error.getMessage(),error.getClass().getSimpleName());
+        com.reality.neoforge.RealityMod.LOGGER.warn("原生物品动作停止；已完成目标保留，未完成目标不重放：{}",reason);
+        var actor=origin.actual().runtimeActor();
+        if(actor==null)return;
+        var server=actor.getServer();if(server==null)return;
+        // Diagnostics belong to the author using the item, never to other players or a new login.
+        String message="[Reality] 物品效果执行失败："+(reason.length()>400?reason.substring(0,400):reason);
+        Runnable notice=()->{
+            if(server.getPlayerList().getPlayer(actor.getUUID())!=actor||!actor.hasPermissions(2))return;
+            long now=server.overworld().getGameTime(),previous=FAILURE_NOTICES.getOrDefault(actor,Long.MIN_VALUE/2);
+            if(now>=previous&&now-previous<100)return;
+            FAILURE_NOTICES.put(actor,now);
+            actor.sendSystemMessage(net.minecraft.network.chat.Component.literal(message));
+        };
+        if(server.isSameThread())notice.run();else server.execute(notice);
     }
     private static boolean sameAction(Input a,Input b){return a.actual().runtimeStack()==b.actual().runtimeStack()
             &&a.item().equals(b.item())&&a.owner().equals(b.owner())&&a.event().gameTime()==b.event().gameTime()
@@ -98,7 +120,7 @@ public final class BlueprintEventTransaction {
         for(var p:a.item().events())for(var n:p.nodes())if(n.region()!=null&&!Objects.equals(n.region().contains(a.input()),n.region().contains(b.input())))return false;
         return true;
     }
-    public static void clear(){PENDING.clear();ACTIONS.clear();}
+    public static void clear(){PENDING.clear();ACTIONS.clear();FAILURE_NOTICES.clear();}
     static boolean busy(ItemStack stack){return PENDING.containsKey(stack)||ACTIONS.containsKey(stack);}
     private static void release(ItemStack stack,String lane,UUID token){
         var lanes=PENDING.get(stack);if(lanes==null)return;

@@ -22,6 +22,8 @@ import com.reality.core.creator.rule.ExternalRuleFlow;
 import com.reality.core.creator.trigger.CanvasBudgetDisplay;
 import com.reality.core.creator.trigger.CanvasBudgetSources;
 import com.reality.core.creator.trigger.CanvasConditionGates;
+import com.reality.core.creator.trigger.CanvasConditionalInterval;
+import com.reality.core.creator.trigger.CanvasConditionalClocks;
 import com.reality.core.creator.trigger.CanvasEventCombination;
 import com.reality.core.creator.trigger.CanvasEventProgram;
 import com.reality.core.creator.trigger.CanvasEventSource;
@@ -49,7 +51,7 @@ import java.util.function.BiConsumer;
 final class ExternalRuleFlowRuntime {
     private static final UUID WORLD=new UUID(0,0);
     private record Flow(ExternalRule rule,List<StudioDataInput> references,List<CanvasEventSource> sources,Map<UUID,String> dimensions,
-                        Map<UUID,CanvasBudgetSources.Entry> bindings,Map<UUID,CanvasTimeBudgetRuntime> budgets,List<ExternalRuleFlow.Route> sustained,Map<UUID,CanvasConditionGates> gates,List<StudioDataInput> liveReferences){}
+                        Map<UUID,CanvasBudgetSources.Entry> bindings,Map<UUID,CanvasTimeBudgetRuntime> budgets,List<ExternalRuleFlow.Route> sustained,Map<UUID,CanvasConditionGates> gates,List<StudioDataInput> liveReferences,Map<UUID,CanvasConditionalClocks.Plan> conditionalIntervals){}
     private record Key(UUID rule,UUID player){UUID id(){return UUID.nameUUIDFromBytes(("global-flow:"+rule+":"+player).getBytes(StandardCharsets.UTF_8));}}
     private record RangeKey(Key key,UUID source){}
     private record WaitBatch(UUID rule,String token,UUID individual){}
@@ -71,6 +73,7 @@ final class ExternalRuleFlowRuntime {
     private final Set<Key> cancellationWarnings=new HashSet<>();
     private final Map<RangeKey,CanvasRangeTransition.State> ranges=new HashMap<>();
     private final Map<RangeKey,CanvasConditionGates.Snapshot> gates=new HashMap<>();
+    private final Map<RangeKey,CanvasConditionalInterval.State> conditionalClocks=new HashMap<>();
     private final Map<RangeKey,Set<Integer>> closedGates=new HashMap<>();
     private final Map<Key,Long> gateEpochs=new HashMap<>();
     private final Set<UUID> loaded=new HashSet<>();
@@ -118,7 +121,8 @@ final class ExternalRuleFlowRuntime {
             }
             var plans=new LinkedHashMap<UUID,CanvasConditionGates>();var live=new LinkedHashSet<StudioDataInput>();
             for(var p:rule.flow().programs()){var plan=new CanvasConditionGates(p);if(plan.active()&&p.event()!=EventType.CONDITION_SUSTAINED)plans.put(p.id(),plan);live.addAll(plans.containsKey(p.id())?plan.liveReferences():p.references());}
-            next.put(rule.id(),new Flow(rule,List.copyOf(refs),List.copyOf(sources),Map.copyOf(dimensions),bindings,Map.copyOf(budgets),rule.flow().routes().stream().filter(r->r.program().event()==EventType.CONDITION_SUSTAINED).toList(),Map.copyOf(plans),List.copyOf(live)));
+            var intervals=new HashMap<UUID,CanvasConditionalClocks.Plan>();for(var p:rule.flow().programs()){var conditional=CanvasConditionalClocks.plan(p);if(conditional!=null)intervals.put(p.id(),conditional);}
+            next.put(rule.id(),new Flow(rule,List.copyOf(refs),List.copyOf(sources),Map.copyOf(dimensions),bindings,Map.copyOf(budgets),rule.flow().routes().stream().filter(r->r.program().event()==EventType.CONDITION_SUSTAINED).toList(),Map.copyOf(plans),List.copyOf(live),Map.copyOf(intervals)));
         }catch(IOException|RuntimeException error){warning.accept(rule,error);}
         active=Collections.unmodifiableMap(next);
         for(var flow:List.copyOf(active.values()))try{flow.budgets().values().forEach(CanvasTimeBudgetRuntime::checkpoint);}
@@ -132,6 +136,7 @@ final class ExternalRuleFlowRuntime {
         gates.keySet().removeIf(k->!Objects.equals(previous.get(k.key().rule()),active.get(k.key().rule()))||!active.containsKey(k.key().rule()));
         closedGates.keySet().removeIf(k->!Objects.equals(previous.get(k.key().rule()),active.get(k.key().rule()))||!active.containsKey(k.key().rule()));
         gateEpochs.keySet().removeIf(k->!Objects.equals(previous.get(k.rule()),active.get(k.rule()))||!active.containsKey(k.rule()));
+        conditionalClocks.keySet().removeIf(k->!Objects.equals(previous.get(k.key().rule()),active.get(k.key().rule()))||!active.containsKey(k.key().rule()));
         ranges.clear();waiting.clear();wakes.clear();loaded.clear();inputs.clear();
         sync(WORLD,now);for(var player:server.getPlayerList().getPlayers())sync(player.getUUID(),now);
     }
@@ -145,6 +150,7 @@ final class ExternalRuleFlowRuntime {
         waiting.put(key,entries);wakes.schedule(key.id(),key,Math.max(now,wake));
     }
     void forget(UUID player){
+        conditionalClocks.keySet().removeIf(k->k.key().player().equals(player));
         gates.keySet().removeIf(k->k.key().player().equals(player)); // Pending cancellation must survive logout until durably cleared.
         loaded.remove(player);ranges.keySet().removeIf(k->k.key().player().equals(player));
         sustained.keySet().removeIf(k->k.key().player().equals(player));
@@ -263,9 +269,11 @@ final class ExternalRuleFlowRuntime {
         for(var flow:scheduled){
             if(!ready(flow.rule()))continue;var dueSources=new HashSet<UUID>();
             try{dueSources.addAll(clocks.sample(flow.rule(),flow.sources(),now,server.overworld().getDayTime()));}catch(IOException|RuntimeException error){warning.accept(flow.rule(),error);continue;}
-            for(var source:flow.sources())if(source.clock()!=null&&!flow.rule().flow().functionClocks().contains(source.id())&&now>0&&source.clock().due(now,server.overworld().getDayTime(),0,null,null))dueSources.add(source.id());
-            if(dueSources.isEmpty()&&!dayChanged&&flow.sources().stream().noneMatch(s->s.range()!=null))continue;
-            var players=players(flow.rule()).stream().filter(p->anyGateOpen(flow,p==null?WORLD:p.getUUID())).toList();
+            for(var source:flow.sources())if(source.clock()!=null&&!flow.conditionalIntervals().containsKey(source.id())&&!flow.rule().flow().functionClocks().contains(source.id())&&now>0&&source.clock().due(now,server.overworld().getDayTime(),0,null,null))dueSources.add(source.id());
+            if(dueSources.isEmpty()&&flow.conditionalIntervals().isEmpty()&&!dayChanged&&flow.sources().stream().noneMatch(s->s.range()!=null))continue;
+            // Closed prerequisites must still be sampled to cancel dynamic clocks; filtering
+            // recipients here would leave an old start alive while every route is closed.
+            var players=players(flow.rule());
             var entering=new HashMap<UUID,Set<UUID>>();var leaving=new HashMap<UUID,Set<UUID>>();
             for(var source:flow.sources())if(source.range()!=null)for(var player:players){
                 if(player==null)continue;var key=new RangeKey(new Key(flow.rule().id(),player.getUUID()),source.id());
@@ -278,7 +286,20 @@ final class ExternalRuleFlowRuntime {
             automatic(flow,players,EventType.ON_ENTER_RANGE,session+":enter_range:"+now,now,entering);
             automatic(flow,players,EventType.ON_LEAVE_RANGE,session+":leave_range:"+now,now,leaving);
             if(dayChanged&&flow.rule().listenedEvents().contains("day"))automatic(flow,players,EventType.DAY_CHANGED,session+":day:"+now,now,null);
-            if(!dueSources.isEmpty()){var clocks=new HashMap<UUID,Set<UUID>>();for(var p:players)clocks.put(p==null?WORLD:p.getUUID(),Set.copyOf(dueSources));automatic(flow,players,EventType.INTERVAL,session+":tick:"+now,now,clocks);}
+            var pulses=new HashMap<UUID,Set<UUID>>();
+            for(var player:players){
+                UUID person=player==null?WORLD:player.getUUID();var selected=new HashSet<>(dueSources);
+                for(var entry:flow.conditionalIntervals().entrySet()){
+                    var key=new RangeKey(new Key(flow.rule().id(),person),entry.getKey());var snapshot=gates.get(key);
+                    String dimension=flow.dimensions().get(entry.getKey());String current=(player==null?server.overworld():player.level()).dimension().location().toString();
+                    var plan=entry.getValue();boolean open=dimension.equals("*")||dimension.equals(current);
+                    if(open)open=plan.cachedPrefix()?snapshot!=null&&snapshot.open(-1):plan.program().reachesTrigger(new BlueprintContext(ItemStack.EMPTY,player==null?server.overworld():player.level(),player,plan.references()));
+                    var step=CanvasConditionalInterval.sample(open,now,plan.period(),conditionalClocks.get(key));
+                    conditionalClocks.put(key,step.next());if(step.fire())selected.add(entry.getKey());
+                }
+                if(!selected.isEmpty())pulses.put(person,Set.copyOf(selected));
+            }
+            if(!pulses.isEmpty())automatic(flow,players,EventType.INTERVAL,session+":tick:"+now,now,pulses);
         }
     }
     private void sustain(long now){
@@ -476,6 +497,11 @@ final class ExternalRuleFlowRuntime {
             if(changes!=null&&gates.containsKey(id)&&plan.references().stream().noneMatch(ref->changes.stream().anyMatch(c->c.key().variable().toString().equals(ref.key())
                     &&(ref.source()==VariableDomain.WORLD&&c.key().type()==HolderType.WORLD||ref.source()==VariableDomain.PLAYER&&c.key().type()==HolderType.PLAYER&&player!=null&&c.key().holder().equals(player.getUUID().toString())))))continue;
             var snapshot=plan.sample(new BlueprintContext(ItemStack.EMPTY,player==null?server.overworld():player.level(),player,List.copyOf(plan.references())));var old=gates.put(id,snapshot);
+            // Subscribe at the actual value-change tick, not the next world-modulo pulse.
+            if(flow.conditionalIntervals().containsKey(entry.getKey())&&flow.conditionalIntervals().get(entry.getKey()).cachedPrefix()){
+                String dimension=flow.dimensions().get(entry.getKey());String current=(player==null?server.overworld():player.level()).dimension().location().toString();
+                conditionalClocks.put(id,CanvasConditionalInterval.observe(snapshot.open(-1)&&(dimension.equals("*")||dimension.equals(current)),server.overworld().getGameTime(),conditionalClocks.get(id)));
+            }
             var closed=new HashSet<>(snapshot.closedTriggers());if(old!=null)closed.removeAll(old.closedTriggers());
             if(!closed.isEmpty()){closedGates.computeIfAbsent(id,k->new HashSet<>()).addAll(closed);gateEpochs.merge(key,1L,Long::sum);}
         }

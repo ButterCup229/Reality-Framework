@@ -19,6 +19,18 @@ public final class PublishedPeek {
     private record Source(String dimension,int mode,BlockPos pos,CanvasPeek profile){}
     private static Source source;
     private static Source failedSource;
+    private static net.minecraft.client.multiplayer.ClientLevel probeLevel;
+    private static final Map<BlockPos,Long> nativeWindows=new LinkedHashMap<>();
+    private static PeekWindowProbe lastProbe;
+    private static long nextProbe;
+    public static void windowReply(PeekWindowProbe.Reply reply){
+        var level=Minecraft.getInstance().level;
+        if(level==null||level!=probeLevel||!reply.query().equals(lastProbe)||!level.dimension().location().equals(lastProbe.dimension()))return;
+        nativeWindows.put(lastProbe.pos(),reply.bound()?level.getGameTime()+40:-(level.getGameTime()+80));
+        lastProbe=null;
+        while(nativeWindows.size()>64)nativeWindows.remove(nativeWindows.keySet().iterator().next());
+    }
+    private static CanvasPeek authorized;
     private static String identity="";
     private static int token,cursor,minimumToken,lastAccepted=-1;
     private static long requested=Long.MIN_VALUE,received=Long.MIN_VALUE;
@@ -38,10 +50,12 @@ public final class PublishedPeek {
     private static List<UUID> visibleEntities=List.of();
     public static boolean active(){var mc=Minecraft.getInstance();return source!=null&&!identity.isEmpty()&&mc.level!=null&&received!=Long.MIN_VALUE&&mc.level.getGameTime()>=received&&mc.level.getGameTime()-received<=30;}
     static boolean hasSource(){return source!=null;}
-    static CanvasPeek.Surface surface(){return active()?source.profile.surface():null;}
+    static UUID subscription(){return subscription;}
+    static CanvasPeek.Surface surface(){return active()&&authorized!=null?authorized.surface():null;}
+    static boolean watch(){var mc=Minecraft.getInstance();return source!=null&&source.mode<2&&mc.player!=null&&(source.mode==0?mc.player.getMainHandItem():mc.player.getOffhandItem()).getItem() instanceof com.reality.neoforge.item.animation.TimepieceItem;}
     static BlockPos surfaceBlock(){return source!=null&&source.mode==2?source.pos:null;}
     static boolean surfaceHand(net.minecraft.world.item.ItemStack stack,net.minecraft.world.item.ItemDisplayContext display){
-        if(surface()==null||source.mode>=2||!display.firstPerson())return false;
+        if(!active()||watch()||source.mode>=2||!display.firstPerson())return false;
         var player=Minecraft.getInstance().player;if(player==null)return false;
         boolean right=player.getMainArm()==net.minecraft.world.entity.HumanoidArm.RIGHT;
         if(source.mode==1)right=!right;
@@ -56,25 +70,52 @@ public final class PublishedPeek {
     static void entities(List<? extends net.minecraft.world.entity.Entity> visible){visibleEntities=visible.stream().map(net.minecraft.world.entity.Entity::getUUID).limit(64).toList();}
     private static void clearProjection(){identity="";blocks.clear();blockSnapshot=Map.of();textures.clear();textureSnapshot=Map.of();entities=Map.of();items=Map.of();players=Map.of();received=Long.MIN_VALUE;ClientPublishedEntityTextures.clearPeekReferences();}
     public static void clear(){
+        PeekBuildingCache.clear();
         if(subscribedQuery!=null&&streaming())PacketDistributor.sendToServer(new PeekSubscriptionPayload(subscription,PeekSubscriptionPayload.STOP,null));
         subscription=UUID.randomUUID();subscribedQuery=null;deltaBaseline=null;deltaRevision=0;resync=false;
         source=null;failedSource=null;clearProjection();visibleEntities=List.of();requested=Long.MIN_VALUE;cursor=0;token=token==Integer.MAX_VALUE?0:token+1;minimumToken=token;lastAccepted=-1;
     }
+    static void disconnect(){clear();probeLevel=null;nativeWindows.clear();lastProbe=null;nextProbe=0;}
     /** A packet refresh must not turn a broken renderer back on every ten ticks. */
     static void failSource(){failedSource=source;clearProjection();visibleEntities=List.of();}
     private static Source select(){
         var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null)return null;
         for(int hand=0;hand<2;hand++){
             var stack=hand==0?mc.player.getMainHandItem():mc.player.getOffhandItem();var d=BlueprintItem.definition(stack,mc.level).orElse(null);if(d==null)continue;
-            var peek=d.resolve(new BlueprintContext(stack,mc.level,mc.player,d.references())).capabilities().peek();if(peek!=null)return new Source(mc.level.dimension().location().toString(),hand,BlockPos.ZERO,peek);
+            var peek=d.resolve(new BlueprintContext(stack,mc.level,mc.player,d.references())).capabilities().peek();
+            if(peek==null)continue;
+            if(stack.getItem() instanceof com.reality.neoforge.item.animation.TimepieceItem){
+                if(!com.reality.neoforge.item.animation.TimepieceItem.isOpen(stack))continue;
+            }else if(peek.surface()==null&&!PublishedMeshPeek.canSeeThrough(stack))continue;
+            return new Source(mc.level.dimension().location().toString(),hand,BlockPos.ZERO,peek);
         }
         // Looking at a published block selects that physical window; walking around it keeps it selected.
         boolean previousBlock=source!=null&&source.mode==2&&source.dimension.equals(mc.level.dimension().location().toString());
-        var candidate=mc.hitResult instanceof BlockHitResult hit?hit.getBlockPos():previousBlock?source.pos:null;
+        var candidate=mc.hitResult instanceof BlockHitResult hit&&hit.getType()==HitResult.Type.BLOCK?hit.getBlockPos():previousBlock?source.pos:null;
         var selected=block(candidate);if(selected!=null)return selected;
         return previousBlock?block(source.pos):null;
     }
-    private static Source block(BlockPos pos){var mc=Minecraft.getInstance();if(pos==null||pos.distToCenterSqr(mc.player.position())>32*32||!mc.level.hasChunkAt(pos)||!(mc.level.getBlockEntity(pos) instanceof BlueprintBlockEntity b))return null;var d=b.definition().orElse(null);if(d==null)return null;var selected=d.canvas().resolve("","",b.context(mc.player,d));return selected.capabilities().peek()==null?null:new Source(mc.level.dimension().location().toString(),2,pos.immutable(),selected.capabilities().peek());}
+    private static Source block(BlockPos pos){
+        var mc=Minecraft.getInstance();if(pos==null||pos.distToCenterSqr(mc.player.position())>32*32||!mc.level.hasChunkAt(pos))return null;
+        if(mc.level.getBlockEntity(pos) instanceof BlueprintBlockEntity b){
+            var d=b.definition().orElse(null);if(d==null)return null;
+            var peek=d.canvas().resolve("","",b.context(mc.player,d)).capabilities().peek();
+            return peek==null||peek.surface()==null&&!PublishedMeshPeek.canSeeThrough(pos)?null:new Source(mc.level.dimension().location().toString(),2,pos.immutable(),peek);
+        }
+        if(probeLevel!=mc.level){probeLevel=mc.level;nativeWindows.clear();lastProbe=null;nextProbe=0;}
+        if(mc.getConnection()==null||!mc.getConnection().hasChannel(PeekWindowProbe.TYPE))return null;
+        long now=mc.level.getGameTime(),expires=nativeWindows.getOrDefault(pos,0L);
+        boolean known=expires>0&&now<=expires;
+        if(!known&&expires<0&&now < -expires)return null;
+        if((!known||expires-now<=10)&&now>=nextProbe&&mc.hitResult instanceof BlockHitResult hit
+                &&hit.getType()==HitResult.Type.BLOCK&&pos.equals(hit.getBlockPos())){
+            lastProbe=new PeekWindowProbe(mc.level.dimension().location(),pos.immutable());nextProbe=now+5;
+            PacketDistributor.sendToServer(lastProbe);
+        }
+        // A live subscription reauthorizes the placed window independently of the ray.
+        if(!known&&!(active()&&source.mode==2&&source.pos.equals(pos)))return null;
+        return PublishedMeshPeek.canSeeThrough(pos)?new Source(mc.level.dimension().location().toString(),2,pos.immutable(),null):null;
+    }
     static void tick(){
         var mc=Minecraft.getInstance();if(mc.level==null||mc.player==null){clear();return;}
         Source next;try{next=select();}catch(RuntimeException invalid){next=null;}
@@ -83,10 +124,12 @@ public final class PublishedPeek {
             if(was||next!=null)PeekSession.resetPublished();
         }
         if(source==null||Objects.equals(source,failedSource))return;
+        PeekBuildingCache.tick();
         long now=mc.level.getGameTime();
         if(received!=Long.MIN_VALUE&&(now<received||now-received>30)){entities=Map.of();items=Map.of();players=Map.of();received=Long.MIN_VALUE;ClientPublishedEntityTextures.clearPeekReferences();}
         if(requested!=Long.MIN_VALUE&&now>=requested&&now-requested<10)return;requested=now;
         var loaded=ClientBlueprintBlocks.peekPositions(mc.player.blockPosition(),PeekSession.renderDistance());var retained=new HashSet<>(loaded);
+        if(source.mode==2)retained.add(source.pos);
         if(blocks.keySet().retainAll(retained))blockSnapshot=Map.copyOf(blocks);
         if(textures.keySet().retainAll(retained))textureSnapshot=Map.copyOf(textures);
         if(cursor>=loaded.size())cursor=0;var batch=loaded.subList(cursor,Math.min(loaded.size(),cursor+256));cursor+=batch.size();
@@ -124,7 +167,10 @@ public final class PublishedPeek {
     private static void accept(PeekProjectionPayload payload,boolean stream){
         var mc=Minecraft.getInstance();if(source==null||Objects.equals(source,failedSource)||mc.player==null||mc.level==null||payload.token()<minimumToken||payload.token()>token||(stream?payload.token()<lastAccepted:payload.token()<=lastAccepted)||!payload.dimension().equals(mc.level.dimension().location().toString()))return;
         lastAccepted=payload.token();
-        if(payload.profile()==null||!payload.profile().equals(source.profile)||payload.identity().isEmpty()){clearProjection();PeekSession.resetPublished();return;}
+        if(payload.profile()==null||source.profile!=null&&!payload.profile().equals(source.profile)||payload.identity().isEmpty()){
+            boolean wasActive=!identity.isEmpty();clearProjection();if(wasActive)PeekSession.resetPublished();return;
+        }
+        authorized=payload.profile();
         boolean fresh=!identity.equals(payload.identity());if(fresh){blocks.clear();textures.clear();entities=Map.of();}
         identity=payload.identity();received=mc.level.getGameTime();
         boolean changed=fresh;
@@ -142,7 +188,7 @@ public final class PublishedPeek {
         for(var view:players.values())for(var item:view.equipment().values())if(item.asset()!=null)refs.add(item.asset());
         for(var view:entities.values())for(var item:view.equipment().values())if(item.asset()!=null)refs.add(item.asset());
         ClientPublishedEntityTextures.peekReferencesChanged(refs);
-        PeekSession.enabled=true;PeekSession.demo=false;PeekSession.timepiece=false;PeekSession.hand=source.mode<2;PeekSession.dimension=payload.dimension();
+        PeekSession.enabled=true;PeekSession.demo=false;PeekSession.timepiece=watch();PeekSession.hand=source.mode<2;PeekSession.dimension=payload.dimension();
         PeekSession.overrides.clear();PeekSession.overrides.putAll(payload.profile().overrides());
         if(source.mode==2&&fresh){
             var at=Vec3.atCenterOf(source.pos);var delta=mc.player.position().subtract(at);var normal=Math.abs(delta.x)>Math.abs(delta.z)?new Vec3(Math.signum(delta.x),0,0):new Vec3(0,0,Math.signum(delta.z)==0?1:Math.signum(delta.z));

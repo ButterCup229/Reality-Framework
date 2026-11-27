@@ -12,7 +12,7 @@ class WorkerDistributionTest {
     @TempDir Path root;
     private JsonObject manifest() throws Exception {
         Files.createDirectories(root.resolve("lib"));Files.write(root.resolve("lib/a.jar"),new byte[]{1});Files.write(root.resolve("lib/b.jar"),new byte[]{2});
-        var json=JsonParser.parseString("{\"format\":1,\"protocol\":2,\"sourceVersion\":1,\"apiVersion\":\"reality-js-1\",\"engineVersion\":\"24.1.2\",\"mainClass\":\"com.reality.scriptworker.WorkerMain\",\"jars\":[]}").getAsJsonObject();
+        var json=JsonParser.parseString("{\"format\":1,\"protocol\":2,\"sourceVersion\":1,\"apiVersion\":\"reality-js-1\",\"engineVersion\":\"kubejs-rhino-2101\",\"mainClass\":\"com.reality.scriptworker.WorkerMain\",\"jars\":[]}").getAsJsonObject();
         for(String name:new String[]{"a","b"}){var entry=new JsonObject();entry.addProperty("path","lib/"+name+".jar");entry.addProperty("sha256",JavaScriptProgram.hash(Files.readAllBytes(root.resolve("lib/"+name+".jar"))));json.getAsJsonArray("jars").add(entry);}return json;
     }
     private String save(JsonObject json) throws Exception {var bytes=json.toString().getBytes(StandardCharsets.UTF_8);Files.write(root.resolve("runtime-manifest.json"),bytes);return JavaScriptProgram.hash(bytes);}

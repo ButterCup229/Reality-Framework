@@ -1,9 +1,11 @@
 package com.reality.common.creator.authoring;
-import com.reality.common.creator.assets.AssetBundle;
 
+import com.reality.common.creator.schema.CreatorJson;
+import com.reality.common.creator.assets.AssetBundle;
 import com.reality.core.creator.appearance.NativeEntityLayers;
 import com.reality.core.creator.appearance.VisualAssetReference;
 import com.reality.core.creator.content.EntityBlueprint;
+import com.reality.core.creator.content.EntityNpcInteraction;
 import com.reality.core.creator.content.EntitySharedAbilities;
 import com.reality.core.creator.graph.StudioDataInput;
 import com.reality.core.creator.trigger.CanvasEntityEvent;
@@ -16,7 +18,6 @@ import com.reality.core.creator.trigger.CanvasTimeBudgetBinding;
 import com.reality.core.creator.trigger.CanvasTimeWindow;
 import com.reality.core.creator.trigger.CanvasTimer;
 import com.reality.core.creator.trigger.CanvasTriggerMounts;
-
 import com.google.gson.*;
 import com.reality.core.id.VariableId;
 import com.reality.core.variable.*;
@@ -36,6 +37,7 @@ final class ExternalEntityCompiler {
         var nodes=new LinkedHashMap<String,JsonObject>();for(var raw:original.getAsJsonArray("nodes")){var node=raw.getAsJsonObject();String id=text(node,"id","");if(id.isBlank()||nodes.put(id,node)!=null)throw new IllegalArgumentException("重复或空生物卡片身份");}
         var edges=original.getAsJsonArray("edges");var removed=new HashSet<String>();var properties=new LinkedHashMap<UUID,EntityBlueprint.Properties>();var appearances=new HashMap<UUID,String>();var textures=new HashMap<UUID,VisualAssetReference>();
         if(nodes.size()>256||edges.size()>1024)throw new IllegalArgumentException("生物画板超过安全容量");
+        var interactionDefs=new LinkedHashSet<VariableDefinition>();var authorDefs=definitions(studio);
         EntityBlueprint.SharedBody sharedBody=null;
         EntitySharedAbilities.Attributes sharedAttributes=null;EntitySharedAbilities.Ai sharedAi=null;
         for(var node:nodes.values()){
@@ -76,11 +78,17 @@ final class ExternalEntityCompiler {
             var visual=new EntityBlueprint.Visual(text(p,"entityAge","adult"),key(text(p,"entityBiome","plains")),key(text(p,"entityProfession","none")),professionLevel,p.has("visualScale")?p.get("visualScale").getAsDouble():1,gear,layers);
             if(texture!=null&&texture.model()&&(!visual.age().equals("adult")||!visual.profession().equals("minecraft:none")||gear.values().stream().anyMatch(v->!v.equals("minecraft:air"))))throw new IllegalArgumentException("静态生物模型没有原生装备／职业／幼年骨骼挂点；请清除这些原生模型专用选项，未静默丢弃");
             Double health=null,damage=null;boolean visible=true,interactable=true,passable=false;String drop="inherit",attitude=null;var abilities=new HashSet<String>();
+            String greeting="";List<EntityNpcInteraction.Choice> choices=List.of();List<EntityNpcInteraction.Offer> offers=List.of();
             for(var raw:edges){var edge=raw.getAsJsonObject();if(!text(edge,"from","").equals(id)||!flag(edge,"mount",false))continue;
                 var fn=nodes.get(text(edge,"to",""));if(fn==null||!text(fn,"type","").equals("function")||!text(fn,"parentId","").equals(id)||!text(edge,"port","").equals("next"))throw new IllegalArgumentException("生物功能必须实际挂载到所属对象");
                 String ability=text(fn,"ability","");if(!abilities.add(ability))throw new IllegalArgumentException("同一生物对象功能重复");
-                Set<String> fields=switch(ability){case "name"->Set.of("displayName","description");case "attitude"->Set.of("attitude");case "entity_attributes"->Set.of("movementMultiplier","armorBonus","toughnessBonus","knockbackResistanceBonus","followRangeBonus");case "entity_ai"->Set.of("aiMode","aiRange","stopDistance","aiSpeed","attackIntervalTicks");case "health"->Set.of("health");case "attack"->Set.of("damage");case "physics"->Set.of("visible","interactable","passable");case "loot"->Set.of("drop");case "tick"->Set.of("timerMode","timeUnit","interval","delay","repeat","dayTime","windowStart","windowEnd");case "interact","hurt","die"->Set.of();default->throw new IllegalArgumentException("生物功能尚未接通："+ability);};
+                Set<String> fields=switch(ability){case "name"->Set.of("displayName","description");case "attitude"->Set.of("attitude");case "npc_dialog"->Set.of("greeting");case "npc_trade"->Set.of();case "entity_attributes"->Set.of("movementMultiplier","armorBonus","toughnessBonus","knockbackResistanceBonus","followRangeBonus");case "entity_ai"->Set.of("aiMode","aiRange","stopDistance","aiSpeed","attackIntervalTicks","route","targetPolicy","targetPlayer");case "health"->Set.of("health");case "attack"->Set.of("damage");case "physics"->Set.of("visible","interactable","passable");case "loot"->Set.of("drop");case "tick"->Set.of("timerMode","timeUnit","interval","delay","repeat","dayTime","windowStart","windowEnd");case "interact","hurt","die"->Set.of();default->throw new IllegalArgumentException("生物功能尚未接通："+ability);};
                 var params=fn.has("params")?fn.getAsJsonObject("params"):new JsonObject();if(!fields.containsAll(params.keySet()))throw new IllegalArgumentException("生物功能存在未知参数");
+                if(ability.equals("npc_dialog")){
+                    greeting=text(params,"greeting","");choices=ExternalNpcInteractions.choices(fn,authorDefs,interactionDefs);
+                    if(greeting.isBlank()&&choices.isEmpty())throw new IllegalArgumentException("请填写对话或添加选项");
+                }
+                if(ability.equals("npc_trade"))offers=ExternalNpcInteractions.offers(fn,authorDefs,interactionDefs);
                 if(ability.equals("tick"))ExternalFunctions.timer(params);
                 if(ability.equals("entity_attributes")){
                     var declared=new EntitySharedAbilities.Attributes(number(params,"movementMultiplier",1),number(params,"armorBonus",0),number(params,"toughnessBonus",0),number(params,"knockbackResistanceBonus",0),number(params,"followRangeBonus",0));
@@ -88,7 +96,7 @@ final class ExternalEntityCompiler {
                 }
                 if(ability.equals("entity_ai")){
                     double interval=number(params,"attackIntervalTicks",20);if(interval!=Math.rint(interval)||interval<1||interval>72000)throw new IllegalArgumentException("主动追击攻击间隔需要 1～72000 的整数 tick");
-                    var declared=new EntitySharedAbilities.Ai(text(params,"aiMode","native"),number(params,"aiRange",32),number(params,"stopDistance",2),number(params,"aiSpeed",1),(int)interval);
+                    var declared=new EntitySharedAbilities.Ai(text(params,"aiMode","native"),number(params,"aiRange",32),number(params,"stopDistance",2),number(params,"aiSpeed",1),(int)interval,waypoints(params),text(params,"targetPolicy","nearest"),text(params,"targetPlayer",""));
                     if(flag(fn,"enabled",true)){if(sharedAi!=null&&!sharedAi.equals(declared))throw new IllegalArgumentException("同一生物只能共用一套真实 AI；多个 AI 子卡参数需要一致");sharedAi=declared;}
                 }
                 double h=number(params,"health",20),d=number(params,"damage",2);String loot=text(params,"drop","inherit");if(!Set.of("inherit","none").contains(loot))loot=key(loot);
@@ -97,7 +105,7 @@ final class ExternalEntityCompiler {
                 if(flag(fn,"enabled",true))switch(ability){case "attitude"->attitude=reaction;case "health"->health=h;case "attack"->damage=d;case "physics"->{visible=flag(params,"visible",true);interactable=flag(params,"interactable",true);passable=flag(params,"passable",false);}case "loot"->drop=loot;}
             }
             ExternalObjectText.read(original,id);
-            UUID owner=identity("reality:canvas-node:"+boardId+":"+id);properties.put(owner,new EntityBlueprint.Properties(visual,health,damage,visible,interactable,drop,attitude,passable));appearances.put(owner,key(text(p,"appearance","")));if(texture!=null)textures.put(owner,texture);
+            UUID owner=identity("reality:canvas-node:"+boardId+":"+id);properties.put(owner,new EntityBlueprint.Properties(visual,health,damage,visible,interactable,drop,attitude,passable,choices.isEmpty()&&offers.isEmpty()&&greeting.isBlank()?null:new EntityNpcInteraction(greeting,choices,offers)));appearances.put(owner,key(text(p,"appearance","")));if(texture!=null)textures.put(owner,texture);
         }
         // Passive properties have exactly one mount and no output; no connected branch is discarded.
         for(String id:removed){var fn=nodes.get(id);String parent=text(fn,"parentId","");var incoming=edges.asList().stream().map(JsonElement::getAsJsonObject).filter(e->text(e,"to","").equals(id)).toList();
@@ -114,7 +122,7 @@ final class ExternalEntityCompiler {
             else players=new CanvasEntityEvent.Players(event.program().periodicCombination()?"none":switch(event.program().event()){case ON_INTERACT,ON_DAMAGED,ON_DEATH->"user";case ON_DAMAGE->"target";default->"none";},null);
             var budget=ExternalTimeBudgetCompiler.read(event.source());events.add(new CanvasEntityEvent(event.program(),players,budget!=null&&budget.enabled()?budget:null));
         }
-        var compiled=ExternalCanvasCompiler.compile(copy,board);var item=compiled.item();var defs=new ArrayList<VariableDefinition>();var allDefs=new LinkedHashSet<>(compiled.definitions());allDefs.addAll(extracted.definitions());
+        var compiled=ExternalCanvasCompiler.compile(copy,board);var item=compiled.item();var defs=new ArrayList<VariableDefinition>();var allDefs=new LinkedHashSet<>(compiled.definitions());allDefs.addAll(extracted.definitions());allDefs.addAll(interactionDefs);
         for(var d:allDefs){if(d.domain()==VariableDomain.ITEM&&!entityRefs.contains(d.id().toString()))throw new IllegalArgumentException("生物自身只能使用生物分区数值");defs.add(entityRefs.contains(d.id().toString())?new VariableDefinition(d.id(),d.displayName(),d.type(),d.min(),d.max(),d.defaultValue(),d.description(),VariableDomain.ENTITY,d.minimumEnabled(),d.maximumEnabled(),d.playerVisible()):d);}
         // Restore references from authored entity identities, never from the temporary item graph.
         var mapped=item.canvas().nodes().stream().map(n->new CanvasItemProgram.Node(n.id(),n.name(),appearances.get(n.id()),null,n.all(),n.tests().stream().map(t->new CanvasItemProgram.Test(remap(t.left(),entityRefs),t.operator(),remap(t.right(),entityRefs))).toList(),n.priority(),n.outputs(),null,n.object()?signature(properties.get(n.id()),events,n.id()):null,appearances.get(n.id()),textures.get(n.id()),original.getAsJsonArray("nodes").asList().stream().map(JsonElement::getAsJsonObject).filter(o->text(o,"type","").equals("object")&&identity("reality:canvas-node:"+boardId+":"+text(o,"id","")).equals(n.id())).findFirst().map(o->ExternalObjectText.read(original,text(o,"id",""))).orElse(null))).toList();
@@ -129,12 +137,20 @@ final class ExternalEntityCompiler {
         // Existing stored definitions are never rewritten here; only new compilation uses this form.
         var semantic=new JsonObject();semantic.add("properties",com.reality.common.creator.schema.CreatorJson.JSON.toJsonTree(properties));
         semantic.add("events",com.reality.common.creator.schema.CreatorJson.JSON.toJsonTree(events.stream().filter(e->e.program().owner().equals(owner)).map(e->new Behavior(e.program().event(),e.program().semanticNodes(),e.program().schedule(),e.program().combination(),e.program().delay(),e.program().transition(),e.program().changeWatch(),e.players(),e.program().timeWindow(),e.budget(),e.program().actionInterval(),e.program().sequence())).toList()));
-        return fingerprint(canonical(semantic).toString());
+        return fingerprint(CreatorJson.canonical(semantic).toString());
     }
-    private static JsonElement canonical(JsonElement value){
-        if(value.isJsonObject()){var result=new JsonObject();new TreeSet<>(value.getAsJsonObject().keySet()).forEach(key->result.add(key,canonical(value.getAsJsonObject().get(key))));return result;}
-        if(value.isJsonArray()){var result=new JsonArray();value.getAsJsonArray().forEach(item->result.add(canonical(item)));return result;}
-        return value;
+
+    private static List<EntitySharedAbilities.Waypoint> waypoints(JsonObject params){
+        if(!"patrol".equals(text(params,"aiMode","native")))return List.of();
+        var route=new ArrayList<EntitySharedAbilities.Waypoint>();
+        for(String row:text(params,"route","").split("[;；\\r\\n]+")){
+            if(row.isBlank())continue;
+            String[] xyz=row.trim().split("[\\s,，]+");
+            if(xyz.length!=3)throw new IllegalArgumentException("每个巡逻点需要 X、Y、Z 三个整数");
+            try{route.add(new EntitySharedAbilities.Waypoint(Integer.parseInt(xyz[0]),Integer.parseInt(xyz[1]),Integer.parseInt(xyz[2])));}
+            catch(NumberFormatException invalid){throw new IllegalArgumentException("巡逻点坐标必须是整数",invalid);}
+        }
+        return route;
     }
     private static String key(String value){return value.contains(":")?value:"minecraft:"+value;}
     private static double number(JsonObject o,String key,double fallback){double value=o.has(key)?o.get(key).getAsDouble():fallback;if(!Double.isFinite(value))throw new IllegalArgumentException("数值需要有限值");return value;}

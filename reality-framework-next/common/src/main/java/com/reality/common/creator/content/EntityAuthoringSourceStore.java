@@ -1,7 +1,8 @@
 package com.reality.common.creator.content;
+
+import com.reality.common.creator.schema.CreatorJson;
 import com.reality.common.creator.assets.AssetPayloads;
 import com.reality.common.creator.assets.AssetBundle;
-
 import com.reality.common.creator.authoring.ExternalAssetCompiler;
 import com.reality.common.creator.authoring.ExternalContentCompiler;
 import com.reality.common.creator.authoring.ExternalVisualAssetBindings;
@@ -9,7 +10,6 @@ import com.reality.common.creator.editor.ExternalEditorDraftStore;
 import com.reality.common.creator.schema.GameplayPresentationSchema;
 import com.reality.common.creator.schema.ModelAssetSchema;
 import com.reality.common.creator.schema.TimeConditionSchema;
-
 import com.google.gson.*;
 import com.reality.common.path.DefaultRealityPathService;
 import com.reality.core.creator.content.EntityBlueprint;
@@ -24,7 +24,7 @@ import static com.reality.common.creator.graph.DraftFields.text;
 /** Private editable source for one accepted entity definition. Never a player projection or
  * a guessed reconstruction of the compiled graph; unrelated drafts are not retained. */
 public final class EntityAuthoringSourceStore {
-    public static final int FORMAT=16, MAX_RECORDS = 4096,
+    public static final int FORMAT=19, MAX_RECORDS = 4096,
             MAX_RECORD_BYTES = ExternalEditorDraftStore.MAX_BYTES, MAX_TOTAL_BYTES = 64_000_000;
     public record TextureBinding(AssetBundle.Reference source, VisualAssetReference asset) {
         public TextureBinding {
@@ -45,6 +45,9 @@ public final class EntityAuthoringSourceStore {
             validateShape(document, board);
             var bindings = sourceBindings(document, board, textures);
             var compiled = ExternalContentCompiler.compile(document, board, bindings);
+            if(format<19&&(com.reality.common.creator.schema.AnimationLayoutSchema.entity(compiled.entity())))throw new IllegalArgumentException("动画或物品影响范围需要新版存储格式");
+            if(format<18&&com.reality.common.creator.schema.AudioEffectsSchema.entity(compiled.entity()))throw new IllegalArgumentException("语音音效需要版本 18");
+            if(format<17&&com.reality.common.creator.schema.TimedAttributeSchema.entity(compiled.entity()))throw new IllegalArgumentException("限时属性需要版本 17");
             if(format<16&&compiled.entity()!=null&&(compiled.entity().hasSharedAbilities()||GameplayPresentationSchema.has(compiled.entity())))throw new IllegalArgumentException("共享生物属性、AI 或新版视听／状态显示作者源需要版本 16");
             if(format<14&&ModelAssetSchema.has(compiled.entity()))throw new IllegalArgumentException("生物模型作者源需要版本 14");
             if(format<15&&compiled.entity()!=null&&(compiled.entity().hasAttitude()||compiled.entity().hasPerPlayerCollision()))throw new IllegalArgumentException("生物态度或按玩家穿过作者源需要版本 15");
@@ -212,16 +215,10 @@ public final class EntityAuthoringSourceStore {
     }
     public Optional<Source> find(UUID template, String hash) { return Optional.ofNullable(entries.get(template + "-" + hash)); }
     public static String fingerprint(EntityBlueprint definition) {
-        return AssetPayloads.sha256(canonical(com.reality.common.creator.schema.CreatorJson.JSON.toJsonTree(Objects.requireNonNull(definition)))
+        return AssetPayloads.sha256(CreatorJson.canonical(com.reality.common.creator.schema.CreatorJson.JSON.toJsonTree(Objects.requireNonNull(definition)))
                 .toString().getBytes(StandardCharsets.UTF_8));
     }
-    private static JsonElement canonical(JsonElement value) {
-        if (value.isJsonObject()) {
-            var result = new JsonObject(); new TreeSet<>(value.getAsJsonObject().keySet()).forEach(key -> result.add(key, canonical(value.getAsJsonObject().get(key)))); return result;
-        }
-        if (value.isJsonArray()) { var result = new JsonArray(); value.getAsJsonArray().forEach(item -> result.add(canonical(item))); return result; }
-        return value;
-    }
+
     public void save(Source source) throws IOException {
         Objects.requireNonNull(source);
         if(source.format()<FORMAT)source=new Source(FORMAT,source.template(),source.hash(),source.board(),source.document(),source.textures());

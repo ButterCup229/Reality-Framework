@@ -15,7 +15,7 @@ public abstract class BlueprintNameMixin {
     @Inject(method="getHoverName",at=@At("RETURN"),cancellable=true)
     private void reality$observerName(CallbackInfoReturnable<Component> cir){
         ItemStack stack=(ItemStack)(Object)this;
-        if(!stack.has(DataComponents.CUSTOM_NAME))ClientBlueprintView.resolve(stack)
+        if(!stack.has(DataComponents.CUSTOM_NAME))ClientBlueprintView.text(stack)
                 .ifPresent(view->cir.setReturnValue(Component.literal(view.name())));
     }
 }

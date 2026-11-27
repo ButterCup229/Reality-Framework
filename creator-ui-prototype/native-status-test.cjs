@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const model={canvas:{simClock:0}},cRead=()=>0;cRead.resolveTarget=x=>x==='target'?'actor':x;
-const context={RFGraph:require("./features/workspace/canvas-engine.cjs"),model,cRead,cTargetPlayer:()=>"a",cSources:{actor:'A',target:'T',world:'W',self:'I'},cBoard:()=>({id:'one',kind:'item'}),document:{addEventListener(){}},n:null};vm.createContext(context);vm.runInContext(fs.readFileSync('features/workspace/canvas-advanced.js','utf8'),context);
+const context={RFGraph:require("./features/workspace/canvas-engine.cjs"),model,cRead,cTargetPlayer:()=>"a",cSources:{actor:'A',target:'T',world:'W',self:'I'},cBoard:()=>({id:'one',kind:'item'}),document:{addEventListener(){}},n:null};context.RFNativeStatuses=require('./features/effects/native-statuses.cjs');vm.createContext(context);vm.runInContext(fs.readFileSync('features/workspace/canvas-advanced.js','utf8'),context);
 const apply=(value,duration,enabled=true,target='actor',text='minecraft:strength')=>{context.n={effect:'status',name:'Test',text,target,value,duration,enabled};vm.runInContext('cApplyTimedEffect(n,[])',context);};
 const current=()=>vm.runInContext('cNativeActive(Object.values(model.canvas.statuses)[0],model.canvas.simClock)',context);
 apply(1,100);apply(3,20);assert.equal(current().value,3);assert.equal(current().hidden.value,1);apply(2,40);assert.equal(current().hidden.value,2);

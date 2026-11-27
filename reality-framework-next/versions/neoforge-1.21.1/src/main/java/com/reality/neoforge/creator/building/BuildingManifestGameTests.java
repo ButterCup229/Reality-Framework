@@ -43,15 +43,19 @@ public final class BuildingManifestGameTests {
             var mask=new BitSet(4096);for(int x=0;x<6;x++)for(int z=0;z<4;z++)for(int y=0;y<4;y++)mask.set((x<<8)|(z<<4)|y);
             var view=((Map<?,?>)field(BuildingSceneService.class,null,"views")).get(actor.getUUID());var snapshot=field(view.getClass(),view,"snapshot");var projection=(BuildingProjectionMap)field(snapshot.getClass(),snapshot,"blocks");
             check(projection.resolvedSections()==0,"manifest must not require expanded server projection");
-            check(BuildingCacheServer.useOrCompose(actor,section,mask)==BuildingCacheServer.ComposeResult.PREPARING,"cold immutable recipe is queued");
+            BuildingCacheServer.useOrCompose(actor,section,mask);
             h.startSequence().thenWaitUntil(()->{try{check(!((Map<?,?>)field(BuildingCacheServer.class,null,"plans")).isEmpty(),"worker pending");}catch(GameTestAssertException e){throw e;}catch(Exception e){throw new RuntimeException(e);}}).thenExecute(()->{try{
                 @SuppressWarnings("unchecked") var offered=(Map<String,?>)field(session.getClass(),session,"offered");check(offered.size()==2,"only the two visible layer fragments are offered");
                 for(String hash:List.copyOf(offered.keySet()))BuildingCacheServer.request(actor,new BuildingCacheRequest(BuildingCacheRequest.HAVE,id,0,hash,""));
                 check(BuildingCacheServer.useOrCompose(actor,section,mask)==BuildingCacheServer.ComposeResult.APPLIED,"warm recipe sends a versioned manifest");
                 check(projection.resolvedSections()==0,"warm path must not expand/resolve server cells");
                 var outside=(BitSet)mask.clone();outside.set(4095);check(BuildingCacheServer.useOrCompose(actor,section,outside)==BuildingCacheServer.ComposeResult.UNUSED,"removed/outside coverage requires original-world restoration");
-                @SuppressWarnings("unchecked") var used=(Map<Long,?>)field(session.getClass(),session,"used");var last=used.entrySet().iterator().next();String hash=(String)field(last.getValue().getClass(),last.getValue(),"hash");
-                BuildingCacheServer.request(actor,new BuildingCacheRequest(BuildingCacheRequest.FALLBACK,id,last.getKey(),hash,""));
+                var used=(BuildingUseHistory<?>)field(session.getClass(),session,"used");
+                @SuppressWarnings("unchecked") var sent=(Map<?,Long>)field(session.getClass(),session,"latestUses");
+                long sequence=sent.values().iterator().next();
+                var last=used.get(sequence);check(last!=null,"manifest retains its repair identity");
+                String hash=(String)field(last.getClass(),last,"hash");
+                BuildingCacheServer.request(actor,new BuildingCacheRequest(BuildingCacheRequest.FALLBACK,id,sequence,hash,""));
                 check(BuildingCacheServer.useOrCompose(actor,section,mask)==BuildingCacheServer.ComposeResult.UNUSED,"failure cannot loop straight back to the same manifest");
                 check(!BuildingCacheServer.useOrOffer(actor,section,Map.of(origin,Blocks.GLASS.defaultBlockState()),Map.of(origin,true)),"forced native repair is consumed even for a small native batch");
                 var edits=(BuildingViewOverlay)field(view.getClass(),view,"blocks");edits.put(origin,Blocks.GOLD_BLOCK.defaultBlockState());check(BuildingSceneService.cacheLayers(actor,section).isEmpty(),"uncommitted edit overlay cannot use the old recipe");

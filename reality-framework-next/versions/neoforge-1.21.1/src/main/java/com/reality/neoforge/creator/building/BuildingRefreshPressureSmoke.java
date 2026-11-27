@@ -76,9 +76,7 @@ public final class BuildingRefreshPressureSmoke {
     private static Method lookup;
     private static ModConfigSpec.IntValue budgetConfig;
     private static ModConfigSpec.EnumValue<ClientRenderConfig.RefreshOrder> orderConfig;
-    private static ModConfigSpec.IntValue backgroundConfig;
     private static ClientRenderConfig.RefreshOrder savedOrder;
-    private static int savedBackground;
     private static int savedBudget;
     private static java.nio.file.Path rawFrames;
 
@@ -99,23 +97,18 @@ public final class BuildingRefreshPressureSmoke {
                 var field=ClientRenderConfig.class.getDeclaredField("SECTIONS");field.setAccessible(true);
                 budgetConfig=(ModConfigSpec.IntValue)field.get(null);savedBudget=budgetConfig.get();
                 var requestedOrder=ClientRenderConfig.RefreshOrder.valueOf(System.getProperty("reality.refreshOrder","NEAR_FIRST"));
-                int requestedBackground=Integer.parseInt(System.getProperty("reality.refreshBackgroundSections","4"));
-                if(requestedBackground<1||requestedBackground>64)throw new AssertionError("Invalid offscreen test budget");
                 field=ClientRenderConfig.class.getDeclaredField("ORDER");field.setAccessible(true);
                 orderConfig=(ModConfigSpec.EnumValue<ClientRenderConfig.RefreshOrder>)field.get(null);savedOrder=orderConfig.get();
-                field=ClientRenderConfig.class.getDeclaredField("BACKGROUND_SECTIONS");field.setAccessible(true);
-                backgroundConfig=(ModConfigSpec.IntValue)field.get(null);savedBackground=backgroundConfig.get();
-                orderConfig.set(requestedOrder);backgroundConfig.set(requestedBackground);
+                orderConfig.set(requestedOrder);
                 RenderPressureTelemetry.open(mc,SPARSE);
                 rawFrames=mc.gameDirectory.toPath().resolve("refresh-pressure-frames-"+System.currentTimeMillis()+".csv");
                 java.nio.file.Files.writeString(rawFrames,"label,trial,budget,frame_ms\n");
-                if(ClientRenderConfig.nanos()!=1_000_000
-                        ||ClientRenderConfig.order()!=requestedOrder||ClientRenderConfig.backgroundSections()!=requestedBackground
+                if(ClientRenderConfig.order()!=requestedOrder||ClientRenderConfig.backgroundSections()!=ClientRenderConfig.sections()
                         ||ClientRenderConfig.interval()!=4)
-                    throw new AssertionError("Expected requested progressive order/background budget, 1ms, interval=4 configuration");
+                    throw new AssertionError("Expected requested progressive order/background count, interval=4 configuration");
                 RealityMod.LOGGER.info("REFRESH_PRESSURE_SCHEDULE order={} background_sections={} all_targets_visible=true",
-                        requestedOrder,requestedBackground);
-                RealityMod.LOGGER.info("REFRESH_PRESSURE_SETUP sections={} cells={} nonair={} model={} resolution=1100x700 cap={} vsync=false distance=14 fov=100 dispatch_ms=1 native_only=true client_palette_only=true includes_final_frame=true raw={}",
+                        requestedOrder,"shared-with-trial-budget");
+                RealityMod.LOGGER.info("REFRESH_PRESSURE_SETUP sections={} cells={} nonair={} model={} resolution=1100x700 cap={} vsync=false distance=14 fov=100 dispatch_deadline=none native_only=true client_palette_only=true includes_final_frame=true raw={}",
                         COUNT,COUNT*4096,COUNT*512,COMPLEX?"inner_corner_stairs":"full_cube",UNCAPPED?"unlimited":"60",rawFrames);
             }
             if(now-launch>600_000_000_000L)throw new AssertionError("Overall pressure timeout");
@@ -337,6 +330,5 @@ public final class BuildingRefreshPressureSmoke {
     private static void restoreSchedule() {
         if(budgetConfig!=null)budgetConfig.set(savedBudget);
         if(orderConfig!=null&&savedOrder!=null)orderConfig.set(savedOrder);
-        if(backgroundConfig!=null)backgroundConfig.set(savedBackground);
     }
 }

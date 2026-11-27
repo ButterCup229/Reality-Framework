@@ -124,7 +124,7 @@ public final class ProcessJavaScriptService implements JavaScriptService {
         var ready=frame.object();JavaScriptProtocol.exact(ready,"type","protocol","generation","apiVersion","sourceVersion","engineVersion","heapMaxBytes");
         if(!"ready".equals(JavaScriptProtocol.text(ready.get("type"),16))||JavaScriptProtocol.integer(ready,"generation")!=next||JavaScriptProtocol.integer(ready,"protocol")!=JavaScriptProtocol.VERSION
                 ||!JavaScriptProgram.API_VERSION.equals(JavaScriptProtocol.text(ready.get("apiVersion"),32))||JavaScriptProtocol.integer(ready,"sourceVersion")!=JavaScriptProgram.SOURCE_VERSION
-                ||!"24.1.2".equals(JavaScriptProtocol.text(ready.get("engineVersion"),32))||JavaScriptProtocol.integer(ready,"heapMaxBytes")<=0||JavaScriptProtocol.integer(ready,"heapMaxBytes")>96L*1024*1024)throw new IOException("INCOMPATIBLE_WORKER_READY");
+                ||!"kubejs-rhino-2101".equals(JavaScriptProtocol.text(ready.get("engineVersion"),32))||JavaScriptProtocol.integer(ready,"heapMaxBytes")<=0||JavaScriptProtocol.integer(ready,"heapMaxBytes")>96L*1024*1024)throw new IOException("INCOMPATIBLE_WORKER_READY");
         lastMemory=process.memoryUsage();return state;
     }
     private void invalidate(State known,String reason) {

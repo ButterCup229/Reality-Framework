@@ -44,12 +44,13 @@ public record EntityBlueprint(UUID id,String name,String baseType,CanvasItemProg
         public Map<String,VisualAssetReference> layerTextures(){return layers==null?Map.of():layers;}
         public static Visual defaults(){return new Visual("adult","minecraft:plains","minecraft:none",1,1,Map.of());}
     }
-    public record Properties(Visual visual,Double health,Double damage,boolean visible,boolean interactable,String drop,String attitude,Boolean passable){
+    public record Properties(Visual visual,Double health,Double damage,boolean visible,boolean interactable,String drop,String attitude,Boolean passable,EntityNpcInteraction interaction){
+        public Properties(Visual visual,Double health,Double damage,boolean visible,boolean interactable,String drop,String attitude,Boolean passable){this(visual,health,damage,visible,interactable,drop,attitude,passable,null);}
         public Properties(Visual visual,Double health,Double damage,boolean visible,boolean interactable,String drop,String attitude){this(visual,health,damage,visible,interactable,drop,attitude,null);}
         public Properties(Visual visual,Double health,Double damage,boolean visible,boolean interactable,String drop){this(visual,health,damage,visible,interactable,drop,null);}
         public Properties{
             Objects.requireNonNull(visual);Objects.requireNonNull(drop);
-            if(attitude!=null&&!Set.of("default","hostile","ignore").contains(attitude))throw new IllegalArgumentException("未知对玩家态度");
+            if(attitude!=null&&!Set.of("default","hostile","ignore","friendly","neutral").contains(attitude))throw new IllegalArgumentException("未知对玩家态度");
             if("default".equals(attitude))attitude=null; // Preserve old stored hashes for inherited behaviour.
             if(Boolean.FALSE.equals(passable))passable=null; // Preserve legacy hashes for native collision.
             if(health!=null&&(!Double.isFinite(health)||health<=0)||damage!=null&&!Double.isFinite(damage))throw new IllegalArgumentException("生命需要正的有限数值，伤害需要有限数值");
@@ -81,6 +82,6 @@ public record EntityBlueprint(UUID id,String name,String baseType,CanvasItemProg
     public boolean hasAttitude(){return properties.values().stream().anyMatch(p->p.attitude()!=null);}
     public boolean hasSharedAbilities(){return sharedAbilities!=null;}
     public boolean hasPerPlayerCollision(){return properties.values().stream().anyMatch(Properties::passThrough);}
-    public boolean hasHostileAttitude(){return properties.values().stream().anyMatch(p->"hostile".equals(p.attitude()));}
+    public boolean hasHostileAttitude(){return properties.values().stream().anyMatch(p->"hostile".equals(p.attitude())||"neutral".equals(p.attitude()));}
     public Set<VisualAssetReference> visualAssets(){var assets=new HashSet<VisualAssetReference>();for(var n:canvas.nodes())if(n.visualAsset()!=null)assets.add(n.visualAsset());properties.values().forEach(p->assets.addAll(p.visual().layerTextures().values()));return Set.copyOf(assets);}
 }

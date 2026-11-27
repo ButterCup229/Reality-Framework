@@ -15,3 +15,10 @@ for(const value of [0,-1,NaN,Infinity])assert.throws(()=>N.validate({...damage,v
 assert.throws(()=>N.validate({...food,value:.5},{}));assert.throws(()=>N.validate({...attr,value:65},{}));
 assert.equal(N.same(attr,{...attr,attribute:'entity_interaction_range'}),false);
 console.log('PASS Buff native values/attributes: shared shell, round-trip/copy, real block event, same operation merge, conflict and native bounds');
+
+const timed=node('timed','attribute',{attribute:'block_interaction_range',attributeMode:'set',value:6,attributeDurationMode:'timed',duration:60});N.validate(timed,{});assert.equal(N.duration(timed),60);assert.equal(N.duration(attr),0);assert.equal(N.same(attr,timed),false);assert.equal(N.duration({...timed,effect:'native_value'}),0,'stale duration never affects one-shot values');
+for(const duration of [0,-1,.5,2147483648,NaN])assert.throws(()=>N.validate({...timed,duration},{}));
+assert.equal(G.validate(board(timed),[]),true);const savedTimed=JSON.parse(JSON.stringify(timed));assert.equal(N.duration(savedTimed),60);
+const S=require('./features/effects/native-statuses.cjs');assert.equal(S.presets.length,39);assert.equal(new Set(S.presets.map(p=>p[0])).size,39);assert.equal(S.presets.filter(p=>S.instantaneous(p[0])).length,3);
+for(const id of ['minecraft:weaving','minecraft:trial_omen','minecraft:darkness','minecraft:water_breathing'])assert.ok(S.presets.some(p=>p[0]===id));
+console.log('PASS timed attributes: explicit modes, exact durations, legacy permanent, saved duration, complete 39-entry vanilla catalog');

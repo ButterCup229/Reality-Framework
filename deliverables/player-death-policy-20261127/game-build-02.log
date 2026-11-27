@@ -1,0 +1,426 @@
+> Task :core:compileJava UP-TO-DATE
+> Task :script-worker:verifyPinnedDependencies
+> Task :common:compileJava UP-TO-DATE
+> Task :common:processResources UP-TO-DATE
+> Task :common:classes UP-TO-DATE
+> Task :common:jar UP-TO-DATE
+> Task :core:processResources UP-TO-DATE
+> Task :core:classes UP-TO-DATE
+> Task :core:jar UP-TO-DATE
+> Task :versions:neoforge-1.21.1:createMinecraftArtifacts UP-TO-DATE
+> Task :versions:neoforge-1.21.1:verifyCompatSourceLayout
+> Task :versions:neoforge-1.21.1:compileJava
+
+> Task :buildCreatorUi
+Built standalone UI only; no browser opened and no Mod files touched.
+
+> Task :bundleExternalEditor
+Packaged external editor with authenticated world draft storage.
+
+> Task :script-worker:compileJava UP-TO-DATE
+> Task :script-worker:processResources NO-SOURCE
+> Task :script-worker:classes UP-TO-DATE
+> Task :script-worker:jar UP-TO-DATE
+> Task :script-worker:runtimeDistribution UP-TO-DATE
+> Task :script-worker:runtimeZip UP-TO-DATE
+> Task :versions:neoforge-1.21.1:processResources
+> Task :versions:neoforge-1.21.1:classes
+> Task :versions:neoforge-1.21.1:downloadAssets UP-TO-DATE
+> Task :versions:neoforge-1.21.1:writeTimingTestLegacyClasspath UP-TO-DATE
+> Task :versions:neoforge-1.21.1:prepareTimingTestRun UP-TO-DATE
+> Task :versions:neoforge-1.21.1:prepareTimingTestStructures UP-TO-DATE
+
+> Task :versions:neoforge-1.21.1:runTimingTest
+WARN StatusConsoleListener Advanced terminal features are not available in this environment
+[18:10:51] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher running: args [--launchTarget, forgeserverdev, --gameDir, ., --fml.fmlVersion, 4.0.44, --fml.mcVersion, 1.21.1, --fml.neoForgeVersion, 21.1.250, --fml.neoFormVersion, 20240808.144430]
+[18:10:51] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: JVM identified as Eclipse Adoptium OpenJDK 64-Bit Server VM 21.0.11+10-LTS
+[18:10:51] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher 11.0.5+main.901c6ea8 starting: java version 21.0.11 by Eclipse Adoptium; OS Windows 11 arch amd64 version 10.0
+[18:10:51] [main/INFO] [ne.ne.fm.lo.ImmediateWindowHandler/]: ImmediateWindowProvider not loading because launch target is forgeserverdev
+[18:10:51] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=union:/C:/Users/13651/.gradle/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.15.2+mixin.0.8.7/2af2f021d8e02a0220dc27a7a72b4666d66d44ca/sponge-mixin-0.15.2+mixin.0.8.7.jar%2394!/ Service=ModLauncher Env=SERVER
+[18:10:51] [main/INFO] [ne.ne.fm.lo.mo.lo.JarInJarDependencyLocator/]: Found 5 dependencies adding them to mods collection
+[18:10:51] [main/INFO] [ne.ne.fm.lo.mo.ModDiscoverer/]: 
+     Mod List:
+		Name Version (Mod Id)
+
+		Better Advanced Tooltips 2101.1.0-build.1 (betteradvancedtooltips)
+		GeckoLib 4 4.9.3 (geckolib)
+		Just Enough Items 19.25.0.322 (jei)
+		KubeJS 2101.7.2-build.381 (kubejs)
+		Minecraft 1.21.1 (minecraft)
+		NeoForge 21.1.250 (neoforge)
+		Reality Framework 0.1.0 (reality)
+		Rhino 2101.2.7-build.85 (rhino)
+[18:10:53] [main/INFO] [mixin/]: Compatibility level set to JAVA_17
+[18:10:53] [main/INFO] [mixin/]: Compatibility level set to JAVA_21
+[18:10:53] [main/INFO] [cp.mo.mo.LaunchServiceHandler/MODLAUNCHER]: Launching target 'forgeserverdev' with arguments [--gameDir, .]
+[18:10:53] [main/WARN] [mixin/]: Reference map 'geckolib.refmap.json' for geckolib.mixins.json could not be read. If this is a development environment you can ignore this message
+[18:10:54] [main/INFO] [MixinExtras|Service/]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.3).
+[18:11:00] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, location] and [teleport, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[18:11:00] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, location] and [teleport, targets] with inputs: [0.1 -0.5 .9, 0 0 0]
+[18:11:00] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, destination] and [teleport, targets] with inputs: [Player, 0123, @e, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[18:11:00] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, targets] and [teleport, destination] with inputs: [Player, 0123, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[18:11:00] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, targets, location] and [teleport, targets, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[18:11:00] [modloading-worker-0/INFO] [ne.ne.ne.co.NeoForgeMod/NEOFORGE-MOD]: NeoForge mod loading, version 21.1.250, for MC 1.21.1
+[18:11:00] [modloading-worker-0/INFO] [reality/]: [RealityFramework] Initialized Reality Framework v0.1.0 (Program: 0.1.0, Data: v1, Protocol: v110, Resource: v1, Adapter: 1.21.1-neoforge-21.1.250)
+[18:11:01] [modloading-worker-0/INFO] [KubeJS Startup/]: Capturing errors for startup scripts enabled
+[18:11:01] [modloading-worker-0/INFO] [KubeJS Client/]: Capturing errors for client scripts enabled
+[18:11:01] [modloading-worker-0/INFO] [KubeJS/]: Loading vanilla registries...
+[18:11:01] [modloading-worker-0/INFO] [KubeJS/]: Looking for KubeJS plugins...
+[18:11:01] [modloading-worker-0/INFO] [KubeJS/]: Found plugin source kubejs
+[18:11:01] [modloading-worker-0/WARN] [KubeJS/]: Plugin dev.latvian.mods.kubejs.plugin.builtin.BuiltinKubeJSClientPlugin does not load on server side, skipping
+[18:11:01] [modloading-worker-0/WARN] [KubeJS/]: Plugin dev.latvian.mods.kubejs.integration.architectury.ArchitecturyIntegration does not have required mod 'architectury' loaded, skipping
+[18:11:01] [modloading-worker-0/INFO] [KubeJS/]: Done in 7.086 ms
+[18:11:01] [modloading-worker-0/INFO] [KubeJS Startup/]: startup_scripts:main.js#2: Hello, World! (Loaded startup example script)
+[18:11:01] [modloading-worker-0/INFO] [KubeJS Startup/]: Loaded script startup_scripts:main.js in 0.023 s
+[18:11:01] [modloading-worker-0/INFO] [KubeJS Startup/]: Loaded 1/1 KubeJS startup scripts in 0.21 s with 0 errors and 0 warnings
+[18:11:01] [modloading-worker-0/INFO] [KubeJS Startup/]: Validated 0 files in kubejs/data/ in 0ms
+[18:11:01] [modloading-worker-0/INFO] [reality/]: [RealityFramework] Common setup complete. Data boundaries verified.
+[18:11:01] [modloading-sync-worker/INFO] [KubeJS Startup/]: Capturing errors for startup scripts disabled
+[18:11:01] [modloading-sync-worker/INFO] [KubeJS Client/]: Capturing errors for client scripts disabled
+[18:11:01] [modloading-sync-worker/INFO] [reality/]: [RealityFramework] Registered network payload channels for protocol v110
+[18:11:01] [main/INFO] [mojang/YggdrasilAuthenticationService]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, name=PROD]
+[18:11:02] [main/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/D:/Codex/恐怖mod/reality-framework-next/versions/neoforge-1.21.1/build/moddev/artifacts/neoforge-21.1.250.jar%23125!/assets/.mcassetsroot' uses unexpected schema
+[18:11:02] [main/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/D:/Codex/恐怖mod/reality-framework-next/versions/neoforge-1.21.1/build/moddev/artifacts/neoforge-21.1.250.jar%23125!/data/.mcassetsroot' uses unexpected schema
+[18:11:02] [main/INFO] [ne.ne.ne.ga.GameTestHooks/]: Enabled Gametest Namespaces: [reality_death_intercept_qa]
+[18:11:02] [main/INFO] [KubeJS Server/]: Capturing errors for server scripts enabled
+[18:11:02] [main/INFO] [KubeJS Server/]: server_scripts:main.js#2: Hello, World! (Loaded server example script)
+[18:11:02] [main/INFO] [KubeJS Server/]: Loaded script server_scripts:main.js in 0.001 s
+[18:11:02] [main/INFO] [KubeJS Server/]: Loaded 1/1 KubeJS server scripts in 0.023 s with 0 errors and 0 warnings
+[18:11:02] [main/INFO] [KubeJS/]: Loaded 17 data packs: bundle, trade_rebalance, vanilla, KubeJS Virtual Resource Pack [Before Mods, data], mod_data, mod/rhino, mod/geckolib, mod/reality, mod/neoforge, mod/jei, mod/kubejs, KubeJS Virtual Resource Pack [Internal, data], KubeJS Virtual Resource Pack [Registries, data], KubeJS Virtual Resource Pack [After Mods, data], KubeJS File Resource Pack [data], mod/betteradvancedtooltips, KubeJS Virtual Resource Pack [Last, data]
+[18:11:03] [Worker-Main-3/INFO] [reality/]: [RealityFramework] Registered /reality domain commands
+[18:11:03] [main/INFO] [minecraft/RecipeManager]: Loaded 1291 recipes
+[18:11:04] [main/INFO] [minecraft/AdvancementTree]: Loaded 1400 advancements
+[18:11:04] [Server thread/INFO] [minecraft/MinecraftServer]: Preparing start region for dimension minecraft:overworld
+[18:11:04] [Server thread/INFO] [KubeJS Server/]: Capturing errors for server scripts disabled
+[18:11:04] [Server thread/INFO] [KubeJS Server/]: Server resource reload complete!
+[18:11:04] [worldgen/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 2%
+[18:11:04] [Server thread/INFO] [minecraft/LoggerChunkProgressListener]: Time elapsed: 122 ms
+[18:11:04] [Server thread/INFO] [minecraft/GameTestServer]: Started game test server
+[18:11:04] [Server thread/INFO] [ne.ne.ne.se.pe.PermissionAPI/]: Successfully initialized permission handler neoforge:default_handler
+[18:11:04] [Server thread/INFO] [reality/]: [RealityFramework] Initialized PlayerStateService at: D:\Codex\恐怖mod\reality-framework-next\versions\neoforge-1.21.1\run-timing-test\world\reality\data\players with 154 variable definitions
+[18:11:04] [Server thread/INFO] [reality/]: [RealityFramework] Initialized RulePublishService (active published v20 with 0 rules, draft with 0 rules)
+[18:11:04] [Server thread/INFO] [reality/]: [RealityFramework] Loaded 0 placed Reality Objects from D:\Codex\恐怖mod\reality-framework-next\versions\neoforge-1.21.1\run-timing-test\world\reality\data\placed_objects.json
+[18:11:04] [Server thread/INFO] [reality/]: [RealityFramework] Provisioned world Reality data directory at: D:\Codex\恐怖mod\reality-framework-next\versions\neoforge-1.21.1\run-timing-test\world\reality
+[18:11:04] [Server thread/INFO] [reality/]: Building scenes loading in background; original world remains available
+[18:11:04] [Server thread/INFO] [reality/]: [RealityFramework] Loaded and synced 0 published event rules (version 0)
+[Reality] PersonalContainerService initialized. Loaded 0 container definitions.
+[18:11:04] [Server thread/INFO] [reality/]: [RealityFramework] Initialized RealityObjectService. Loaded 0 objects from disk.
+[18:11:05] [Server thread/INFO] [reality/]: [Reality Resource] Initialized server assets at D:\Codex\恐怖mod\reality-framework-next\versions\neoforge-1.21.1\run-timing-test\world\reality\assets, found 0 resources
+[18:11:05] [Server thread/INFO] [reality/]: [RealityFramework] Loaded 2 custom reality items from JSON store (total: 6)
+[18:11:05] [Server thread/INFO] [reality/]: Building scenes background ready: 0 scenes in 142 ms; applying current player selections
+[18:11:05] [Server thread/INFO] [minecraft/GameTestServer]: 1 tests are now running at position -4483832, -59, 20708!
+[18:11:05] [Server thread/INFO] [minecraft/GameTestRunner]: Running test batch 'defaultBatch:0' (1 tests)...
+[18:11:05] [Server thread/INFO] [minecraft/GameTestServer]: [ ]
+[18:11:05] [Server thread/INFO] [minecraft/GameTestServer]: [ ]
+[18:11:06] [Server thread/INFO] [minecraft/MinecraftServer]: RescueA has reached the goal [Postmortal]
+[18:11:06] [Server thread/INFO] [minecraft/MinecraftServer]: RescueB was killed
+[18:11:06] [Server thread/INFO] [minecraft/MinecraftServer]: RescueA was killed
+[18:11:06] [Server thread/INFO] [minecraft/GameTestServer]: [+]
+[18:11:06] [Server thread/INFO] [minecraft/GameTestServer]: ========= 1 GAME TESTS COMPLETE IN 1.062 s ======================
+[18:11:06] [Server thread/INFO] [minecraft/GameTestServer]: All 1 required tests passed :)
+[18:11:06] [Server thread/INFO] [minecraft/GameTestServer]: ====================================================
+[18:11:06] [Server thread/INFO] [reality/]: [RealityFramework] Flushed and unloaded all player variable states on server shutdown
+[18:11:06] [Server thread/INFO] [minecraft/MinecraftServer]: Stopping server
+[18:11:06] [Server thread/INFO] [minecraft/MinecraftServer]: Saving players
+[18:11:06] [Server thread/INFO] [minecraft/MinecraftServer]: Saving worlds
+[18:11:06] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[Test Level]'/minecraft:overworld
+[18:11:06] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[Test Level]'/minecraft:the_end
+[18:11:06] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[Test Level]'/minecraft:the_nether
+[18:11:06] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (world): All chunks are saved
+[18:11:06] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[18:11:06] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[18:11:06] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+[18:11:06] [Server thread/INFO] [KubeJS/]: Closed KubeJS Virtual Resource Pack [Before Mods, data]
+[18:11:06] [Server thread/INFO] [KubeJS/]: Closed KubeJS Virtual Resource Pack [Internal, data]
+[18:11:06] [Server thread/INFO] [KubeJS/]: Closed KubeJS Virtual Resource Pack [Registries, data]
+[18:11:06] [Server thread/INFO] [KubeJS/]: Closed KubeJS Virtual Resource Pack [After Mods, data]
+[18:11:06] [Server thread/INFO] [KubeJS/]: Closed KubeJS Virtual Resource Pack [Last, data]
+[18:11:06] [Server thread/INFO] [minecraft/GameTestServer]: Game test server shutting down
+
+> Task :compileJava NO-SOURCE
+> Task :processResources NO-SOURCE
+> Task :classes UP-TO-DATE
+> Task :jar UP-TO-DATE
+> Task :assemble UP-TO-DATE
+> Task :compileTestJava NO-SOURCE
+> Task :processTestResources NO-SOURCE
+> Task :testClasses UP-TO-DATE
+> Task :test NO-SOURCE
+
+> Task :testCreatorUi
+
+[PASS] action-interval-preview-test.cjs
+
+[PASS] advanced-proposal-test.cjs
+
+[PASS] appearance-model-test.cjs
+
+[PASS] asset-publication-test.cjs
+
+[PASS] asset-webp-test.cjs
+
+[PASS] audio-advanced-test.cjs
+
+[PASS] audio-effects-test.cjs
+
+[PASS] audio-presets-v2-test.cjs
+
+[PASS] block-delay-preview-test.cjs
+
+[PASS] block-events-test.cjs
+
+[PASS] board-controls-test.cjs
+
+[PASS] budget-delay-preview-test.cjs
+
+[PASS] budget-display-test.cjs
+
+[PASS] building-play-mode-test.cjs
+
+[PASS] canvas-engine-test.cjs
+
+[PASS] check-identity-test.cjs
+
+[PASS] composite-region-test.cjs
+
+[PASS] conditional-clocks-test.cjs
+
+[PASS] container-validation-test.cjs
+
+[PASS] delivery-actions-test.cjs
+
+[PASS] direct-trigger-test.cjs
+
+[PASS] draft-merge-test.cjs
+
+[PASS] editor-requests-test.cjs
+
+[PASS] effect-groups-test.cjs
+
+[PASS] effect-recipients-test.cjs
+
+[PASS] empty-subcards-test.cjs
+
+[PASS] entity-abilities-test.cjs
+
+[PASS] entity-attitude-test.cjs
+
+[PASS] entity-events-test.cjs
+
+[PASS] entity-size-test.cjs
+
+[PASS] entity-texture-preview-test.cjs
+
+[PASS] equipment-slot-test.cjs
+
+[PASS] event-combination-test.cjs
+
+[PASS] food-options-test.cjs
+
+[PASS] function-conflicts-test.cjs
+
+[PASS] function-owner-test.cjs
+
+[PASS] function-timing-test.cjs
+
+[PASS] game-media-test.cjs
+
+[PASS] global-periodic-combination-test.cjs
+
+[PASS] global-single-periodic-window-test.cjs
+
+[PASS] global-sustained-preview-test.cjs
+
+[PASS] graph-diagnostics-test.cjs
+
+[PASS] ground-flow-test.cjs
+
+[PASS] independent-rules-test.cjs
+
+[PASS] instance-workspace-test.cjs
+
+[PASS] item-area-test.cjs
+
+[PASS] item-budget-visual-test.cjs
+
+[PASS] item-periodic-combination-test.cjs
+
+[PASS] item-player-behavior-test.cjs
+
+[PASS] library-model-test.cjs
+
+[PASS] media-animation-test.cjs
+
+[PASS] native-attributes-test.cjs
+
+[PASS] native-binding-test.cjs
+
+[PASS] native-status-test.cjs
+
+[PASS] object-periodic-any-test.cjs
+
+[PASS] object-stage-test.cjs
+
+[PASS] peek-test.cjs
+
+[PASS] physical-delay-participant-test.cjs
+
+[PASS] physical-script-preview-test.cjs
+
+[PASS] placement-route-test.cjs
+
+[PASS] player-behavior-preview-test.cjs
+
+[PASS] player-behavior-time-test.cjs
+
+[PASS] player-custom-skin-test.cjs
+
+[PASS] player-identity-test.cjs
+
+[PASS] player-input-test.cjs
+
+[PASS] player-inventory-test.cjs
+
+[PASS] player-mixed-test.cjs
+
+[PASS] player-object-forms-test.cjs
+
+[PASS] player-skin-test.cjs
+
+[PASS] player-view-test.cjs
+
+[PASS] player-ysm-test.cjs
+
+[PASS] potion-flow-preview-test.cjs
+
+[PASS] potion-target-test.cjs
+
+[PASS] preview-lifecycle-test.cjs
+
+[PASS] project-model-test.cjs
+
+[PASS] random-results-test.cjs
+
+[PASS] range-combination-test.cjs
+
+[PASS] range-dimension-test.cjs
+
+[PASS] range-engine-test.cjs
+
+[PASS] range-events-test.cjs
+
+[PASS] reactive-time-window-test.cjs
+
+[PASS] scheduled-script-preview-test.cjs
+
+[PASS] screen-effect-test.cjs
+
+[PASS] script-access-test.cjs
+
+[PASS] script-contract-test.cjs
+
+[PASS] script-role-validation-test.cjs
+
+[PASS] sequence-budget-preview-test.cjs
+
+[PASS] sequence-trigger-test.cjs
+
+[PASS] status-presentation-test.cjs
+
+[PASS] studio-transfer-test.cjs
+
+[PASS] temporary-status-test.cjs
+
+[PASS] time-budget-preview-test.cjs
+
+[PASS] time-budget-test.cjs
+
+[PASS] time-window-trigger-test.cjs
+
+[PASS] time-world-test.cjs
+
+[PASS] trigger-chain-test.cjs
+
+[PASS] trigger-condition-test.cjs
+
+[PASS] trigger-empty-parent-test.cjs
+
+[PASS] trigger-mount-engine-test.cjs
+
+[PASS] trigger-quota-test.cjs
+
+[PASS] variable-bounds-test.cjs
+
+[PASS] voice-control-test.cjs
+
+[PASS] world-functions-test.cjs
+{
+  "scripts": 103,
+  "failed": []
+}
+
+> Task :verifyArchitectureBoundaries
+
+> Task :testFeatureModuleGuard
+Feature boundary checker: valid fixtures and 11 regression guards passed
+
+> Task :verifyFeatureModules
+{
+  "errors": [],
+  "javaFiles": 1982,
+  "uiModules": 105
+}
+
+> Task :check
+> Task :build
+> Task :common:assemble UP-TO-DATE
+> Task :common:compileTestJava UP-TO-DATE
+> Task :common:processTestResources UP-TO-DATE
+> Task :common:testClasses UP-TO-DATE
+> Task :common:test UP-TO-DATE
+> Task :common:check UP-TO-DATE
+> Task :common:build UP-TO-DATE
+> Task :core:assemble UP-TO-DATE
+> Task :core:compileTestJava UP-TO-DATE
+> Task :core:processTestResources NO-SOURCE
+> Task :core:testClasses UP-TO-DATE
+> Task :core:test UP-TO-DATE
+> Task :core:check UP-TO-DATE
+> Task :core:build UP-TO-DATE
+> Task :script-worker:assemble UP-TO-DATE
+> Task :script-worker:compileTestJava UP-TO-DATE
+> Task :script-worker:processTestResources NO-SOURCE
+> Task :script-worker:testClasses UP-TO-DATE
+> Task :script-worker:test UP-TO-DATE
+> Task :script-worker:check UP-TO-DATE
+> Task :script-worker:build UP-TO-DATE
+> Task :versions:compileJava NO-SOURCE
+> Task :versions:processResources NO-SOURCE
+> Task :versions:classes UP-TO-DATE
+> Task :versions:jar UP-TO-DATE
+> Task :versions:assemble UP-TO-DATE
+> Task :versions:compileTestJava NO-SOURCE
+> Task :versions:processTestResources NO-SOURCE
+> Task :versions:testClasses UP-TO-DATE
+> Task :versions:test NO-SOURCE
+> Task :versions:check UP-TO-DATE
+> Task :versions:build UP-TO-DATE
+> Task :versions:neoforge-1.21.1:jarJar UP-TO-DATE
+> Task :versions:neoforge-1.21.1:jar
+> Task :versions:neoforge-1.21.1:assemble
+> Task :versions:neoforge-1.21.1:compileTestJava UP-TO-DATE
+> Task :versions:neoforge-1.21.1:processTestResources NO-SOURCE
+> Task :versions:neoforge-1.21.1:testClasses UP-TO-DATE
+> Task :versions:neoforge-1.21.1:test
+> Task :versions:neoforge-1.21.1:verifyJarJarLayout
+> Task :versions:neoforge-1.21.1:check
+> Task :versions:neoforge-1.21.1:build
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.10.2/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 45s
+40 actionable tasks: 14 executed, 26 up-to-date

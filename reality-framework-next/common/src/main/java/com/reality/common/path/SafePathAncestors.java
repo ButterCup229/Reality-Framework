@@ -11,6 +11,17 @@ public final class SafePathAncestors {
 
     public static void validateRealAncestors(Path path) throws IOException {
         Path absolute = path.toAbsolutePath().normalize(), current = absolute.getRoot();
+        // Resolve an existing path once, including its ancestors. On Windows each
+        // toRealPath call walks the full prefix; repeating it for every ancestor
+        // turns a deep slice-file read into a quadratic number of native lookups.
+        // Do not cache trust: a directory may be replaced between store operations.
+        try {
+            if (Files.exists(absolute, LinkOption.NOFOLLOW_LINKS)
+                    && absolute.toRealPath().equals(absolute)) return;
+        } catch (IOException | SecurityException ignored) {
+            // Missing children are allowed. Preserve the original ancestor walk
+            // for missing/redirected/inaccessible paths and its first error.
+        }
         for (Path segment : absolute) {
             current = current.resolve(segment);
             if (Files.exists(current, LinkOption.NOFOLLOW_LINKS)

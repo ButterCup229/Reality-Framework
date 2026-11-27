@@ -1,8 +1,10 @@
 const RFVoice=(()=>{
-  const fields=['voiceMode','voiceDuration','mediaMode','mediaChannel','voiceSend','voiceReceive','voiceDistance','voiceWhisperDistance','voiceInputGain','voiceOutputGain','voiceInputPitch','voiceOutputPitch','voiceGroupMode','voiceGroupName','voiceGroupType','voiceLockGroup','voiceSendTo','voiceReceiveFrom'];
+  const audio=typeof RFAudioEffects!=='undefined'?RFAudioEffects:require('./audio-effects.cjs');
+  const fields=['voiceMode','voiceDuration','mediaMode','mediaChannel','voiceSend','voiceReceive','voiceDistance','voiceWhisperDistance','voiceInputGain','voiceOutputGain','voiceInputPitch','voiceOutputPitch','voiceInputEffects','voiceOutputEffects','voiceGroupMode','voiceGroupName','voiceGroupType','voiceLockGroup','voiceSendTo','voiceReceiveFrom'];
   const active=n=>n?.type==='effect'&&n.effect==='voice'&&!n.emptyEffect;
   const continuous=n=>active(n)&&(n.voiceMode||'condition')==='condition'&&n.mediaMode!=='stop';
   function validate(n){
+    for(const k of ['voiceInputEffects','voiceOutputEffects'])if(n[k]!=null)audio.chain(n[k]);
     const choice=(key,fallback,values)=>{if(!values.includes(n[key]??fallback))throw Error('语音控制选项无效：'+key);};
     choice('voiceMode','condition',['condition','timed']);choice('mediaMode','replace',['replace','stop']);
     choice('voiceSend','keep',['keep','allow','deny']);choice('voiceReceive','keep',['keep','allow','deny']);

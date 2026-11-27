@@ -31,6 +31,7 @@ public final class ExternalCanvasSmoke {
         }
         mc.options.pauseOnLostFocus=false;if(!started&&mc.screen instanceof TitleScreen&&mc.getOverlay()==null){started=true;mc.createWorldOpenFlows().openWorld("CanvasQA",()->{throw new AssertionError("QA world missing");});}
         if(mc.player==null||mc.level==null)return;if(failure!=null)throw new AssertionError("Canvas QA setup failed",failure);
+        if(Boolean.getBoolean("reality.f8EditorSmoke")){NativeHeldEditorSmoke.tick(mc);return;}
         if(!setup){setup=true;com.reality.neoforge.client.peek.PeekSession.reset();mc.getSingleplayerServer().execute(()->{try{
             var server=mc.getSingleplayerServer();var player=server.getPlayerList().getPlayerByName("CanvasQA");server.getPlayerList().op(player.getGameProfile());player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);player.getInventory().clearContent();com.reality.neoforge.network.NeoForgeNetworkHandler.sendCreatorPermission(player,true);
             if(Boolean.getBoolean("reality.externalColdStartSmoke"))coldStart(player);

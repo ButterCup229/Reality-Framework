@@ -40,7 +40,7 @@ public final class RenderPressureTelemetry {
     private record Phase(String name,int trial,int budget) {}
     private record Query(int begin,int end,long epoch,Phase phase) {}
     private static final boolean ENABLED=(Boolean.getBoolean("reality.buildingRefreshPressure")
-            ||Boolean.getBoolean("reality.sodiumRefreshSmoke")||Boolean.getBoolean("reality.sodiumPeekCompare"))
+            ||Boolean.getBoolean("reality.sodiumRefreshSmoke")||Boolean.getBoolean("reality.sodiumPeekCompare")||Boolean.getBoolean("reality.outerGodBenchmark"))
             &&System.getProperty("reality.renderTelemetryDir")!=null;
     private static final long ORIGIN_NANO=System.nanoTime(),ORIGIN_MS=System.currentTimeMillis();
     private static final ConcurrentLinkedQueue<String> phases=new ConcurrentLinkedQueue<>(),ticks=new ConcurrentLinkedQueue<>();
@@ -77,7 +77,7 @@ public final class RenderPressureTelemetry {
 
     public static void open(Minecraft mc,boolean sparse)throws Exception {
         if(!ENABLED||active)return;
-        String fixture=Boolean.getBoolean("reality.sodiumRefreshSmoke")?"run-sodium-refresh-smoke"
+        String fixture=Boolean.getBoolean("reality.outerGodBenchmark")?"run-outer-god-benchmark":Boolean.getBoolean("reality.sodiumRefreshSmoke")?"run-sodium-refresh-smoke"
                 :Boolean.getBoolean("reality.sodiumPeekCompare")?"run-sodium-peek-benchmark":"run-building-scene-smoke";
         if(!mc.gameDirectory.toPath().toRealPath().getFileName().toString().equals(fixture))
             throw new IllegalStateException("Telemetry requires isolated fixture");
@@ -111,6 +111,8 @@ public final class RenderPressureTelemetry {
         if(Boolean.getBoolean("reality.sodiumPeekCompare"))metadata.put("workload",Boolean.getBoolean("reality.peekRenderFollowup")?"sodium_peek_empty_pass_AB_64_sections":"peek_backend_AB_64_sections");
         metadata.put("refresh_order",com.reality.neoforge.client.refresh.ClientRenderConfig.order().name());
         metadata.put("background_sections",com.reality.neoforge.client.refresh.ClientRenderConfig.backgroundSections());
+        metadata.put("refresh_sections",com.reality.neoforge.client.refresh.ClientRenderConfig.sections());
+        metadata.put("refresh_count_zero_means_unlimited",true);
         metadata.put("sampler_reuse_requested",Boolean.getBoolean("reality.reuseShaderSamplerLocations"));
         metadata.put("sampler_verification",com.reality.neoforge.client.refresh.SamplerLocationDiagnostics.VERIFY);
         metadata.put("native_render_metrics_requested",NativeRenderMetrics.ENABLED);
@@ -121,13 +123,21 @@ public final class RenderPressureTelemetry {
         if(Boolean.getBoolean("reality.sodiumRefreshSmoke")||Boolean.getBoolean("reality.sodiumPeekCompare"))
             metadata.put("visibility_layout","Sodium fixture-specific sections; see workload and per-trial readiness checks");
         metadata.put("java",System.getProperty("java.version"));metadata.put("java_home",System.getProperty("java.home"));
+        if(Boolean.getBoolean("reality.outerGodBenchmark")){
+            metadata.put("workload","outer_god_actual_building_switch");
+            metadata.put("visibility_layout",Boolean.getBoolean("reality.outerGodMotion")
+                    ?"Copied world, deterministic flight and turns, 32 render distance; see actual phase and focus records"
+                    :"Copied world, fixed camera, 32 render distance; see actual phase and focus records");
+        }
         metadata.put("logical_cpus",Runtime.getRuntime().availableProcessors());
         metadata.put("gl_vendor",GL11.glGetString(GL11.GL_VENDOR));metadata.put("gl_renderer",GL11.glGetString(GL11.GL_RENDERER));
         metadata.put("gl_version",GL11.glGetString(GL11.GL_VERSION));metadata.put("gpu_timestamps",gpuSupported);
         metadata.put("game_directory",mc.gameDirectory.getAbsolutePath());
         metadata.put("gpu_interval_note","Elapsed command span, may contain CPU submission gaps; not pure GPU busy time");
         metadata.put("thread_role_note","Stable thread IDs retain Worker role across vanilla rend_chk_rebuild/rend_chk_sort task renames");
-        metadata.put("jfr",DETAILED);
+        boolean vmRecording=Boolean.getBoolean("reality.outerGodJfr");
+        metadata.put("jfr",DETAILED||vmRecording);
+        metadata.put("jfr_source",DETAILED?"telemetry":vmRecording?"vm-start":"disabled");
         Files.writeString(directory.resolve("game.json"),new GsonBuilder().setPrettyPrinting().create().toJson(metadata));
         if(DETAILED) {
             recording=new jdk.jfr.Recording(jdk.jfr.Configuration.getConfiguration("profile"));

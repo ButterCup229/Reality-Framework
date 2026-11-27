@@ -13,6 +13,8 @@ final class CanvasEffectTransaction {
     private record HolderIdentity(HolderType type, String id) {}
     private CanvasEffectTransaction() {}
 
+    // 数值／状态／预算先于原生回调；数值通知要等整次提交成功，避免半成品触发下一条规则。
+    // 恢复只能覆盖各目标提供的 before-image；死亡、掉落和第三方回调不能承诺完整逆转。
     static void apply(List<Write> writes) {
         try (var transaction = VariableChangeJournal.batch()) {
             var applied = new ArrayList<Write>();
@@ -40,6 +42,8 @@ final class CanvasEffectTransaction {
         }
     }
 
+    // 先逆序恢复基础绑定，再恢复修饰器；否则重建绑定可能再次移除刚恢复的修饰器。
+    // 某项恢复失败也继续处理后续项，附加异常保留在原失败上供排查。
     static void restore(List<Write> writes) {
         RuntimeException failure = null;
         var reverse = new ArrayList<>(writes);

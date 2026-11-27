@@ -1,5 +1,6 @@
 package com.reality.common.creator.rule;
 
+import com.reality.common.storage.SafeFileWriter;
 import com.reality.common.creator.schema.EditorContentSchema;
 import com.reality.common.creator.schema.GameplayPresentationSchema;
 import com.reality.common.creator.schema.PlayerRecipientsSchema;
@@ -16,13 +17,21 @@ import java.nio.charset.StandardCharsets;
 import java.io.IOException;
 import java.util.*;
 public final class ExternalRuleStore {
-    public static final int FORMAT=40;
+    public static final int FORMAT=44;
     public record Catalog(int format,long revision,List<ExternalRule> rules,List<CanvasPlayerView> views,List<CanvasPlayerBehavior> behaviors,List<CanvasPlayerInventory> inventories){
         public Catalog(int format,long revision,List<ExternalRule> rules,List<CanvasPlayerView> views,List<CanvasPlayerBehavior> behaviors){this(format,revision,rules,views,behaviors,List.of());}
         public Catalog(int format,long revision,List<ExternalRule> rules){this(format,revision,rules,List.of(),List.of());}
         public Catalog(int format,long revision,List<ExternalRule> rules,List<CanvasPlayerView> views){this(format,revision,rules,views,List.of());}
-        public Catalog{views=views==null?List.of():List.copyOf(views);behaviors=behaviors==null?List.of():List.copyOf(behaviors);if(format<1||format>FORMAT||revision<0||rules.size()+views.size()+behaviors.size()>256||format<7&&!views.isEmpty()||format<8&&(views.stream().flatMap(v->v.nodes().stream()).anyMatch(n->n.display()!=null&&n.display().skin()!=null)||rules.stream().anyMatch(r->r.mounts()!=null&&r.mounts().timeWindow()!=null)))throw new IllegalArgumentException("外部规则目录无效");rules=List.copyOf(rules);
+        public Catalog{
+            if(format<43&&(rules.stream().anyMatch(com.reality.common.creator.schema.AnimationLayoutSchema::rule)))throw new IllegalArgumentException("动画或物品影响范围需要新版存储格式");
+            if(format<42&&rules.stream().anyMatch(com.reality.common.creator.schema.AudioEffectsSchema::rule))throw new IllegalArgumentException("语音音效需要版本 42");
+            if(format<41&&rules.stream().anyMatch(com.reality.common.creator.schema.TimedAttributeSchema::rule))throw new IllegalArgumentException("限时属性需要新版目录格式");views=views==null?List.of():List.copyOf(views);behaviors=behaviors==null?List.of():List.copyOf(behaviors);if(format<1||format>FORMAT||revision<0||rules.size()+views.size()+behaviors.size()>256||format<7&&!views.isEmpty()||format<8&&(views.stream().flatMap(v->v.nodes().stream()).anyMatch(n->n.display()!=null&&n.display().skin()!=null)||rules.stream().anyMatch(r->r.mounts()!=null&&r.mounts().timeWindow()!=null)))throw new IllegalArgumentException("外部规则目录无效");rules=List.copyOf(rules);
             inventories=inventories==null?List.of():List.copyOf(inventories);
+            if (format < 44 && (behaviors.stream().flatMap(b -> b.nodes().stream()).anyMatch(n -> n.action() == CanvasPlayerBehavior.Action.DEATH)
+                    || rules.stream().anyMatch(r -> r.listenedEvents().contains("death_intercepted")
+                    || r.eventPrograms().stream().flatMap(p -> p.nodes().stream()).map(n -> n.effect())
+                    .anyMatch(e -> e != null && e.behaviorAction() != null && e.behaviorAction().action() == CanvasPlayerBehavior.Action.DEATH))))
+                throw new IllegalArgumentException("死亡拦截需要规则目录版本 44");
             if(format<40&&rules.stream().flatMap(r->r.eventPrograms().stream()).anyMatch(PlayerRecipientsSchema::program))throw new IllegalArgumentException("效果玩家名单需要规则库版本 40");
             if(format<39&&rules.stream().flatMap(r->r.eventPrograms().stream()).anyMatch(com.reality.core.creator.trigger.CanvasInputKeys::usesPlayerInput))throw new IllegalArgumentException("玩家按键与动作触发需要规则库版本 39");
             if(format<38&&(rules.stream().anyMatch(GameplayPresentationSchema::has)||behaviors.stream().anyMatch(GameplayPresentationSchema::has)))throw new IllegalArgumentException("扩展玩家属性、游戏视听与状态展示需要规则库版本 38");
@@ -80,6 +89,20 @@ public final class ExternalRuleStore {
     public ExternalRuleStore(Path root)throws IOException{this(root,Files::move);}
     ExternalRuleStore(Path root,FileReplacement replacement)throws IOException{this.replacement=Objects.requireNonNull(replacement);this.root=root.toAbsolutePath().normalize();file=this.root.resolve("external-rules.json");safe(file);if(Files.exists(file)){if(Files.size(file)>2_000_000)throw new IOException("规则文件过大，保留原件");try{catalog=Objects.requireNonNull(JSON.fromJson(Files.readString(file),Catalog.class));}catch(RuntimeException e){throw new IOException("规则文件损坏，保留原件",e);}}}
     public Catalog catalog(){return catalog;}
+    /** Toggle every typed part of the selected rules in one catalog write; unrelated generations stay intact. */
+    public void setEnabled(Map<UUID,Boolean> changes)throws IOException{
+        var known=new HashSet<UUID>();catalog.rules().forEach(r->known.add(r.id()));catalog.views().forEach(r->known.add(r.id()));catalog.behaviors().forEach(r->known.add(r.id()));catalog.inventories().forEach(r->known.add(r.id()));
+        if(!known.containsAll(changes.keySet()))throw new IllegalArgumentException("规则不存在");
+        changes.values().forEach(Objects::requireNonNull);
+        boolean changed=ExternalRuleCatalog.rows(catalog).asList().stream().map(JsonElement::getAsJsonObject).anyMatch(r->{var id=UUID.fromString(r.get("id").getAsString().substring(9));return changes.containsKey(id)&&changes.get(id)!=r.get("enabled").getAsBoolean();});
+        if(!changed)return;
+        long revision=Math.addExact(catalog.revision(),1);
+        write(new Catalog(FORMAT,revision,
+                catalog.rules().stream().map(r->changes.containsKey(r.id())&&changes.get(r.id())!=r.enabled()?r.enabled(changes.get(r.id())).generation(revision):r).toList(),
+                catalog.views().stream().map(r->changes.containsKey(r.id())?r.enabled(changes.get(r.id())):r).toList(),
+                catalog.behaviors().stream().map(r->changes.containsKey(r.id())?r.enabled(changes.get(r.id())):r).toList(),
+                catalog.inventories().stream().map(r->changes.containsKey(r.id())?r.enabled(changes.get(r.id())):r).toList()));
+    }
     public void remove(UUID id)throws IOException{
         write(new Catalog(FORMAT,Math.addExact(catalog.revision(),1),catalog.rules().stream().filter(r->!r.id().equals(id)).toList(),catalog.views().stream().filter(r->!r.id().equals(id)).toList(),catalog.behaviors().stream().filter(r->!r.id().equals(id)).toList(),otherInventories(id)));
     }
@@ -143,17 +166,9 @@ public final class ExternalRuleStore {
      * Four attempts, at most 2 + 4 + 8 ms requested waiting; persistent errors preserve the catalog. */
     private void replacePrepared(Path temporary,boolean atomic)throws IOException{
         CopyOption[] options=atomic?new CopyOption[]{StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE}:new CopyOption[]{StandardCopyOption.REPLACE_EXISTING};
-        for(int attempt=0;;attempt++)try{replacement.move(temporary,file,options);return;}
-        catch(AccessDeniedException denied){
-            if(attempt>=3||!Files.isRegularFile(temporary,LinkOption.NOFOLLOW_LINKS))throw denied;
-            if(Thread.currentThread().isInterrupted())throw interrupted(denied);
-            java.util.concurrent.locks.LockSupport.parkNanos(java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(2L<<attempt));
-            if(Thread.currentThread().isInterrupted())throw interrupted(denied);
-        }
+        SafeFileWriter.retryAccessDenied(temporary, "外部规则保存重试已中断", () -> replacement.move(temporary, file, options));
     }
-    private static java.io.InterruptedIOException interrupted(AccessDeniedException cause){
-        var error=new java.io.InterruptedIOException("外部规则保存重试已中断");error.initCause(cause);return error;
-    }
+
     private void safe(Path p)throws IOException{
         new com.reality.common.path.DefaultRealityPathService().validatePathSafety(p,root,null);
         if(Files.exists(p,LinkOption.NOFOLLOW_LINKS)&&(Files.isSymbolicLink(p)||!Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS)))throw new IOException("规则路径不是普通文件，保留原件");

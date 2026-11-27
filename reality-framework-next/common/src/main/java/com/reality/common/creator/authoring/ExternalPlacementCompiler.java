@@ -40,7 +40,7 @@ final class ExternalPlacementCompiler {
         var item=product.item();UUID carrierId=identity("reality:canvas-node:"+id+":__block_carrier");
         var canvas=new CanvasItemProgram(item.canvas().nodes().stream().map(n->n.id().equals(carrierId)
             ?new CanvasItemProgram.Node(n.id(),n.name(),n.appearance(),n.food(),n.all(),n.tests(),n.priority(),n.outputs(),n.extra(),n.behaviorSignature(),n.handAppearance(),texture,n.text()):n).toList(),item.canvas().stages());
-        item=new ItemBlueprint(item.id(),item.name(),item.appearance(),item.description(),item.capabilities(),item.states(),item.initialValues(),item.layout(),canvas,item.events(),item.placements(),item.ground(),item.budgets());
+        item=new ItemBlueprint(item.id(),item.name(),item.appearance(),item.description(),item.capabilities(),item.states(),item.initialValues(),item.layout(),canvas,item.events(),item.placements(),item.ground(),item.budgets(),item.areas());
         return new ExternalContentCompiler.Product(product.id(),product.name(),product.kind(),product.appearance(),item,product.definitions(),product.entity());
     }
     static ExternalContentCompiler.Product compile(JsonObject document,JsonObject board){
@@ -125,7 +125,7 @@ var mapped=compiled.item().canvas().nodes().stream().map(n->new CanvasItemProgra
         var heldNodes=new JsonArray();var heldEdges=new JsonArray();for(var n:nodes.values())if(!removed.contains(text(n,"id","")))heldNodes.add(n.deepCopy());for(var e:edges)if(!removed.contains(text(e,"from",""))&&!removed.contains(text(e,"to","")))heldEdges.add(e.deepCopy());heldBoard.add("nodes",heldNodes);heldBoard.add("edges",heldEdges);
         var product=ExternalCanvasCompiler.compile(held,heldBoard,assets);product.definitions().forEach(d->defs.put(d.id(),d));var item=product.item();
         var heldCanvas=new CanvasItemProgram(item.canvas().nodes().stream().map(n->new CanvasItemProgram.Node(n.id(),n.name(),n.appearance(),n.food(),n.all(),n.tests(),n.priority(),n.outputs(),n.extra(),n.object()?fingerprint(n.behaviorSignature()+":"+(blocks.containsKey(n.id())?blocks.get(n.id()).id():"no-placement")):null,n.handAppearance(),n.visualAsset(),n.text())).toList(),item.canvas().stages());
-        item=new ItemBlueprint(item.id(),item.name(),item.appearance(),item.description(),item.capabilities(),item.states(),item.initialValues(),item.layout(),heldCanvas,item.events(),blocks,item.ground(),item.budgets());
+        item=new ItemBlueprint(item.id(),item.name(),item.appearance(),item.description(),item.capabilities(),item.states(),item.initialValues(),item.layout(),heldCanvas,item.events(),blocks,item.ground(),item.budgets(),item.areas());
         return new ExternalContentCompiler.Product(product.id(),product.name(),product.kind(),product.appearance(),item,List.copyOf(defs.values()));
     }
     private static List<Object> behavior(CanvasBlockEvent e){var p=e.program();var values=new ArrayList<Object>(List.of(p.event(),p.semanticNodes(),e.players(),String.valueOf(p.schedule()),String.valueOf(p.changeWatch()),String.valueOf(p.combination()),String.valueOf(p.delay()),String.valueOf(p.transition())));if(e.budget()!=null)values.add(e.budget());if(p.timeWindow()!=null)values.add(p.timeWindow());if(p.actionInterval()!=null)values.add(p.actionInterval());if(p.sequence()!=null)values.add(p.sequence());return values;}

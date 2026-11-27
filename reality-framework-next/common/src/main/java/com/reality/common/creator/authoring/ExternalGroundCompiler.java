@@ -56,10 +56,11 @@ final class ExternalGroundCompiler {
             if(!(event.combination()==null?List.of(event.event()):event.combination().events()).stream().allMatch(e->Set.of(EventType.INTERVAL,EventType.ON_ENTER_RANGE,EventType.ON_LEAVE_RANGE,EventType.VARIABLE_CHANGED,EventType.CONDITION_SUSTAINED).contains(e)))
                 throw new IllegalArgumentException("地面流程接受独立定时、数值改变、持续状态或进入／离开范围事件；丢出和拾取动作请在手持流程配置");
         }
+        if(!dropped.areas().isEmpty())throw new IllegalArgumentException("物品影响范围请配置在物品主流程，地面状态沿用同一物品来源");
         if(!dropped.budgets().isEmpty())throw new IllegalArgumentException("地面没有实际持有人，计时动作请配置在手持流程");
         var events=new ArrayList<>(item.events());events.addAll(dropped.events());
         var defs=new LinkedHashMap<VariableId,VariableDefinition>();held.definitions().forEach(d->defs.put(d.id(),d));compiled.definitions().forEach(d->defs.put(d.id(),d));
-        var combined=new ItemBlueprint(item.id(),item.name(),item.appearance(),item.description(),item.capabilities(),item.states(),item.initialValues(),item.layout(),item.canvas(),events,item.placements(),dropped.canvas(),item.budgets());
+        var combined=new ItemBlueprint(item.id(),item.name(),item.appearance(),item.description(),item.capabilities(),item.states(),item.initialValues(),item.layout(),item.canvas(),events,item.placements(),dropped.canvas(),item.budgets(),item.areas());
         return new ExternalContentCompiler.Product(held.id(),held.name(),held.kind(),held.appearance(),combined,List.copyOf(defs.values()));
     }
     private ExternalGroundCompiler(){}

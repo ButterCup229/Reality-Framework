@@ -7,21 +7,14 @@ import com.reality.neoforge.container.adapter.PartialBreakResult;
 import com.reality.neoforge.container.adapter.StorageBlockAdapter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.Container;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -161,23 +154,6 @@ public class ChestStorageAdapter implements StorageBlockAdapter {
             BlockState connectedState = level.getBlockState(connectedPos);
             level.blockEvent(connectedPos, connectedState.getBlock(), 1, open ? 1 : 0);
         });
-    }
-
-
-    @Override
-    public AbstractContainerMenu createMenu(
-            int windowId,
-            Inventory playerInventory,
-            Container container,
-            Component title,
-            int slotCount
-    ) {
-        if (slotCount <= 9) return new ChestMenu(MenuType.GENERIC_9x1, windowId, playerInventory, container, 1);
-        if (slotCount <= 18) return new ChestMenu(MenuType.GENERIC_9x2, windowId, playerInventory, container, 2);
-        if (slotCount <= 27) return ChestMenu.threeRows(windowId, playerInventory, container);
-        if (slotCount <= 36) return new ChestMenu(MenuType.GENERIC_9x4, windowId, playerInventory, container, 4);
-        if (slotCount <= 45) return new ChestMenu(MenuType.GENERIC_9x5, windowId, playerInventory, container, 5);
-        return ChestMenu.sixRows(windowId, playerInventory, container);
     }
 
     @Override

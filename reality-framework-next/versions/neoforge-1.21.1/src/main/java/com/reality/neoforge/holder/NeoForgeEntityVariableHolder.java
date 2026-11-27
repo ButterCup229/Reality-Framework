@@ -25,6 +25,7 @@ import java.util.function.Function;
  */
 final class NeoForgeEntityVariableHolder implements VariableHolder, com.reality.common.creator.effect.NativeAttributeTarget, com.reality.common.creator.effect.NativeStatusTarget {
     @Override public com.reality.common.creator.effect.ReversibleChange planNativeAttributes(java.util.List<com.reality.core.creator.effect.CanvasNativeAttributes.Action> actions){return NativeAttributeEffects.plan(entity,actions);}
+    @Override public com.reality.common.creator.effect.ReversibleChange planNativeAttributes(java.util.List<com.reality.core.creator.effect.CanvasNativeAttributes.Action> actions,com.reality.core.holder.RuleEffectSource source){return NativeAttributeEffects.plan(entity,actions,source);}
     @Override public Change planNativeStatus(java.util.List<com.reality.core.creator.trigger.CanvasEventProgram.NativeStatus> statuses){return NativeStatusEffects.plan(entity,statuses);}
     @Override public Change planNativeStatus(java.util.List<com.reality.core.creator.trigger.CanvasEventProgram.NativeStatus> statuses,VariableHolder actor){return NativeStatusEffects.plan(entity,statuses,NativeStatusEffects.source(actor));}
     @Override public Change planNativeStatus(java.util.List<com.reality.core.creator.trigger.CanvasEventProgram.NativeStatus> statuses,VariableHolder actor,com.reality.core.holder.RuleEffectSource source){return NativeStatusEffects.plan(entity,statuses,NativeStatusEffects.source(actor),source);}

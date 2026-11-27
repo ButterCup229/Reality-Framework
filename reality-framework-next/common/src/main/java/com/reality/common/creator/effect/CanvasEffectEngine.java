@@ -51,6 +51,8 @@ public final class CanvasEffectEngine {
     public List<Write> planEffects(List<CanvasEventProgram.Effect> collected,Map<VariableDomain,VariableHolder> holders,Function<VariableId,Optional<VariableDefinition>> definitions){
         return planEffectsForSubjects(collected,legacy(holders),definitions);
     }
+    // 每次规划有独立临时状态，全部接收者和写入校验成功后才允许 apply；收集输出时不改游戏。
+    // Holders 必须反映真实事件角色，缺失的目标不能借用 actor 或其他玩家顶替。
     public List<Write> planEffectsForSubjects(List<CanvasEventProgram.Effect> collected, Holders holders,
             Function<VariableId,Optional<VariableDefinition>> definitions) {
         return new CanvasEffectPlanner(holders, definitions).plan(collected);

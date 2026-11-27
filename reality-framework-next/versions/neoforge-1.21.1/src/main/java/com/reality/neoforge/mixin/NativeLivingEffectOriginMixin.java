@@ -19,7 +19,7 @@ public abstract class NativeLivingEffectOriginMixin {
     @Inject(method="tickEffects",at=@At("HEAD"))
     private void reality$retainRuleStatuses(CallbackInfo ci){NativeRuleStatuses.tickBegin(reality$self());}
     @Inject(method="tickEffects",at=@At("RETURN"))
-    private void reality$advanceRuleStatuses(CallbackInfo ci){NativeRuleStatuses.tickEnd(reality$self());}
+    private void reality$advanceRuleStatuses(CallbackInfo ci){NativeRuleStatuses.tickEnd(reality$self());com.reality.neoforge.holder.TimedNativeAttributes.tick(reality$self());}
     @Inject(method="onEffectRemoved",at=@At("RETURN"))
     private void reality$clearRuleStatus(MobEffectInstance effect,CallbackInfo ci){NativeRuleStatuses.removed(reality$self(),effect);}
     @Inject(method="forceAddEffect",at=@At("RETURN"))

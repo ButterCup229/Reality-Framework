@@ -28,20 +28,21 @@ final class ClientScreenEffects {
     }
     static void accept(String source,CanvasMediaAction action){
         var key=new Key(source,action.channel());var layer=layers.get(key);
-        if(layer!=null){var old=layer.state.action();if(old.kind().equals(action.kind())&&old.hash().equals(action.hash())&&old.screen().edge()==action.screen().edge()){
+        if(layer!=null){var old=layer.state.action();if(old.screen().type().equals(action.screen().type())&&old.hash().equals(action.hash())&&old.screen().edge()==action.screen().edge()){
             layer.state.renew(action);return;
         }layer.close();layers.remove(key);}
         if(layers.size()>=16){ClientMediaPlayback.warn("屏幕效果已达 16 层，本次未加入");return;}
         layers.put(key,new Layer(key,action));
     }
     static void stopSource(String source){layers.entrySet().removeIf(e->{if(!e.getKey().source().equals(source))return false;e.getValue().close();return true;});}
-    static void clear(){layers.values().forEach(Layer::close);layers.clear();}
+    static void clear(){WorldColorFilter.clear();layers.values().forEach(Layer::close);layers.clear();}
     static void update(double delta){
         long now=System.nanoTime();
         for(var layer:List.copyOf(layers.values())){
-            if(layer.texture!=null||layer.state.action().screen().sustained())layer.state.advance(delta);
+            boolean filter=layer.state.action().screen().type().equals("filter");
+            if(filter||layer.texture!=null||layer.state.action().screen().sustained())layer.state.advance(delta);
             if(layer.state.expired()){remove(layer);continue;}
-            if(layer.texture==null&&!layer.busy&&now>=layer.retry){
+            if(!filter&&layer.texture==null&&!layer.busy&&now>=layer.retry){
                 if(now-layer.requested>60_000_000_000L){fail(layer,"素材下载或解码超时");continue;}
                 load(layer);
             }
@@ -75,6 +76,17 @@ final class ClientScreenEffects {
             double nx=(x-127.5)/127.5,ny=(y-127.5)/127.5,t=Math.max(0,Math.min(1,(Math.sqrt(nx*nx+ny*ny)-inner)/(1-inner)));t=t*t*(3-2*t);
             image.setPixelRGBA(x,y,((int)Math.round(255*t)<<24)|0xffffff);
         }return image;
+    }
+    // LinkedHashMap order is also the compositing order. Untextured filters bypass HUD drawing.
+    static boolean collectFilters(WorldColorFilter.Transform transform) {
+        transform.reset();
+        boolean active = false;
+        for (var layer : layers.values()) {
+            var screen = layer.state.action().screen();
+            if (screen.type().equals("filter"))
+                active |= transform.append(screen.color(), screen.saturation(), layer.state.opacity());
+        }
+        return active;
     }
     static void render(GuiGraphics g){
         for(var layer:layers.values())if(layer.textureId!=null&&layer.state.opacity()>0){

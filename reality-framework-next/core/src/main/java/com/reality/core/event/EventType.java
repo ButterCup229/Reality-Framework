@@ -49,7 +49,8 @@ public enum EventType {
     ON_SNEAK_START,
     ON_SNEAK_END,
     ON_SPRINT_START,
-    ON_SPRINT_END;
+    ON_SPRINT_END,
+    PLAYER_DEATH_INTERCEPTED;
 
     public boolean isGlobal() {
         return this == INTERVAL || this == WORLD_LOAD || this == WEATHER_CHANGED || this == PLAYER_JOIN || this == PLAYER_LEAVE || this == DAY_CHANGED;

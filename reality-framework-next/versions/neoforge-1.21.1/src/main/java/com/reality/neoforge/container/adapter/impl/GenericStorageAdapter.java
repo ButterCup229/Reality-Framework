@@ -2,16 +2,10 @@ package com.reality.neoforge.container.adapter.impl;
 
 import com.reality.neoforge.container.adapter.StorageBlockAdapter;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-
-import net.minecraft.world.inventory.MenuType;
 
 /**
  * Universal fallback adapter that dynamically inspects any BlockEntity implementing
@@ -43,22 +37,6 @@ public class GenericStorageAdapter implements StorageBlockAdapter {
             }
         }
         return 27;
-    }
-
-    @Override
-    public AbstractContainerMenu createMenu(
-            int windowId,
-            Inventory playerInventory,
-            Container container,
-            Component title,
-            int slotCount
-    ) {
-        if (slotCount <= 9) return new ChestMenu(MenuType.GENERIC_9x1, windowId, playerInventory, container, 1);
-        if (slotCount <= 18) return new ChestMenu(MenuType.GENERIC_9x2, windowId, playerInventory, container, 2);
-        if (slotCount <= 27) return ChestMenu.threeRows(windowId, playerInventory, container);
-        if (slotCount <= 36) return new ChestMenu(MenuType.GENERIC_9x4, windowId, playerInventory, container, 4);
-        if (slotCount <= 45) return new ChestMenu(MenuType.GENERIC_9x5, windowId, playerInventory, container, 5);
-        return ChestMenu.sixRows(windowId, playerInventory, container);
     }
 
     @Override

@@ -10,7 +10,7 @@ const board={id:'b',name:'script proposal',scope:'event',nodes:[
 let accepts=0,calls=0,ready=true;const read=()=>10;
 read.acceptTriggerEvent=()=>{accepts++;return ready;};
 const env={RFGraph:G,cRead:read,cTargetPlayer:()=> 'b',cBoard:()=>board,model:{actor:'a',variables:[{id:'p:energy',domain:'player'}]},cSources:{actor:'actor',world:'world'},cRefs:role=>role==='actor'?[{id:'p:energy'}]:[],document:{addEventListener(){}}};
-env.RFScript={execute:async()=>{calls++;return [{effect:'set',target:'actor',ref:'p:energy',value:9}];}};
+env.RFNativeStatuses=require('./features/effects/native-statuses.cjs');env.RFScript={execute:async()=>{calls++;return [{effect:'set',target:'actor',ref:'p:energy',value:9}];}};
 vm.runInNewContext(fs.readFileSync('features/workspace/canvas-advanced.js','utf8')+'\nthis.runCode=cScriptEvaluation;',env);
 (async()=>{
  const result=await env.runCode(board,'a');assert.equal(accepts,1,'real preview must not replay accepted trigger when code resolves');assert.equal(calls,1);

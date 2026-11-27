@@ -2,6 +2,36 @@ neoForge {
     version = project.neoforge_version
 
     runs {
+        if(project.hasProperty('outerGodBenchmark')) {
+            outerGodBenchmark {
+                client()
+                gameDirectory = project.projectDir.toPath().toRealPath().resolve('run-outer-god-benchmark').toFile()
+                programArguments.addAll '--username','OuterGodQA','--width',(project.findProperty('outerGodWidth') ?: '1280').toString(),'--height',(project.findProperty('outerGodHeight') ?: '720').toString()
+                systemProperty 'reality.outerGodBenchmark','true'
+                systemProperty 'reality.outerGodMotion',project.hasProperty('outerGodMotion').toString()
+                systemProperty 'reality.outerGodMotionMode',(project.findProperty('outerGodMotionMode') ?: 'collision').toString()
+                systemProperty 'reality.outerGodVisualAudit',project.hasProperty('outerGodVisualAudit').toString()
+                systemProperty 'reality.buildingFlowTrace',project.hasProperty('buildingFlowTrace').toString()
+                systemProperty 'reality.outerGodTuning',(project.findProperty('outerGodTuning') ?: 'default').toString()
+                systemProperty 'reality.outerGodJfr',project.hasProperty('outerGodJfr').toString()
+                if(project.hasProperty('outerGodJfr'))jvmArgument "-XX:StartFlightRecording=filename=${project.property('outerGodJfr')},settings=profile,dumponexit=true,maxsize=128m"
+                systemProperty 'reality.outerGodDataOnly',project.hasProperty('outerGodDataOnly').toString()
+                systemProperty 'reality.outerGodSwitchOnly',project.hasProperty('outerGodSwitchOnly').toString()
+                systemProperty 'reality.outerGodSwitchCycle',project.hasProperty('outerGodSwitchCycle').toString()
+                systemProperty 'reality.outerGodMultiCards',project.hasProperty('outerGodMultiCards').toString()
+                systemProperty 'reality.outerGodOrder',(project.findProperty('outerGodOrder') ?: 'TOP_DOWN').toString()
+                systemProperty 'reality.outerGodShipPriority',(project.findProperty('outerGodShipPriority') ?: '20').toString()
+                systemProperty 'reality.outerGodReport',rootProject.file(project.findProperty('outerGodReport') ?: '../deliverables/outer-god-benchmark-20261110/client').absolutePath
+                systemProperty 'reality.pipelineMetrics','true'
+                systemProperty 'reality.nativeRenderMetrics','true'
+                systemProperty 'reality.buildingBulkSendPerTick',(project.findProperty('outerGodSendPerTick') ?: '0').toString()
+                systemProperty 'reality.buildingApplySectionsPerTick',(project.findProperty('outerGodApplyPerTick') ?: '-1').toString()
+                systemProperty 'reality.outerGodRefreshPerTick',(project.findProperty('outerGodRefreshPerTick') ?: '-1').toString()
+                if(project.hasProperty('renderTelemetryDir'))systemProperty 'reality.renderTelemetryDir',rootProject.file(project.property('renderTelemetryDir')).absolutePath
+                if(project.hasProperty('axiomCleanJar'))systemProperty 'connector.clean.path',project.property('axiomCleanJar')
+                jvmArgument '-Xmx8G'
+            }
+        }
         if(project.hasProperty('sodiumRefreshSmoke')) {
             sodiumRefreshSmoke {
                 client()
@@ -54,7 +84,6 @@ neoForge {
                 if(project.hasProperty('reuseShaderSamplerLocations'))systemProperty 'reality.reuseShaderSamplerLocations','true'
                 if(project.hasProperty('verifyShaderSamplerLocations'))systemProperty 'reality.verifyShaderSamplerLocations','true'
                 if(project.hasProperty('refreshOrder'))systemProperty 'reality.refreshOrder',project.property('refreshOrder')
-                if(project.hasProperty('refreshBackgroundSections'))systemProperty 'reality.refreshBackgroundSections',project.property('refreshBackgroundSections')
                 if(project.hasProperty('refreshComplexModels'))systemProperty 'reality.refreshComplexModels','true'
                 if(project.hasProperty('refreshUncapped'))systemProperty 'reality.refreshUncapped','true'
                 if(project.hasProperty('renderTelemetryDir'))systemProperty 'reality.renderTelemetryDir',rootProject.file(project.property('renderTelemetryDir')).absolutePath
@@ -69,6 +98,7 @@ neoForge {
                 gameDirectory = project.projectDir.toPath().toRealPath().resolve('run-building-scene-smoke').toFile()
                 programArguments.addAll '--username', 'BuildingQA', '--width', '1100', '--height', '700'
                 systemProperty 'reality.buildingCacheSmoke','true'
+                if(project.hasProperty('buildingWorkflow'))systemProperty 'reality.buildingWorkflow','true'
                 if(project.hasProperty('cacheSmokeVisibleFirst'))systemProperty 'reality.cacheSmokeVisibleFirst','true'
                 if(project.hasProperty('pipelineMetrics'))systemProperty 'reality.pipelineMetrics','true'
                 if(project.hasProperty('pipelineMetricsDir'))systemProperty 'reality.pipelineMetricsDir',rootProject.file(project.property('pipelineMetricsDir')).absolutePath
@@ -76,6 +106,10 @@ neoForge {
                 if(project.hasProperty('reuseShaderSamplerLocations'))systemProperty 'reality.reuseShaderSamplerLocations','true'
                 if(project.hasProperty('verifyShaderSamplerLocations'))systemProperty 'reality.verifyShaderSamplerLocations','true'
                 if(project.hasProperty('buildingPairedSectionSmoke'))systemProperty 'reality.buildingPairedSectionSmoke','true'
+                if(project.hasProperty('buildingCacheVerticalSections'))systemProperty 'reality.cacheSmokeVerticalSections',project.property('buildingCacheVerticalSections')
+                if(project.hasProperty('buildingCacheHorizontalSections'))systemProperty 'reality.cacheSmokeHorizontalSections',project.property('buildingCacheHorizontalSections')
+                if(project.hasProperty('buildingCacheCompareSections'))systemProperty 'reality.cacheSmokeCompareSections','true'
+                if(project.hasProperty('buildingCacheWholeView'))systemProperty 'reality.cacheSmokeWholeView','true'
                 if(project.hasProperty('buildingManifestSmoke'))systemProperty 'reality.buildingManifestSmoke','true'
             }
         }
@@ -87,6 +121,15 @@ neoForge {
                 systemProperty 'neoforge.enabledGameTestNamespaces', project.findProperty('axiomNamespace') ?: 'reality_building_axiom_qa'
                 if(project.hasProperty('axiomCleanJar'))systemProperty 'connector.clean.path', project.property('axiomCleanJar')
                 systemProperty 'reality.entityTests', 'true'
+            }
+        }
+        if (project.hasProperty('colorFilterSmoke')) {
+            colorFilterSmoke {
+                client()
+                gameDirectory = project.projectDir.toPath().toRealPath().resolve('run-color-filter-smoke').toFile()
+                programArguments.addAll '--username', 'MediaQA', '--width', '960', '--height', '540', '--quickPlaySingleplayer', 'MediaQA'
+                systemProperty 'reality.filterSmoke', 'true'
+                systemProperty 'reality.expectShader', project.hasProperty('filterShader').toString()
             }
         }
         if (project.hasProperty('mediaSmoke')) {
@@ -102,9 +145,10 @@ neoForge {
         if (project.hasProperty('buildingContainerSmoke')) {
             buildingContainerSmoke {
                 client()
-                gameDirectory = project.projectDir.toPath().toRealPath().resolve('run-building-container-smoke').toFile()
+                gameDirectory = project.projectDir.toPath().toRealPath().resolve(project.hasProperty('buildingInventorySmoke') ? 'run-building-inventory-smoke' : 'run-building-container-smoke').toFile()
                 programArguments.addAll '--username', 'BuildingQA', '--width', '1100', '--height', '700'
-                systemProperty 'reality.buildingContainerSmoke', 'true'
+                systemProperty 'reality.buildingContainerSmoke', project.hasProperty('buildingInventorySmoke') ? 'false' : 'true'
+                if(project.hasProperty('buildingInventorySmoke'))systemProperty 'reality.buildingInventorySmoke', 'true'
             }
         }
         if (project.hasProperty('buildingSceneSmoke')) {
@@ -153,6 +197,7 @@ neoForge {
                 gameDirectory = project.projectDir.toPath().toRealPath().resolve(project.hasProperty('sodiumCompletionAssets') ? 'run-sodium-completion-assets' : project.hasProperty('sodiumCompletionMulti') ? 'run-sodium-completion-multi' : 'run-external-canvas-smoke').toFile()
                 programArguments.addAll '--username', 'CanvasQA', '--width', '1280', '--height', '720'
                 systemProperty 'reality.externalCanvasSmoke', 'true'
+                if(project.hasProperty('f8EditorSmoke'))systemProperty 'reality.f8EditorSmoke','true'
                 if(project.hasProperty('sodiumCompletionAssets'))systemProperty 'reality.sodiumCompletionAssets','true'
                 if(project.hasProperty('sodiumCompletionMulti'))systemProperty 'reality.sodiumCompletionMulti','true'
                 if(project.hasProperty('externalShaderSmoke'))systemProperty 'reality.externalShaderSmoke','true'

@@ -11,7 +11,7 @@ for(const event of ['change','sustain','weather_change','world_load']){
 b=board();b.scope='world';delete b.nodes[2].permissions.actor;b.nodes[1].event='eat';assert.match(G.scriptFlowError(b),/没有玩家/);
 b=board();b.scope='all';b.nodes[1].events=['eat','attack'];b.nodes[1].eventMode='all';assert.match(G.scriptFlowError(b),/每名玩家/);
 const env={RFGraph:G,model:{canvas:{grants:{}}},cRead:Object.assign(()=>0,{resolveTarget:()=> 'world'}),cBag:()=>({x:20}),cBoard:()=>board(),document:{addEventListener(){}},structuredClone};
-env.RFVariableBounds=require('./features/variables/variable-bounds.cjs');vm.createContext(env);vm.runInContext(fs.readFileSync(__dirname+'/features/workspace/canvas-advanced.js','utf8'),env);
+env.RFVariableBounds=require('./features/variables/variable-bounds.cjs');env.RFNativeStatuses=require('./features/effects/native-statuses.cjs');vm.createContext(env);vm.runInContext(fs.readFileSync(__dirname+'/features/workspace/canvas-advanced.js','utf8'),env);
 const output=(id,value,target='world')=>({node:{id,effect:'add',target,ref:'x',value}});
 let values=[{result:{chosen:[output('one',3),output('p',2,'actor')]}},{result:{chosen:[output('different-card',3),output('p',2,'actor')]}}];
 env.cScriptWorldBatch(values);assert.equal(values[0].result.chosen.length,2);assert.equal(values[1].result.chosen.length,1);assert.equal(values[1].result.chosen[0].node.target,'actor');

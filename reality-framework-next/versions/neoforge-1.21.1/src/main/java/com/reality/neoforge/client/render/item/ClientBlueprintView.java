@@ -11,6 +11,10 @@ public final class ClientBlueprintView {
     private static final com.reality.core.creator.content.ItemResolutionCache CACHE=new com.reality.core.creator.content.ItemResolutionCache(128,64);
     public static void clear(){CACHE.clear();BlueprintVisualProjection.clear();}
     private ClientBlueprintView() {}
+    public static Optional<com.reality.core.creator.content.ObjectText> text(ItemStack stack) {
+        return resolve(stack).map(v -> new com.reality.core.creator.content.ObjectText(v.name(), v.description()))
+                .or(() -> BlueprintItem.id(stack).flatMap(id -> com.reality.neoforge.client.state.ClientItemBlueprintCache.baseText(id, BlueprintItemOverrides.reference(stack))));
+    }
     public static Optional<ItemBlueprint.Resolved> resolve(ItemStack stack){
         return resolve(stack,com.reality.core.creator.content.ItemBlueprint.Form.HELD);
     }

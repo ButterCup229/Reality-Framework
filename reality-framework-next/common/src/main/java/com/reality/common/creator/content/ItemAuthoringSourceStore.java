@@ -27,7 +27,7 @@ import static com.reality.common.creator.graph.DraftFields.text;
 /** Private, self-contained author source for one exact COW item definition. Held, inline placed
  * forms and an actual independent ground board stay together; no live template lookup is needed. */
 public final class ItemAuthoringSourceStore {
-    public static final int FORMAT=20, MAX_RECORDS = 4096,
+    public static final int FORMAT=23, MAX_RECORDS = 4096,
             MAX_RECORD_BYTES = ExternalEditorDraftStore.MAX_BYTES, MAX_TOTAL_BYTES = 64_000_000;
     public record TextureBinding(AssetBundle.Reference source, VisualAssetReference asset) {
         public TextureBinding {
@@ -47,6 +47,9 @@ public final class ItemAuthoringSourceStore {
             document = document.deepCopy(); textures = textures == null ? List.of() : List.copyOf(textures);
             validateShape(document, board);
             var bindings = sourceBindings(document, board, textures); var compiled = ExternalContentCompiler.compile(document, board, bindings);
+            if(format<23&&(com.reality.common.creator.schema.AnimationLayoutSchema.item(compiled.item())||!compiled.item().areas().isEmpty()))throw new IllegalArgumentException("动画或物品影响范围需要新版存储格式");
+            if(format<22&&com.reality.common.creator.schema.AudioEffectsSchema.item(compiled.item()))throw new IllegalArgumentException("语音音效需要版本 22");
+            if(format<21&&com.reality.common.creator.schema.TimedAttributeSchema.item(compiled.item()))throw new IllegalArgumentException("限时属性需要版本 21");
             if(format<20&&GameplayPresentationSchema.has(compiled.item()))throw new IllegalArgumentException("游戏视听与状态展示需要物品作者源版本 20");
             if(format<19&&(ModelAssetSchema.has(compiled.item())||PeekProfileSchema.has(compiled.item())))throw new IllegalArgumentException("物品模型／窥视覆盖作者源需要版本 19");
             if(format<18&&!PhysicalScriptPrograms.scripts(compiled).isEmpty())throw new IllegalArgumentException("物理代码需要作者源版本 18，旧源保留");

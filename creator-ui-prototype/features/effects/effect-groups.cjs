@@ -3,8 +3,8 @@
 const RFEffectGroups=(()=>{
   // Only homogeneous cards may share a shell. Statuses, value mutations and
   // permissions remain separate categories, never a generic bag of effects.
-  const singles=['behavior','grant','remove','revoke','glow','value','appearance'];
-  const family=n=>n?.type!=='effect'?null:['audio','video','image','bgm','media_control','voice','screen'].includes(n.effect)?'media':['status','buff','native_value','attribute','damage','heal'].includes(n.effect)?'status':['add','set'].includes(n.effect)?'numbers':singles.includes(n.effect)?n.effect:null;
+  const singles=['behavior','grant','remove','revoke','glow','value','hide','peek','appearance'];
+  const family=n=>n?.type!=='effect'?null:['audio','video','animation','scene_entry','image','bgm','media_control','voice','screen','game_sound'].includes(n.effect)?'media':['status','buff','native_value','attribute','damage','heal'].includes(n.effect)?'status':['add','set'].includes(n.effect)?'numbers':singles.includes(n.effect)?n.effect:null;
   const children=(b,id)=>b.nodes.filter(n=>n.effectHostId===id);
   const host=(b,n)=>b.nodes.find(x=>x.id===n.effectHostId)||n;
   function accepts(b,n,owner){return n?.type==='effect'&&owner?.type==='effect'&&n!==owner&&!owner.effectHostId&&!children(b,n.id).length&&!!family(n)&&family(n)===family(owner);}

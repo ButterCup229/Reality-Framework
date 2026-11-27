@@ -1,6 +1,7 @@
 package com.reality.common.creator.trigger;
 
-
+import com.reality.common.resource.ContentHash;
+import com.reality.common.storage.SafeFileWriter;
 import com.reality.common.path.DefaultRealityPathService;
 import com.reality.core.creator.trigger.CanvasRegion;
 import java.io.IOException;
@@ -96,9 +97,8 @@ public final class CanvasDeferredStore {
         if(selected.status().equals("CANCELLED"))throw new IllegalStateException("本次等待已取消，保留记录供下一次真实输入清理");
         return catalog.tasks().stream().filter(t->t.group().equals(selected.group())).sorted(Comparator.comparing(t->t.id().toString())).toList();
     }
-    private static String recoveryToken(List<Task> group){
-        try{return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(com.reality.common.creator.schema.CreatorJson.JSON.toJson(group).getBytes(StandardCharsets.UTF_8)));}
-        catch(java.security.NoSuchAlgorithmException impossible){throw new IllegalStateException(impossible);}
+    private static String recoveryToken(List<Task> group) {
+        return ContentHash.sha256Utf8(com.reality.common.creator.schema.CreatorJson.JSON.toJson(group));
     }
     public Recovery recovery(UUID id){var group=recoveryGroup(id);return new Recovery(id,recoveryToken(group),group.size());}
     /** Explicit creator abandonment only. Archive first, compare the whole group, never replay or refund.
@@ -144,16 +144,8 @@ public final class CanvasDeferredStore {
     /** Windows scanners may briefly hold the destination. Retry only the same prepared rename,
      * never task execution or a non-atomic overwrite; at most 2 + 4 + 8 ms requested waiting. */
     private void replaceAtomically(Path temporary)throws IOException{
-        for(int attempt=0;;attempt++)try{replacement.move(temporary,file);return;}
-        catch(AccessDeniedException denied){
-            if(attempt>=3||!Files.isRegularFile(temporary,LinkOption.NOFOLLOW_LINKS))throw denied;
-            if(Thread.currentThread().isInterrupted())throw interrupted(denied);
-            java.util.concurrent.locks.LockSupport.parkNanos(java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(2L<<attempt));
-            if(Thread.currentThread().isInterrupted())throw interrupted(denied);
-        }
+        SafeFileWriter.retryAccessDenied(temporary, "延迟队列原子保存重试已中断", () -> replacement.move(temporary, file));
     }
-    private static java.io.InterruptedIOException interrupted(AccessDeniedException cause){
-        var error=new java.io.InterruptedIOException("延迟队列原子保存重试已中断");error.initCause(cause);return error;
-    }
+
     private void safe()throws IOException{new DefaultRealityPathService().validatePathSafety(file,root,null);if(Files.exists(file,LinkOption.NOFOLLOW_LINKS)&&(Files.isSymbolicLink(file)||!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)))throw new IOException("延迟队列不是普通文件，禁止覆盖");}
 }

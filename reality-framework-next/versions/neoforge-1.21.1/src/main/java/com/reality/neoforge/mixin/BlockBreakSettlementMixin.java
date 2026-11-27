@@ -16,7 +16,8 @@ public abstract class BlockBreakSettlementMixin {
     @Shadow @Final protected ServerPlayer player;
     @WrapMethod(method="destroyBlock")
     private boolean reality$settleBreak(BlockPos position,Operation<Boolean> original){
-        return BlockBreakTransactions.destroy(player,position,()->original.call(position));
+        return com.reality.neoforge.creator.building.BuildingPlacement.destroyNative(player,position,
+                ()->BlockBreakTransactions.destroy(player,position,()->original.call(position)));
     }
     @Inject(method="removeBlock",at=@At("RETURN"),remap=false)
     private void reality$removed(BlockPos position,BlockState state,boolean harvest,CallbackInfoReturnable<Boolean> result){

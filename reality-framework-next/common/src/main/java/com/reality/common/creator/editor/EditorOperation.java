@@ -20,7 +20,8 @@ public enum EditorOperation {
     MEDIA_UPLOAD("/api/media", "PUT", "PUT_MEDIA", "MEDIA_UPLOAD"),
     YSM_MODELS("/api/ysm-models", "GET", "GET_YSM_MODELS", null),
     SKIN_PREVIEW("/api/skin-preview", "PUT", "PUT_SKIN_PREVIEW", null),
-    RENDER_PREVIEW("/api/render-preview", "PUT", "PUT_RENDER_PREVIEW", null);
+    RENDER_PREVIEW("/api/render-preview", "PUT", "PUT_RENDER_PREVIEW", null),
+    CURRENT_CONTEXT("/api/context", "GET", "GET_CONTEXT", null);
 
     private final String path, method, gateway, wireAction;
     private static final Map<String, Map<String, EditorOperation>> ROUTES;
@@ -54,7 +55,7 @@ public enum EditorOperation {
     }
     public boolean local() { return wireAction == null; }
     public boolean writes() { return method.equals("PUT"); }
-    public boolean emptyBody() { return this == READ_DIAGNOSTICS || this == YSM_MODELS; }
+    public boolean emptyBody() { return this == READ_DIAGNOSTICS || this == YSM_MODELS || this == CURRENT_CONTEXT; }
     public int bodyLimit() {
         return this == ABANDON_WAIT || this == DRAFT_BACKUPS || this == SKIN_PREVIEW
                 ? 2048 : EditorTransfer.MAX_BYTES;

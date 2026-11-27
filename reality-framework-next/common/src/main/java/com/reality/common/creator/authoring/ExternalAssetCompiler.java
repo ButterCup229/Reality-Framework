@@ -1,4 +1,6 @@
 package com.reality.common.creator.authoring;
+
+import com.reality.common.creator.assets.AssetPayloads;
 import com.reality.common.creator.assets.GltfModelCompiler;
 import com.reality.common.creator.assets.PublishedMesh;
 import com.google.gson.JsonArray;
@@ -27,7 +29,7 @@ public final class ExternalAssetCompiler {
         for (var value : boards) {
             if (!value.isJsonObject()) throw invalid("画板格式无效");
             var board = value.getAsJsonObject();
-            String id = text(board, "id", "");
+            String id = AssetPayloads.text(board, "id", "");
             requireIdentifier(id, "画板");
             if (index.put(id, board) != null) throw invalid("画板身份重复");
         }
@@ -35,16 +37,16 @@ public final class ExternalAssetCompiler {
         if (selected == null) throw invalid("找不到待发布画板");
         var selectedBoards = new ArrayList<JsonObject>();
         selectedBoards.add(selected);
-        String owner = text(selected, "ownerId", "");
-        if (!owner.isEmpty() && !text(selected, "form", "").equals("ground")) {
+        String owner = AssetPayloads.text(selected, "ownerId", "");
+        if (!owner.isEmpty() && !AssetPayloads.text(selected, "form", "").equals("ground")) {
             JsonObject ground = null;
-            for (var candidate : index.values()) if (owner.equals(text(candidate, "ownerId", ""))
-                && text(candidate, "form", "").equals("ground")) {
+            for (var candidate : index.values()) if (owner.equals(AssetPayloads.text(candidate, "ownerId", ""))
+                && AssetPayloads.text(candidate, "form", "").equals("ground")) {
                 if (ground != null) throw invalid("同一物品存在多个丢出流程");
                 ground = candidate;
             }
             if (ground != null) {
-                String inherited = text(ground, "inheritBoardId", "");
+                String inherited = AssetPayloads.text(ground, "inheritBoardId", "");
                 if (!inherited.isEmpty() && !inherited.equals(boardId)) throw invalid("丢出流程必须沿用本物品的手持入口");
                 if (inherited.isEmpty()) selectedBoards.add(ground);
             }
@@ -52,39 +54,39 @@ public final class ExternalAssetCompiler {
         var requested = new LinkedHashMap<Reference, String>();
         var categories = new LinkedHashMap<Reference, String>();
         for (var board : selectedBoards) {
-            String id = text(board, "id", "");
+            String id = AssetPayloads.text(board, "id", "");
             var nodes = array(board, "nodes");
             if (nodes.size() > 256) throw invalid("画板超过 256 张卡片");
             var nodeIds = new java.util.HashSet<String>();
             for (var value : nodes) {
                 if (!value.isJsonObject()) throw invalid("卡片格式无效");
                 var node = value.getAsJsonObject();
-                String nodeId = text(node, "id", "");
+                String nodeId = AssetPayloads.text(node, "id", "");
                 requireIdentifier(nodeId, "卡片");
                 if (!nodeIds.add(nodeId)) throw invalid("卡片身份重复");
-                if (text(node, "type", "").equals("object") && node.has("props")) {
+                if (AssetPayloads.text(node, "type", "").equals("object") && node.has("props")) {
                     var props = object(node, "props");
                     var properties=new ArrayList<>(List.of("textureAsset", "modelAsset","handTextureAsset","handModelAsset","groundTextureAsset","groundModelAsset"));
                     for(String layer:new java.util.TreeSet<>(com.reality.core.creator.appearance.NativeEntityLayers.KEYS))properties.add("layerTexture_"+layer);
                     for (var property : properties) {
-                        String asset = text(props, property, "");
+                        String asset = AssetPayloads.text(props, property, "");
                         addReference(requested, id, nodeId, property, asset);
                         if (!asset.isEmpty()) {
-                            if(com.reality.core.creator.appearance.NativeEntityLayers.property(property)&&!text(node,"kind","").equals("entity"))throw invalid("附加层贴图只能属于生物对象");
-                            String category = VisualAssetReference.categoryFor(text(node,"kind",""),ExternalAppearanceModules.modelProperty(property));
+                            if(com.reality.core.creator.appearance.NativeEntityLayers.property(property)&&!AssetPayloads.text(node,"kind","").equals("entity"))throw invalid("附加层贴图只能属于生物对象");
+                            String category = VisualAssetReference.categoryFor(AssetPayloads.text(node,"kind",""),ExternalAppearanceModules.modelProperty(property));
                             categories.put(new Reference(id, nodeId, property, asset), category);
                         }
                     }
                 }
-                if(text(node,"type","").equals("effect")&&text(node,"effect","").equals("appearance")&&text(node,"skinSource","").equals("custom")){
-                    String asset=text(node,"textureAsset","");
+                if(AssetPayloads.text(node,"type","").equals("effect")&&AssetPayloads.text(node,"effect","").equals("appearance")&&AssetPayloads.text(node,"skinSource","").equals("custom")){
+                    String asset=AssetPayloads.text(node,"textureAsset","");
                     if(asset.isEmpty())throw invalid("自定义玩家皮肤未选择素材");
                     addReference(requested,id,nodeId,"textureAsset",asset);
                     categories.put(new Reference(id,nodeId,"textureAsset",asset),VisualAssetReference.PLAYER_SKIN);
                 }
             }
         }
-        var selectedIds = selectedBoards.stream().map(b -> text(b, "id", "")).toList();
+        var selectedIds = selectedBoards.stream().map(b -> AssetPayloads.text(b, "id", "")).toList();
         if (requested.isEmpty()) return new AssetBundle(Map.of(), Map.of(), selectedIds);
         var library = array(studio, "assets");
         if (library.size() > MAX_ASSETS) throw invalid("素材库超过 48 份");
@@ -92,7 +94,7 @@ public final class ExternalAssetCompiler {
         for (var value : library) {
             if (!value.isJsonObject()) throw invalid("素材记录无效");
             var asset = value.getAsJsonObject();
-            String id = text(asset, "id", "");
+            String id = AssetPayloads.text(asset, "id", "");
             requireIdentifier(id, "素材");
             if (libraryIndex.put(id, asset) != null) throw invalid("素材身份重复");
         }
@@ -105,7 +107,7 @@ public final class ExternalAssetCompiler {
                 if (!VisualAssetReference.modelCategory(category)&&!VisualAssetReference.PLAYER_SKIN.equals(category)&&!VisualAssetReference.ENTITY_TEXTURE.equals(category)) {
                     for(var raw:array(index.get(reference.boardId()),"nodes")){
                         var node=raw.getAsJsonObject();
-                        if(text(node,"id","").equals(reference.nodeId())&&text(ExternalAppearanceModules.contextProps(object(node,"props"),reference.property()),"modelAsset","").isEmpty())generatedTextures.add(reference.assetId());
+                        if(AssetPayloads.text(node,"id","").equals(reference.nodeId())&&AssetPayloads.text(ExternalAppearanceModules.contextProps(object(node,"props"),reference.property()),"modelAsset","").isEmpty())generatedTextures.add(reference.assetId());
                     }
                 }
             }
@@ -142,10 +144,10 @@ public final class ExternalAssetCompiler {
             if(asset==null)throw invalid("缺少模型："+reference.assetId());
             var board=index.get(reference.boardId());
             JsonObject node=null;
-            for(var value:array(board,"nodes"))if(text(value.getAsJsonObject(),"id","").equals(reference.nodeId()))node=value.getAsJsonObject();
+            for(var value:array(board,"nodes"))if(AssetPayloads.text(value.getAsJsonObject(),"id","").equals(reference.nodeId()))node=value.getAsJsonObject();
             var props=ExternalAppearanceModules.contextProps(object(node,"props"),reference.property());
-            var texture=byId.get(text(props,"textureAsset",""));
-            var mesh=GltfModelCompiler.compile(asset,props,text(node,"kind",""),texture);
+            var texture=byId.get(AssetPayloads.text(props,"textureAsset",""));
+            var mesh=GltfModelCompiler.compile(asset,props,AssetPayloads.text(node,"kind",""),texture);
             final JsonObject sourceNode = node;
             var model = prepareModel(mesh, checked -> validateModelSurface(board, sourceNode, reference, checked),
                 MAX_TOTAL_DECODED_PIXELS - decodedPixels);
@@ -164,14 +166,14 @@ public final class ExternalAssetCompiler {
         // second asset with a default transform, and it must never bind a replaced model.
         for(var raw:array(board,"nodes")){
             var function=raw.getAsJsonObject();
-            if(!text(function,"ability","").equals("peek")||!text(function,"parentId","").equals(reference.nodeId())||!function.has("peekSurface")||ExternalAppearanceModules.variant(reference.property()))continue;
+            if(!AssetPayloads.text(function,"ability","").equals("peek")||!AssetPayloads.text(function,"parentId","").equals(reference.nodeId())||!function.has("peekSurface")||ExternalAppearanceModules.variant(reference.property()))continue;
             var surface=object(function,"peekSurface");
-            if(!surface.keySet().equals(Set.of("mode","modelAsset","parts"))||!text(surface,"mode","").equals("model")||!reference.assetId().equals(text(surface,"modelAsset","")))throw invalid("镜片模型已更换，请重新选择镜片部件");
+            if(!surface.keySet().equals(Set.of("mode","modelAsset","parts"))||!AssetPayloads.text(surface,"mode","").equals("model")||!reference.assetId().equals(AssetPayloads.text(surface,"modelAsset","")))throw invalid("镜片模型已更换，请重新选择镜片部件");
             var parts=mesh.parts().stream().map(PublishedMesh.Part::id).collect(java.util.stream.Collectors.toSet());
             var selectedParts=new java.util.HashSet<String>();
             for(var part:array(surface,"parts"))if(!part.isJsonPrimitive()||!part.getAsJsonPrimitive().isString()||!parts.contains(part.getAsString())||!selectedParts.add(part.getAsString()))throw invalid("镜片部件不存在或重复，请重新选择");
             if(selectedParts.isEmpty())throw invalid("尚未选择镜片部件，未自动把整个模型当作窗口");
-            if(text(node,"kind","").equals("block")){
+            if(AssetPayloads.text(node,"kind","").equals("block")){
                 mesh.plane(selectedParts);
                 if(mesh.motion()!=null)for(int frame=0;frame<mesh.motion().frames().size();frame++)mesh.frame(frame).plane(selectedParts);
             }
@@ -181,11 +183,7 @@ public final class ExternalAssetCompiler {
     private static void addReference(Map<Reference, String> references, String board, String node, String property, String asset) {
         if (!asset.isEmpty()) references.put(new Reference(board, node, property, asset), asset);
     }
-    private static String text(JsonObject object, String key, String fallback) {
-        if (!object.has(key) || object.get(key).isJsonNull()) return fallback;
-        if (!object.get(key).isJsonPrimitive() || !object.getAsJsonPrimitive(key).isString()) throw invalid("素材字段必须是文本：" + key);
-        return object.get(key).getAsString();
-    }
+
     private static JsonObject object(JsonObject parent, String key) {
         if (parent == null || !parent.has(key) || !parent.get(key).isJsonObject()) throw invalid("缺少对象：" + key);
         return parent.getAsJsonObject(key);

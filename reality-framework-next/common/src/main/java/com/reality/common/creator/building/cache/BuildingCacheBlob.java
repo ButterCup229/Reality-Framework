@@ -24,6 +24,15 @@ public final class BuildingCacheBlob {
     private final short[] indices;
     private final BitSet managed;
     private final BitSet present = new BitSet(CELLS);
+    // A negotiated client recipe has its own content address. Persist the input bytes
+    // under that address even after expanding them for placement.
+    private byte[] recipe;
+    private static final int OWNED_AIR = 0x52464131;
+
+    public static byte[] withOwnedAir(byte[] source) {
+        if(source.length==0||source.length>MAX_COMPRESSED-4)throw new IllegalArgumentException("Invalid source length");
+        return java.nio.ByteBuffer.allocate(4+source.length).putInt(OWNED_AIR).put(source).array();
+    }
 
     public BuildingCacheBlob(String[] states, BitSet managed) {
         if (states.length != CELLS || managed.length() > CELLS) throw new IllegalArgumentException("Invalid building slice");
@@ -63,6 +72,11 @@ public final class BuildingCacheBlob {
         return index == 0 ? null : palette.get(index - 1);
     }
 
+    /** Immutable palette order. Index zero means absent; present indices are one-based.
+     * Consumers may resolve each palette entry once instead of retaining 4096 references. */
+    public List<String> palette() { return palette; }
+    public int paletteIndex(int local) { return Short.toUnsignedInt(indices[local]); }
+
     public boolean managed(int local) {
         return managed.get(local);
     }
@@ -77,10 +91,14 @@ public final class BuildingCacheBlob {
     }
 
     public long estimatedBytes() {
-        return 10544L + palette.stream().mapToLong(s -> 64L + s.length() * 2L).sum();
+        return 10544L + (recipe==null?0:recipe.length) + palette.stream().mapToLong(s -> 64L + s.length() * 2L).sum();
     }
 
     public byte[] encode() throws IOException {
+        if(recipe!=null)return recipe.clone();
+        return encodeMaterialized();
+    }
+    byte[] encodeMaterialized() throws IOException {
         try (var metric = PipelineMetrics.begin(BLOB_ENCODE)) {
         byte[] light = managed.toByteArray();
         byte[][] texts = new byte[palette.size()][];
@@ -107,6 +125,38 @@ public final class BuildingCacheBlob {
     }
 
     public static BuildingCacheBlob decode(byte[] packed) throws IOException {
+        if(BuildingSectionInputs.matches(packed)){
+            var result=BuildingSectionInputs.compile(packed);result.recipe=packed.clone();return result;
+        }
+        if(packed.length>=4 && java.nio.ByteBuffer.wrap(packed).getInt()==OWNED_AIR){
+            if(packed.length>MAX_COMPRESSED)throw new IOException("Invalid air recipe size");
+            // The inner decoder accepts only the original compressed blob, never a nested recipe.
+            var source=decodeSource(Arrays.copyOfRange(packed,4,packed.length));
+            if(!source.managed.equals(source.present)||source.present.isEmpty()||source.cellCount()==CELLS)
+                throw new IOException("Invalid owned-air source coverage");
+            var names=new ArrayList<>(source.palette);
+            int air=names.indexOf("minecraft:air")+1;
+            if(air==0){names.add("minecraft:air");air=names.size();}
+            if(names.size()>256)throw new IOException("Unsupported owned-air palette");
+            for(int i=source.present.nextClearBit(0);i<CELLS;i=source.present.nextClearBit(i+1))source.indices[i]=(short)air;
+            var full=new BitSet(CELLS);full.set(0,CELLS);
+            var result=new BuildingCacheBlob(names,source.indices,full,full);
+            result.recipe=packed.clone();
+            return result;
+        }
+        return decodeSource(packed);
+    }
+
+    /** The local disk wrapper verifies the source address and compiler-version-bound checksum. */
+    public static BuildingCacheBlob decodeCached(byte[] source,byte[] materialized)throws IOException{
+        if(materialized!=null&&BuildingSectionInputs.matches(source)){
+            try{var result=decodeSource(materialized);result.recipe=source.clone();return result;}
+            catch(IOException damaged){return decode(source);}
+        }
+        return decode(source);
+    }
+
+    private static BuildingCacheBlob decodeSource(byte[] packed) throws IOException {
         try (var metric = PipelineMetrics.begin(BLOB_DECODE)) {
         if (packed.length == 0 || packed.length > MAX_COMPRESSED)
             throw new IOException("Invalid cache blob size");

@@ -9,7 +9,8 @@ public record CanvasVoiceAction(boolean sustained, String send, String receive,
                                 Double distance, Double whisperDistance, Double inputGain, Double outputGain,
                                 String groupMode, String groupName, String groupType, boolean lockGroup,
                                 java.util.List<String> sendTo, java.util.List<String> receiveFrom,
-                                Double inputPitch, Double outputPitch) {
+                                Double inputPitch, Double outputPitch, AudioEffectChain inputEffects, AudioEffectChain outputEffects) {
+    public CanvasVoiceAction(boolean sustained,String send,String receive,Double distance,Double whisperDistance,Double inputGain,Double outputGain,String groupMode,String groupName,String groupType,boolean lockGroup,java.util.List<String> sendTo,java.util.List<String> receiveFrom,Double inputPitch,Double outputPitch){this(sustained,send,receive,distance,whisperDistance,inputGain,outputGain,groupMode,groupName,groupType,lockGroup,sendTo,receiveFrom,inputPitch,outputPitch,null,null);}
     public CanvasVoiceAction(boolean sustained,String send,String receive,Double distance,Double whisperDistance,Double inputGain,Double outputGain,String groupMode,String groupName,String groupType,boolean lockGroup){this(sustained,send,receive,distance,whisperDistance,inputGain,outputGain,groupMode,groupName,groupType,lockGroup,java.util.List.of(),java.util.List.of());}
     public CanvasVoiceAction(boolean sustained,String send,String receive,Double distance,Double whisperDistance,Double inputGain,Double outputGain,String groupMode,String groupName,String groupType,boolean lockGroup,java.util.List<String> sendTo,java.util.List<String> receiveFrom){this(sustained,send,receive,distance,whisperDistance,inputGain,outputGain,groupMode,groupName,groupType,lockGroup,sendTo,receiveFrom,null,null);}
     public CanvasVoiceAction {

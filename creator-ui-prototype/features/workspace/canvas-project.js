@@ -1,6 +1,6 @@
 
   // One-time, lossless source import. Thereafter graph nodes own authored configuration.
-  const cVisual=n=>['glow','value','appearance'].includes(n.effect);
+  const cVisual=n=>['glow','value','hide','appearance'].includes(n.effect);
   
   
   
@@ -13,18 +13,21 @@
   function cScope(){return {loaded:true,inView:true,hasSight:true,distance:10,...cBoard().spatial};}
   function cVisualReason(n){if(!cVisual(n))return '';const context=cScope();if(!context.loaded)return '目标未加载';if((n.range||'loaded')==='view'&&!context.inView)return '目标不在视野';if(n.range==='distance'&&context.distance>(n.distance??32))return '目标超出显示距离';if(n.requireSight===true&&!context.hasSight)return '目标被遮挡（此效果要求无遮挡）';return '';}
   function cEventDisplayEditor(n){return `<h3>事件产生的显示</h3>${cField('保持 tick（20 tick 约 1 秒；0 为保持）','displayTicks',n.displayTicks??200,'number')}<p>前面的检查读取本次规则玩家／世界，触发成功后将显示附在这名玩家身上。再次执行本卡会更新并重新计时；0 表示保持到本卡再次更新或规则重新发布／停用。不是给观看者施加真实状态，观看也不会重复执行数值效果。显示数值读取该玩家的当前值。</p>${n.effect==='appearance'?'<p>皮肤对跟踪到此玩家的观看者可见。随机来源在每次真实事件时重抽；查看、转镜头不会重抽。</p>':`<label>哪些观看者能看见<select data-c-field="range">${opts([['view','目标进入观看者视野'],['loaded','目标在已加载范围（可在身后）'],['distance','目标在指定距离内']],n.range||'loaded')}</select></label>${n.range==='distance'?cField('距离（格）','distance',n.distance??32,'number'):''}<label class="rf-check"><input type="checkbox" data-c-field="requireSight" ${n.requireSight===true?'checked':''}>要求观看者与目标之间无遮挡</label><p>视野与遮挡分别判断，未勾选可隔墙显示。事件分支不能用观看者数值决定实际副作用；按观看者资格显示请并联只读显示分支。</p>`}<p>网页模拟展示本次事件会产生的输出；保持倒计时与真实在线皮肤由游戏服务端执行。</p>`;}
-  function cScopeEditor(n){if(RFGraph.playerDisplayNode(n)&&RFGraph.playerDisplayMode(cBoard(),n)==='event')return cEventDisplayEditor(n);if(n.effect==='appearance')return '<p class="rf-help">皮肤对已加载目标生效；观看资格由前面的检查卡决定，不使用发光轮廓的视锥／遮挡开关。</p>'+((n.range&&n.range!=='loaded'||n.requireSight)?'<button type="button" data-c-skin-scope-reset>清除不支持的皮肤显示范围设置</button>':'');if(['behavior','inventory'].includes(n.effect))return '';if(!cVisual(n))return '<p>这是实际属性 / 数值输出，不受观看者镜头朝向限制。</p>';return `<h3>显示给谁看</h3><label>可见者<select data-c-field="audience">${opts([['observer','当前符合条件的观看者'],['all','所有符合条件的观看者']],n.audience||'observer')}</select></label><label>显示范围<select data-c-field="range">${opts([['view','目标进入观看者视野'],['loaded','目标在已加载范围（可在身后）'],['distance','目标在指定距离内']],n.range||'loaded')}</select></label>${n.range==='distance'?cField('距离（格）','distance',n.distance??32,'number'):''}<label class="rf-check"><input type="checkbox" data-c-field="requireSight" ${n.requireSight===true?'checked':''}>要求观看者与目标之间无遮挡</label><p>显示范围与遮挡分别设置：未勾选时允许隔墙显示；“视野内”只要求目标处于镜头朝向内。显示对象与观看者独立：给目标玩家画轮廓，不是给观看者施加状态。每位观看者都单独经过前面的检查卡，“所有观看者”不会绕过观看条件。</p>`;}
+  function cScopeEditor(n){if(n.effect!=='hide'&&RFGraph.playerDisplayNode(n)&&RFGraph.playerDisplayMode(cBoard(),n)==='event')return cEventDisplayEditor(n);if(n.effect==='appearance')return '<p class="rf-help">皮肤对已加载目标生效；观看资格由前面的检查卡决定，不使用发光轮廓的视锥／遮挡开关。</p>'+((n.range&&n.range!=='loaded'||n.requireSight)?'<button type="button" data-c-skin-scope-reset>清除不支持的皮肤显示范围设置</button>':'');if(['behavior','inventory'].includes(n.effect))return '';if(!cVisual(n))return '<p>这是实际属性 / 数值输出，不受观看者镜头朝向限制。</p>';return `<h3>显示范围</h3><label>显示范围<select data-c-field="range">${opts([['view','目标进入观看者视野'],['loaded','目标在已加载范围（可在身后）'],['distance','目标在指定距离内']],n.range||'loaded')}</select></label>${n.range==='distance'?cField('距离（格）','distance',n.distance??32,'number'):''}<label class="rf-check"><input type="checkbox" data-c-field="requireSight" ${n.requireSight===true?'checked':''}>要求观看者与目标之间无遮挡</label><p>每位观看者分别判断距离、视野与遮挡。</p>`;}
   const cPropNames={attitude:'对当前玩家的态度',appearance:'物品样式 / 模型资源 ID',handSkin:'玩家手中皮肤 / 材质 ID',edible:'可以吃',food:'饱食度',damage:'伤害',durability:'耐久',visible:'可以看到',interactable:'可以选中 / 触碰互动',passable:'可以穿过',unbreakable:'无法破坏',hardness:'硬度',container:'可以打开容器',drop:'掉落（inherit 为默认、none 为无）',health:'生命'};
   function cContainerEditor(n){return `<h3>此分支首次打开时的内容</h3><p class="rf-help">每个实际放下的箱子、每位玩家、每个容器分支分别存放。仅第一次打开时生成这里的内容；切换数值、重新打开或修改模板，都不会重刷已有库存。拆掉箱子后，所有玩家和历史分支尚存的物品全部掉落，包括离线玩家；未打开过的分支不会凭空生成。游戏目前接通的是方块容器，背包容器功能尚未接通。</p>${n.slots.map((s,i)=>`<div class="rf-c-condition"><label>格号（1–27）<input data-c-slot="${i}" data-key="slot" type="number" min="1" max="27" value="${s.slot+1}"></label><label>物品 ID<input data-c-slot="${i}" data-key="item" value="${esc(s.item)}"></label><label>数量（不超过物品单格堆叠上限）<input data-c-slot="${i}" data-key="count" type="number" min="1" value="${s.count}"></label><button data-c-remove-slot="${i}">移除此格</button></div>`).join('')}<button data-c-action="add-slot">＋ 配置一个空格</button>`;}
   function cPropertiesEditor(n){if(n.type==='object')return '';return cPlayerSkinEditor(n)+(n.kind==='player'?'':cAssetEditor(n))+`<h3>对象外观</h3>${Object.entries(n.props||{}).filter(([k])=>['appearance','handSkin'].includes(k)).map(([k,v])=>`<label>${k==='appearance'&&n.kind==='entity'?'生物外观 ID':cPropNames[k]||k}<input data-c-prop="${k}" type="text" value="${esc(v)}"></label>`).join('')}`;}
   function cPlacementEditor(){return '<p>放置内容已移入当前画板，请编辑放置功能卡后面的方块对象。</p>';}
   function cInitEffect(n){
     if(['native_value','attribute','damage','heal'].includes(n.effect))cNativeDefaults(n);
+    if(cVisual(n)&&cBoard().nodes.some(o=>o.type==='object'&&o.kind==='item'))n.target='actor';
+    if(n.effect==='peek'){n.target='self';n.peekOverrides??=[];}
+    if(n.effect==='hide'){n.target='target';n.hideTargetMode??='target';}
     if(n.effect==='appearance'){n.range='loaded';n.requireSight=false;}
-    if(n.effect==='voice')cVoiceDefaults(n);if(n.effect==='screen')cScreenDefaults(n);
-    if(['audio','video','image','bgm','media_control'].includes(n.effect))cMediaDefaults(n);
+    if(n.effect==='game_sound')cGameSoundDefaults(n);if(n.effect==='voice')cVoiceDefaults(n);if(n.effect==='screen')cScreenDefaults(n);
+    if(['audio','video','animation','scene_entry','image','bgm','media_control'].includes(n.effect))cMediaDefaults(n);
     if(n.effect==='inventory'){n.target='actor';n.inventoryProfile??='';n.inventoryDeath??=cInventoryDeathDefault();}
-    if(n.effect==='behavior'){n.target='actor';n.behaviorAction??='break_block';n.behaviorDecision??='deny';}
+    if(n.effect==='behavior'){n.target='actor';n.behaviorAction??='break_block';n.behaviorDecision??='deny';if(cBoard().nodes.some(o=>o.type==='object'&&o.kind==='item')){n.behaviorMode='timed';n.behaviorTicks??=200;}}
     if(n.effect==='status'){n.text='minecraft:strength';n.value=1;n.duration=200;}
     if(n.effect==='properties'){n.kind=cBoard().kind&&['item','block','entity'].includes(cBoard().kind)?cBoard().kind:'item';n.props??=props(n.kind);n.slots??=[];n.target='self';}
     if(n.effect==='placement'){n.links??=[];n.choice??=null;n.target='self';}
@@ -93,6 +96,7 @@
           if(n.effect==='screen'){lines.push(n.name+'：屏幕强度 '+Math.round(RFScreen.strength(n,cRead(n.screenSource||'actor',n.screenRef))*100)+'%；仅模拟输出，真实叠加在游戏内显示');continue;}
           if(n.effect==='behavior'){cApplyBehaviorEffect(n,lines);continue;}
           if(RFNativeAttributes.isNative(n)){lines.push(n.name+'：'+cNativeSummary(n)+'；实际结果由 MC 执行，网页不模拟原版生命／饥饿／属性');continue;}
+          if(n.effect==='rotation'){lines.push(cEffectText(n));continue;}
       if(['buff','status'].includes(n.effect)){cApplyTimedEffect(n,lines);continue;}
           if(['add','set','grant','remove','revoke'].includes(n.effect)){
             const bag=cBag(n.target,n.ref),had=Object.hasOwn(bag,n.ref),owner=n.target==='self'?cBuffOwner(n.target):cRead.resolveTarget(n.target),dimension=board.simDimension||'minecraft:the_nether';

@@ -28,9 +28,49 @@ public record CanvasPlayerView(UUID id,String name,boolean enabled,List<Node> no
             else if(!VisualAssetReference.PLAYER_SKIN.equals(asset.category())||!Set.of("wide","slim").contains(model))throw new IllegalArgumentException("自定义皮肤素材或臂型无效");
         }
     }
-    public record Display(String kind,String variable,String label,boolean enabled,int color,String range,double distance,boolean requireSight,Skin skin){
+    public record HideTarget(String playerId,String variable){
+        public HideTarget{
+            playerId=PlayerIdentity.normalize(playerId);
+            if(variable!=null)variable=VariableId.parse(variable).toString();
+            if(playerId.isEmpty()==(variable==null))throw new IllegalArgumentException("请为实体隐藏指定一名玩家或一个玩家数值");
+        }
+        public StudioDataInput binding(){
+            return variable==null?null:StudioDataInput.variable(new StudioDataInput.Subject(com.reality.core.variable.VariableDomain.PLAYER,StudioDataInput.Role.TARGET),variable);
+        }
+    }
+    /** Checks the player looking at the target. Each viewer gets an independent result. */
+    public record ViewerCheck(List<CanvasItemProgram.Test> tests,boolean all){
+        public ViewerCheck{
+            tests=List.copyOf(tests);
+            if(tests.isEmpty()||tests.size()>32)throw new IllegalArgumentException("可见者条件需要 1 至 32 项");
+            for(var test:tests){
+                requireViewerVariable(test.left());
+                if(test.right().kind()!=StudioDataInput.Kind.CONSTANT)requireViewerVariable(test.right());
+            }
+        }
+        private static void requireViewerVariable(StudioDataInput input){
+            if(input.kind()!=StudioDataInput.Kind.VARIABLE||input.role()!=StudioDataInput.Role.OBSERVER||
+                    input.source()!=com.reality.core.variable.VariableDomain.PLAYER)throw new IllegalArgumentException("可见者条件只能读取观看者的玩家数值");
+        }
+    }
+    public record Display(String kind,String variable,String label,boolean enabled,int color,String range,double distance,boolean requireSight,Skin skin,HideTarget hideTarget,ViewerCheck visibleWhen){
+        public Display(String kind,String variable,String label,boolean enabled,int color,String range,double distance,boolean requireSight,Skin skin,HideTarget hideTarget){this(kind,variable,label,enabled,color,range,distance,requireSight,skin,hideTarget,null);}
+        public Display(String kind,String variable,String label,boolean enabled,int color,String range,double distance,boolean requireSight,Skin skin){this(kind,variable,label,enabled,color,range,distance,requireSight,skin,null);}
         public Display(String kind,String variable,String label,boolean enabled,int color,String range,double distance,boolean requireSight){this(kind,variable,label,enabled,color,range,distance,requireSight,null);}
-        public Display{if(kind==null||range==null||!Set.of("glow","value","skin").contains(kind)||!Set.of("view","loaded","distance").contains(range)||!Double.isFinite(distance)||distance<0||color<0||color>0xffffff||label==null||label.length()>128)throw new IllegalArgumentException("玩家显示配置无效");if(kind.equals("value"))variable=VariableId.parse(variable).toString();else if(variable!=null)throw new IllegalArgumentException("非数值显示不引用数值");if(kind.equals("skin")!=(skin!=null)||skin!=null&&(!range.equals("loaded")||requireSight))throw new IllegalArgumentException("皮肤策略与显示类型或范围不匹配");}
+        public List<StudioDataInput> visibilityReferences(){
+            var refs=new ArrayList<StudioDataInput>(2);
+            if(hideTarget!=null&&hideTarget.variable()!=null)refs.add(hideTarget.binding());
+            if(visibleWhen!=null)for(var test:visibleWhen.tests()){
+                refs.addAll(test.left().references());refs.addAll(test.right().references());
+            }
+            return List.copyOf(refs);
+        }
+        public boolean viewerCanSee(StudioDataInput.Context context){
+            return visibleWhen!=null&&Boolean.TRUE.equals(CanvasItemProgram.test(visibleWhen.tests(),visibleWhen.all(),context));
+        }
+        public Display{
+            if(visibleWhen!=null&&!"hide".equals(kind))throw new IllegalArgumentException("可见者条件只适用于实体隐藏");
+            if(hideTarget!=null&&!"hide".equals(kind))throw new IllegalArgumentException("只有实体隐藏可以指定隐藏目标");if(kind==null||range==null||!Set.of("glow","value","skin","hide").contains(kind)||!Set.of("view","loaded","distance").contains(range)||!Double.isFinite(distance)||distance<0||color<0||color>0xffffff||label==null||label.length()>128)throw new IllegalArgumentException("玩家显示配置无效");if(kind.equals("value"))variable=VariableId.parse(variable).toString();else if(variable!=null)throw new IllegalArgumentException("非数值显示不引用数值");if(kind.equals("skin")!=(skin!=null)||skin!=null&&(!range.equals("loaded")||requireSight))throw new IllegalArgumentException("皮肤策略与显示类型或范围不匹配");}
     }
     public record Node(List<CanvasItemProgram.Test> tests,boolean all,int priority,CanvasRegion region,Display display,List<CanvasItemProgram.Edge> outputs,String key,CanvasTimeWindow timeWindow){
         public Node(List<CanvasItemProgram.Test> tests,boolean all,int priority,CanvasRegion region,Display display,List<CanvasItemProgram.Edge> outputs,String key){this(tests,all,priority,region,display,outputs,key,null);}
@@ -60,7 +100,16 @@ public record CanvasPlayerView(UUID id,String name,boolean enabled,List<Node> no
         if(ref.kind()==StudioDataInput.Kind.VARIABLE&&!ref.key().equals(VariableId.parse(ref.key()).toString()))throw new IllegalArgumentException("玩家显示数值引用必须规范化");
     }}
     public CanvasPlayerView enabled(boolean value){return new CanvasPlayerView(id,name,value,nodes,playerId);}
-    public List<StudioDataInput> references(){var result=new LinkedHashSet<StudioDataInput>();for(var node:nodes){for(var t:node.tests()){result.addAll(t.left().references());result.addAll(t.right().references());}if(node.display()!=null&&node.display().kind().equals("value"))result.add(StudioDataInput.variable(new StudioDataInput.Subject(com.reality.core.variable.VariableDomain.PLAYER,StudioDataInput.Role.TARGET),node.display().variable()));}return List.copyOf(result);}
+    public List<StudioDataInput> references(){
+        var result=new LinkedHashSet<StudioDataInput>();
+        for(var node:nodes){
+            for(var t:node.tests()){result.addAll(t.left().references());result.addAll(t.right().references());}
+            var display=node.display();if(display==null)continue;
+            if(display.kind().equals("value"))result.add(StudioDataInput.variable(new StudioDataInput.Subject(com.reality.core.variable.VariableDomain.PLAYER,StudioDataInput.Role.TARGET),display.variable()));
+            result.addAll(display.visibilityReferences());
+        }
+        return List.copyOf(result);
+    }
     public List<Output> evaluate(StudioDataInput.Context context){
         if(nodes.stream().anyMatch(n->n.timeWindow()!=null))throw new IllegalArgumentException("玩家显示时段需要实际世界日内时钟");
         return evaluate(context,0);

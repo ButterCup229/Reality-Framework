@@ -11,6 +11,54 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SectionRefreshOrderTest {
+    @Test void singleRankingPreservesBuildingAndOrdinaryDispatchIncludingSingleSlotFairness() {
+        var queue = new java.util.ArrayList<SectionPos>();
+        for (int i=0; i<143; i++) queue.add(SectionPos.of(i-72, (i*5)%13-6, i%17));
+        var waiting = new java.util.HashSet<SectionPos>();
+        var mixed = new java.util.HashSet<SectionPos>();
+        for (int i=0; i<queue.size(); i++) {
+            if (i%6==0) waiting.add(queue.get(i));
+            if (i%3==0) mixed.add(queue.get(i));
+        }
+        for (var direction : com.reality.neoforge.creator.building.BuildingUpdateOrder.values()) {
+            var view = new SectionRefreshOrder.View(71, 24, 27, s -> (s.x()&1)==0, direction, s -> s.y()%3);
+            for (var mode : java.util.Arrays.asList(view, null)) for (var admitted : List.of(Set.<SectionPos>of(), mixed, Set.copyOf(queue))) {
+                for (int budget : new int[]{0,1,2,16,128,Integer.MAX_VALUE}) for (boolean oldest : new boolean[]{false,true}) {
+                    var ordinary = mode==null ? queue.stream().limit(budget).toList()
+                            : SectionRefreshOrder.select(queue, waiting, budget, 1, mode, oldest);
+                    var expected = ordinary;
+                    if (!admitted.isEmpty()) {
+                        var order = mode==null ? queue : SectionRefreshOrder.select(queue, waiting, Integer.MAX_VALUE, Integer.MAX_VALUE, mode, oldest);
+                        expected = order.stream().filter(s -> admitted.contains(s) || ordinary.contains(s)).toList();
+                    }
+                    assertEquals(expected, SectionRefreshOrder.forDispatch(queue, waiting, budget, 1, mode, oldest, admitted));
+                }
+            }
+        }
+        var evaluations = new java.util.concurrent.atomic.AtomicInteger();
+        var view = new SectionRefreshOrder.View(0,0,0,null,
+                com.reality.neoforge.creator.building.BuildingUpdateOrder.NEAR_FIRST,
+                s -> { evaluations.incrementAndGet(); return 0; });
+        SectionRefreshOrder.forDispatch(queue, waiting, 16, 2, view, true, mixed);
+        assertEquals(SectionRefreshOrder.LOOK_AHEAD, evaluations.get());
+    }
+    @Test void buildingLayerWinsOverDirectionWithBoundedOldTaskProgress(){
+        var low=SectionPos.of(0,4,0);var high=SectionPos.of(30,10,0);var other=SectionPos.of(4,2,0);
+        for(var order:com.reality.neoforge.creator.building.BuildingUpdateOrder.values()){
+            var view=new SectionRefreshOrder.View(8,72,8,null,order,s->s.equals(high)?0:1);
+            assertEquals(List.of(high),SectionRefreshOrder.select(List.of(low,other,high),Set.of(),1,view,false));
+            assertEquals(List.of(low,high),SectionRefreshOrder.select(List.of(low,other,high),Set.of(),2,view,false));
+            assertFalse(SectionRefreshOrder.select(List.of(low,other,high),Set.of(high),1,view,false).contains(high),"unready high layer cannot block ready work");
+        }
+    }
+    @Test void buildingDirectionsApplyWithinSameLayer(){
+        var near=SectionPos.of(0,4,0);var high=SectionPos.of(0,10,0);var far=SectionPos.of(30,2,0);
+        var expected=List.of(near,far,high,far);int i=0;
+        for(var order:com.reality.neoforge.creator.building.BuildingUpdateOrder.values()){
+            var view=new SectionRefreshOrder.View(8,72,8,null,order,s->0);
+            assertEquals(List.of(expected.get(i++)),SectionRefreshOrder.select(List.of(far,near,high),Set.of(),1,view,false));
+        }
+    }
     @Test void fartherVisibleSectionBeatsNearerOffscreenOneExceptFairnessSlot() {
         var oldest = SectionPos.of(200, 4, 0);
         var near = SectionPos.of(1, 4, 0);

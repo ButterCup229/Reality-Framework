@@ -18,11 +18,11 @@ public record CanvasPlayerBehavior(UUID id, String name, boolean enabled, List<N
         MOVE("move"), JUMP("jump"), USE_ITEM("use_item"), PLACE_BLOCK("place_block"),
         EAT_ITEM("eat_item"), DRINK_ITEM("drink_item"), DROP_ITEM("drop_item"),
         INTERACT_BLOCK("interact_block"), INTERACT_ENTITY("interact_entity"), ATTACK_ENTITY("attack_entity"),
-        SPRINT("sprint"), SNEAK("sneak");
+        SPRINT("sprint"), SNEAK("sneak"), DEATH("death");
         private final String wire;
         Action(String wire) { this.wire = wire; }
         public String wire() { return wire; }
-        public boolean hasTarget() { return this!=MOVE&&this!=JUMP&&this!=SPRINT&&this!=SNEAK; }
+        public boolean hasTarget() { return this!=MOVE&&this!=JUMP&&this!=SPRINT&&this!=SNEAK&&this!=DEATH; }
         public boolean entityTarget() { return this==HURT_PLAYER||this==ENTITY_COLLISION||this==INTERACT_ENTITY||this==ATTACK_ENTITY; }
         public static Action parse(String value) {
             return Arrays.stream(values()).filter(a -> a.wire.equals(value)).findFirst()

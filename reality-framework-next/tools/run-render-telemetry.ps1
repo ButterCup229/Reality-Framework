@@ -2,7 +2,6 @@ param(
     [ValidateSet('Dense','Sparse','Both','Mixed','SensorsOnly')][string]$Profile='Both',
     [ValidateRange(1,6)][int]$MixedRepeats=3,
     [ValidateSet('NEAR_FIRST','VISIBLE_FIRST','FIFO')][string]$RefreshOrder='NEAR_FIRST',
-    [ValidateRange(1,64)][int]$BackgroundSections=16,
     [switch]$ReuseSamplerLocations,
     [switch]$VerifySamplerLocations,
     [switch]$NativeRenderMetrics=$true,
@@ -44,7 +43,7 @@ $taskHead=& git -C $taskRoot rev-parse --verify HEAD 2>$null
 if($LASTEXITCODE -ne 0){$taskHead='unborn repository: use source-sha256.csv'}
 $taskMetadata=[ordered]@{
     created_utc=[DateTime]::UtcNow.ToString('o');profile=$Profile;sample_ms=$SampleMilliseconds;detailed=[bool]$Detailed
-    refresh_order=$RefreshOrder;background_sections=$BackgroundSections;mixed_repeats=$MixedRepeats
+    refresh_order=$RefreshOrder;background_budget='shared-with-trial-budget';mixed_repeats=$MixedRepeats
     reuse_sampler_locations=[bool]$ReuseSamplerLocations;verify_sampler_locations=[bool]$VerifySamplerLocations
     native_render_metrics=[bool]$NativeRenderMetrics
     pipeline_metrics=[bool]$PipelineMetrics;no_telemetry=[bool]$NoTelemetry
@@ -111,7 +110,7 @@ foreach($taskProfile in $taskProfiles){
         } else {
             $taskArguments=@(':versions:neoforge-1.21.1:runBuildingRefreshPressure',
                 '-PbuildingRefreshPressure','-PrefreshComplexModels','-PrefreshUncapped',
-                "-PrefreshOrder=$RefreshOrder","-PrefreshBackgroundSections=$BackgroundSections",'--offline','--console=plain')
+                "-PrefreshOrder=$RefreshOrder",'--offline','--console=plain')
             if(-not $NoTelemetry){$taskArguments+="-PrenderTelemetryDir=$taskRun"}
             if($taskProfile -eq 'Sparse'){$taskArguments+='-PrefreshSparse'}
             if($taskProfile -eq 'Mixed'){$taskArguments+='-PrefreshMixedView';$taskArguments+="-PrefreshMixedRepeats=$MixedRepeats"}

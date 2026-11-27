@@ -6,6 +6,100 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BuildingPendingSetTest {
+    @Test void skyFrontierKeepsNearbyColumnsFirstThenUpperLayersAndExplicitEdits(){
+        var near=net.minecraft.core.SectionPos.of(0,2,0);
+        var farLow=net.minecraft.core.SectionPos.of(7,2,0);
+        var farHigh=net.minecraft.core.SectionPos.of(7,12,0);
+        var fartherHigh=net.minecraft.core.SectionPos.of(9,12,0);
+        var pending=new BuildingPendingSet();
+        for(var s:List.of(farLow,fartherHigh,near,farHigh))pending.addSection(s);
+        pending.prioritize(new BlockPos(8,40,8),BuildingPendingSet.Order.SKY_FRONTIER);
+        assertEquals(List.of(near,farHigh,fartherHigh,farLow),pending.leadingSections(10));
+        var changed=new BuildingPendingSet();changed.add(farLow.origin());
+        pending.prioritizeChanges(changed,near.origin());pending.prioritize(near.origin(),BuildingPendingSet.Order.SKY_FRONTIER);
+        assertEquals(farLow,pending.firstSection());
+        assertEquals(16384,pending.size());
+    }
+    @Test void columnOrderingGroupsTopDownAndKeepsExplicitEditsAhead(){
+        var nearLow=net.minecraft.core.SectionPos.of(-1,1,-1);
+        var nearHigh=net.minecraft.core.SectionPos.of(-1,14,-1);
+        var farLow=net.minecraft.core.SectionPos.of(8,1,2);
+        var farHigh=net.minecraft.core.SectionPos.of(8,14,2);
+        var pending=new BuildingPendingSet();
+        for(var s:List.of(farLow,nearLow,farHigh,nearHigh))pending.addSection(s);
+        var otherViewer=new BuildingPendingSet();otherViewer.addAll(pending);
+        pending.prioritize(new BlockPos(-8,24,-8),true);
+        assertEquals(List.of(nearHigh,nearLow,farHigh,farLow),pending.leadingSections(10));
+        var edit=new BuildingPendingSet();edit.add(farLow.origin());
+        pending.prioritizeChanges(edit,nearLow.origin());pending.prioritize(nearLow.origin(),true);
+        assertEquals(farLow,pending.firstSection());
+        assertEquals(4*4096,pending.size());assertEquals(4*4096,otherViewer.size());
+        assertEquals(farLow,otherViewer.firstSection(),"sort never rearranges another viewer");
+        pending.removeChunk(8,2);pending.prioritize(nearLow.origin(),false);
+        assertEquals(nearLow,pending.firstSection(),"ordinary order remains nearest in 3D");
+    }
+    @Test void explicitPastePrecedesNearbyBackgroundAndKeepsPriorityWhileMoving(){
+        var near=net.minecraft.core.SectionPos.of(0,4,0);
+        var far=net.minecraft.core.SectionPos.of(24,4,0);
+        var background=new BuildingPendingSet();
+        background.addSection(near);
+        background.addSection(far);
+        var editor=new BuildingPendingSet();editor.addAll(background);
+        var otherViewer=new BuildingPendingSet();otherViewer.addAll(background);
+        var paste=new BuildingPendingSet();paste.add(far.origin());
+
+        editor.prioritizeChanges(paste,near.origin());
+        assertEquals(far,editor.firstSection());
+        editor.pollFirst();
+        editor.addSection(net.minecraft.core.SectionPos.of(1,4,0));
+        editor.prioritize(near.origin());
+        assertEquals(far,editor.firstSection());
+        otherViewer.prioritize(near.origin());
+        assertEquals(near,otherViewer.firstSection());
+        assertEquals(8192,background.size());
+        assertEquals(1,paste.size());
+
+        editor.removeSection(far);
+        editor.addSection(far);
+        editor.prioritize(near.origin());
+        assertEquals(near,editor.firstSection());
+        editor.prioritizeChanges(paste,near.origin());
+        editor.removeChunk(far.x(),far.z());
+        editor.addSection(far);
+        editor.prioritize(near.origin());
+        assertEquals(near,editor.firstSection());
+        editor.prioritizeChanges(paste,near.origin());
+        editor.clear();
+        editor.addAll(background);
+        editor.prioritize(near.origin());
+        assertEquals(near,editor.firstSection());
+    }
+
+    @Test void consumingAllPreferredCellsReleasesPreferenceBeforeLaterUpdates(){
+        var near=new BlockPos(0,64,0);var far=new BlockPos(384,64,0);
+        var changes=new BuildingPendingSet();changes.add(far);
+        var pending=new BuildingPendingSet();pending.add(near);pending.add(far);
+        pending.prioritizeChanges(changes,near);
+        assertEquals(far,pending.pollFirst());
+        pending.add(far);pending.prioritize(near);
+        assertEquals(near,pending.pollFirst());
+        assertEquals(far,pending.pollFirst());
+        assertTrue(pending.isEmpty());
+    }
+
+    @Test void sectionMaskMergeOwnsInputAndPreservesSharedCopies(){
+        var section=net.minecraft.core.SectionPos.of(-2,4,-3);
+        var bits=new BitSet(4096);bits.set(1);bits.set(17);bits.set(4095);
+        var pending=new BuildingPendingSet();pending.addSectionMask(section,bits);bits.clear();
+        assertEquals(3,pending.size());assertTrue(pending.contains(section.relativeToBlockPos((short)17)));
+        var other=new BuildingPendingSet();other.addAll(pending);
+        bits.set(18);pending.addSectionMask(section,bits);bits.clear();
+        assertEquals(4,pending.size());assertEquals(3,other.size());
+        assertFalse(other.contains(section.relativeToBlockPos((short)18)));
+        bits.set(4096);assertThrows(IllegalArgumentException.class,()->pending.addSectionMask(section,bits));
+        assertEquals(4,pending.size());pending.removeChunk(-2,-3);assertTrue(pending.isEmpty());assertEquals(3,other.size());
+    }
+
     @Test void pollAndWatchedMergeDoNotCopyOrDrainOtherViewers(){
         var source=new BuildingPendingSet();for(int x=0;x<2000;x++)source.addSection(net.minecraft.core.SectionPos.of(x,0,0));
         var viewer=new BuildingPendingSet();viewer.addChunks(source,Set.of(net.minecraft.world.level.ChunkPos.asLong(5,0)));

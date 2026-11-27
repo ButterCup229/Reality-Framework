@@ -23,7 +23,7 @@ public record ExternalRule(UUID id,String name,boolean enabled,String event,int 
     public boolean matchesPlayer(UUID player,String username){return PlayerIdentity.matches(playerId,player,username);}
     public ExternalRule(UUID id,String name,boolean enabled,String event,int ticks,String dimension,String scope,ItemBlueprint program,CanvasTriggerMounts mounts,CanvasEventCombination combination,long generation,CanvasChangeWatch changeWatch,CanvasTimeBudgetBinding budget){this(id,name,enabled,event,ticks,dimension,scope,program,mounts,combination,generation,changeWatch,budget,null);}
     public static final Set<String> JAVASCRIPT_EVENTS=Set.of("eat","attack","hurt","pickup","break","place","use","use_air","sneak_use","attack_air","key_press","key_release","jump","sneak_start","sneak_end","sprint_start","sprint_end","sneak_attack_air","drop","interact","equip","unequip","join","enter","leave");
-    public static final Set<String> PLAYER_EVENTS=Set.of("eat","attack","hurt","pickup","break","place","use","use_air","sneak_use","attack_air","key_press","key_release","jump","sneak_start","sneak_end","sprint_start","sprint_end","sneak_attack_air","drop","interact","equip","unequip","join","enter","leave","leave_server","die","equipment_tick","block_hit","potion_drink","potion_hit","potion_pulse");
+    public static final Set<String> PLAYER_EVENTS=Set.of("eat","attack","hurt","pickup","break","place","use","use_air","sneak_use","attack_air","key_press","key_release","jump","sneak_start","sneak_end","sprint_start","sprint_end","sneak_attack_air","drop","interact","equip","unequip","join","enter","leave","leave_server","die","death_intercepted","equipment_tick","block_hit","potion_drink","potion_hit","potion_pulse");
     public static boolean worldEvent(EventType type){return type==EventType.WORLD_LOAD||type==EventType.WEATHER_CHANGED;}
     public ExternalRule(UUID id,String name,boolean enabled,String event,int ticks,String dimension,String scope,ItemBlueprint program,CanvasTriggerMounts mounts,CanvasEventCombination combination,long generation,CanvasChangeWatch changeWatch){this(id,name,enabled,event,ticks,dimension,scope,program,mounts,combination,generation,changeWatch,null);}
     public ExternalRule(UUID id,String name,boolean enabled,String event,int ticks,String dimension,String scope,ItemBlueprint program,CanvasTriggerMounts mounts,CanvasEventCombination combination,long generation){this(id,name,enabled,event,ticks,dimension,scope,program,mounts,combination,generation,null);}
@@ -34,6 +34,7 @@ public record ExternalRule(UUID id,String name,boolean enabled,String event,int 
         if(playerObjects!=null&&"world".equals(scope))throw new IllegalArgumentException("玩家属性需要按玩家执行");
         if(!playerId.isEmpty()&&"world".equals(scope))throw new IllegalArgumentException("指定玩家的规则不能使用无玩家的世界独立执行范围");
         Objects.requireNonNull(id);Objects.requireNonNull(name);Objects.requireNonNull(program);eventType(event);
+        if(!program.areas().isEmpty())throw new IllegalArgumentException("物品影响范围需要实际物品来源");
         if(name.isBlank()||name.length()>128||ticks<1||generation<0||dimension==null||!Set.of("event","all","world").contains(scope))throw new IllegalArgumentException("规则配置无效");
         if(flow!=null){
             if(mounts!=null||combination!=null||changeWatch!=null||budget!=null||!dimension.equals("*")||!event.equals("tick")||!program.events().isEmpty())
@@ -162,7 +163,7 @@ public record ExternalRule(UUID id,String name,boolean enabled,String event,int 
         case "pickup"->EventType.ON_PICKUP;case "break"->EventType.ON_BREAK_COMPLETE;case "place"->EventType.ON_PLACE_COMPLETE;
         case "key_press"->EventType.ON_KEY_PRESS;case "key_release"->EventType.ON_KEY_RELEASE;case "jump"->EventType.ON_JUMP;case "sneak_start"->EventType.ON_SNEAK_START;case "sneak_end"->EventType.ON_SNEAK_END;case "sprint_start"->EventType.ON_SPRINT_START;case "sprint_end"->EventType.ON_SPRINT_END;case "use"->EventType.ON_USE_COMPLETE;case "use_air"->EventType.ON_USE_AIR;case "sneak_use"->EventType.ON_SNEAK_USE;case "attack_air"->EventType.ON_ATTACK_AIR;case "sneak_attack_air"->EventType.ON_SNEAK_ATTACK_AIR;case "drop"->EventType.ON_DROP;
         case "interact"->EventType.ON_INTERACT;case "equip"->EventType.ON_EQUIP;case "unequip"->EventType.ON_UNEQUIP;
-        case "die"->EventType.ON_DEATH;case "equipment_tick"->EventType.ON_EQUIPMENT_TICK;case "block_hit"->EventType.ON_BLOCK;
+        case "death_intercepted"->EventType.PLAYER_DEATH_INTERCEPTED;case "die"->EventType.ON_DEATH;case "equipment_tick"->EventType.ON_EQUIPMENT_TICK;case "block_hit"->EventType.ON_BLOCK;
         case "potion_drink"->EventType.ON_POTION_DRINK;case "potion_hit"->EventType.ON_POTION_HIT;case "potion_pulse"->EventType.ON_POTION_PULSE;
         case "world_load"->EventType.WORLD_LOAD;case "weather_change"->EventType.WEATHER_CHANGED;
         case "change"->EventType.VARIABLE_CHANGED;case "tick","sustain"->EventType.INTERVAL;case "day"->EventType.DAY_CHANGED;case "join"->EventType.PLAYER_JOIN;case "leave_server"->EventType.PLAYER_LEAVE;
@@ -174,7 +175,7 @@ public record ExternalRule(UUID id,String name,boolean enabled,String event,int 
         case ON_EAT_COMPLETE->"eat";case ON_DAMAGE->"attack";case ON_DAMAGED->"hurt";case ON_PICKUP->"pickup";
         case ON_BREAK_COMPLETE->"break";case ON_PLACE_COMPLETE->"place";case ON_KEY_PRESS->"key_press";case ON_KEY_RELEASE->"key_release";case ON_JUMP->"jump";case ON_SNEAK_START->"sneak_start";case ON_SNEAK_END->"sneak_end";case ON_SPRINT_START->"sprint_start";case ON_SPRINT_END->"sprint_end";case ON_USE_COMPLETE->"use";case ON_USE_AIR->"use_air";case ON_SNEAK_USE->"sneak_use";case ON_ATTACK_AIR->"attack_air";case ON_SNEAK_ATTACK_AIR->"sneak_attack_air";
         case ON_DROP->"drop";case ON_INTERACT->"interact";case ON_EQUIP->"equip";case ON_UNEQUIP->"unequip";
-        case ON_DEATH->"die";case ON_EQUIPMENT_TICK->"equipment_tick";case ON_BLOCK->"block_hit";
+        case PLAYER_DEATH_INTERCEPTED->"death_intercepted";case ON_DEATH->"die";case ON_EQUIPMENT_TICK->"equipment_tick";case ON_BLOCK->"block_hit";
         case ON_POTION_DRINK->"potion_drink";case ON_POTION_HIT->"potion_hit";case ON_POTION_PULSE->"potion_pulse";
         case WORLD_LOAD->"world_load";case WEATHER_CHANGED->"weather_change";
         case VARIABLE_CHANGED->"change";case INTERVAL->"tick";case CONDITION_SUSTAINED->"sustain";case DAY_CHANGED->"day";case PLAYER_JOIN->"join";case PLAYER_LEAVE->"leave_server";

@@ -41,6 +41,10 @@ public final class ExternalVisualAssetBindings {
                     if (node != null) throw new IllegalArgumentException("素材所属卡片身份重复"); node = candidate;
                 }
             }
+            if(node!=null&&text(node,"type","").equals("effect")&&text(node,"effect","").equals("appearance")&&ExternalPlayerSkinAssets.custom(node)){
+                if(!reference.property().equals("textureAsset")||!reference.assetId().equals(text(node,"textureAsset",""))||!bindings.get(reference).category().equals(VisualAssetReference.PLAYER_SKIN))throw new IllegalArgumentException("玩家事件皮肤绑定与原卡片不一致");
+                continue;
+            }
             if (node == null || !text(node, "type", "").equals("object"))
                 throw new IllegalArgumentException("素材所属对象卡不存在");
             String category=VisualAssetReference.categoryFor(text(node,"kind",""),ExternalAppearanceModules.modelProperty(reference.property()));

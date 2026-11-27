@@ -65,8 +65,15 @@ final class BuildingNativeBackings extends SavedData {
     private static BlockState actual(ServerLevel level,BlockPos pos){var chunk=level.getChunkSource().getChunk(pos.getX()>>4,pos.getZ()>>4,false);return chunk==null?null:chunk.getBlockState(pos);}
     /** Validate a whole batch before changing ownership or native blocks. */
     void validate(ServerLevel level,Map<BlockPos,BlockState> wanted){
+        validateTypes(wanted);
         for(var pair:wanted.entrySet()){
             var real=actual(level,pair.getKey());if(real==null)throw new IllegalStateException("功能方块区块未加载："+pair.getKey().toShortString());
+        }
+    }
+    /** Stored ownership/data conflicts can be checked even while a chunk is absent.
+     * Actual installation continues to require the strict loaded-chunk validation. */
+    void validateTypes(Map<BlockPos,BlockState> wanted){
+        for(var pair:wanted.entrySet()){
             var e=entries.get(pair.getKey());if(e!=null&&(!e.owners.isEmpty()||e.data!=null)&&e.block.getBlock()!=pair.getValue().getBlock())throw new IllegalStateException("同坐标已有另一种共享功能方块数据，请先处理原始功能类型："+pair.getKey().toShortString());
         }
     }

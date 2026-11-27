@@ -10,6 +10,19 @@ import java.util.UUID;
 
 public record BuildingCacheRequest(int action,UUID session,long sequence,String hash,String owner) implements CustomPacketPayload {
     public static final int READY=0,NEED=1,HAVE=2,CLEAN=3,START_CLEAN=4,FALLBACK=5;
+    /** Optional READY capability; later READY sequences cumulatively acknowledge completed USEs.
+     * Old servers already acknowledge/ignore repeated READY, so the binary envelope remains compatible. */
+    public static final String BULK_WINDOW="bulk-window-v1";
+    /** Advertised only in the initial READY owner field, ignored by older servers. */
+    public static final String PREPARED_SOURCE="owned-air-v1";
+    /** Echoed only by peers that can buffer the next transfer while placing the current one. */
+    public static final String PIPELINED_SOURCE="owned-air-pipeline-v2";
+    public static final int STRUCTURE_WINDOW=512, AIR_WINDOW=1536;
+    public static boolean canAdmitNextWindow(int ordinaryPending,int airPending){
+        return ordinaryPending<=STRUCTURE_WINDOW && airPending<=AIR_WINDOW;
+    }
+    /** Existing v1 receiver bound; senders must reserve room for manifests and repairs. */
+    public static final int MAX_PENDING_USES=256;
     public static final Type<BuildingCacheRequest> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath("reality","building_cache_request"));
     public BuildingCacheRequest{if(action<0||action>5||hash.length()>64||owner.length()>8192)throw new IllegalArgumentException("Invalid cache request");}
     @Override public Type<? extends CustomPacketPayload> type(){return TYPE;}

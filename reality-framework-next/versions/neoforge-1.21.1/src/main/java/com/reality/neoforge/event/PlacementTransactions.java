@@ -55,6 +55,7 @@ public final class PlacementTransactions {
             if(event.isCanceled()||!level.getBlockState(pos).equals(event.getPlacedBlock()))continue;
             var authored=frame.blueprint;
             if(authored!=null&&(authored.block().isRemoved()||level.getBlockEntity(pos)!=authored.block()))continue;
+            if(authored==null)com.reality.neoforge.peek.NativePeekWindows.placed(player,pos,event.getPlacedBlock(),frame.before);
             if(authored!=null){
                 level.gameEvent(player,net.minecraft.world.level.gameevent.GameEvent.BLOCK_PLACE,pos);
                 level.playSound(null,pos,net.minecraft.sounds.SoundEvents.STONE_PLACE,net.minecraft.sounds.SoundSource.BLOCKS,1,1);

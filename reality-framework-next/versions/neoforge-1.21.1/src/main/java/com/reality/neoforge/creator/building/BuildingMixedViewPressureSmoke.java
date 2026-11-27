@@ -45,14 +45,14 @@ public final class BuildingMixedViewPressureSmoke {
     private static final boolean ENABLED=Boolean.getBoolean("reality.buildingRefreshPressure")
             && Boolean.getBoolean("reality.refreshMixedView");
     private static final int HALF=256, TOTAL=512, WARMUPS=4;
-    private record Mode(String name, ClientRenderConfig.RefreshOrder order,int budget,int background) {}
+    private record Mode(String name, ClientRenderConfig.RefreshOrder order,int budget) {}
     private record Trial(Mode mode,String scenario,boolean warmup) {}
     private record Frame(String phase,double ms) {}
     private static final List<Mode> MODES=List.of(
-            new Mode("NEAR16",ClientRenderConfig.RefreshOrder.NEAR_FIRST,16,16),
-            new Mode("VISIBLE16",ClientRenderConfig.RefreshOrder.VISIBLE_FIRST,16,16),
-            new Mode("VISIBLE4",ClientRenderConfig.RefreshOrder.VISIBLE_FIRST,16,4),
-            new Mode("LOW4",ClientRenderConfig.RefreshOrder.NEAR_FIRST,4,4));
+            new Mode("NEAR16",ClientRenderConfig.RefreshOrder.NEAR_FIRST,16),
+            new Mode("VISIBLE16",ClientRenderConfig.RefreshOrder.VISIBLE_FIRST,16),
+            new Mode("VISIBLE_UNLIMITED",ClientRenderConfig.RefreshOrder.VISIBLE_FIRST,0),
+            new Mode("LOW4",ClientRenderConfig.RefreshOrder.NEAR_FIRST,4));
     private static final List<SectionPos> positions=new ArrayList<>(); // [front 256, back 256]
     private static final List<SectionRenderDispatcher.RenderSection> sections=new ArrayList<>();
     private static final List<SectionRenderDispatcher.CompiledSection> before=new ArrayList<>();
@@ -70,9 +70,9 @@ public final class BuildingMixedViewPressureSmoke {
     private static String phase="SETTLE",lastFramePhase="SETTLE";
     private static BlockState expected=material(false);
     private static Field viewArea,visibleSections;
-    private static ModConfigSpec.IntValue budgetConfig,backgroundConfig;
+    private static ModConfigSpec.IntValue budgetConfig;
     private static ModConfigSpec.EnumValue<ClientRenderConfig.RefreshOrder> orderConfig;
-    private static int savedBudget,savedBackground;
+    private static int savedBudget;
     private static ClientRenderConfig.RefreshOrder savedOrder;
     private static Path output;
     private static BlockVisualRefreshService.DispatchDiagnostics dispatchBefore;
@@ -149,7 +149,6 @@ public final class BuildingMixedViewPressureSmoke {
         viewArea=LevelRenderer.class.getDeclaredField("viewArea");viewArea.setAccessible(true);
         visibleSections=LevelRenderer.class.getDeclaredField("visibleSections");visibleSections.setAccessible(true);
         var field=ClientRenderConfig.class.getDeclaredField("SECTIONS");field.setAccessible(true);budgetConfig=(ModConfigSpec.IntValue)field.get(null);savedBudget=budgetConfig.get();
-        field=ClientRenderConfig.class.getDeclaredField("BACKGROUND_SECTIONS");field.setAccessible(true);backgroundConfig=(ModConfigSpec.IntValue)field.get(null);savedBackground=backgroundConfig.get();
         field=ClientRenderConfig.class.getDeclaredField("ORDER");field.setAccessible(true);orderConfig=(ModConfigSpec.EnumValue<ClientRenderConfig.RefreshOrder>)field.get(null);savedOrder=orderConfig.get();
         for(int side=0;side<2;side++)for(int x=60;x<68;x++)for(int y=8;y<16;y++)for(int z=0;z<4;z++)
             positions.add(SectionPos.of(x,y,side==0?70+z:61-z));
@@ -184,7 +183,7 @@ public final class BuildingMixedViewPressureSmoke {
         if(refresh.getQueueSize()!=0)throw new AssertionError("Unrelated pending refresh");
         if(idle.isEmpty())throw new AssertionError("Missing paired baseline");
         before.clear();for(var s:sections){if(s.isDirty())throw new AssertionError("Dirty before trial");before.add(s.getCompiled());}
-        budgetConfig.set(t.mode.budget);backgroundConfig.set(t.mode.background);orderConfig.set(t.mode.order);
+        budgetConfig.set(t.mode.budget);orderConfig.set(t.mode.order);
         RenderPressureTelemetry.phase("APPLY",trial,t.mode.budget);
         expected=material(trial%2==0);palettes(mc,false);
         frames.clear();lastFrame=firstFront=lastFront=queueDone=turnAt=backReady=returnAt=returnReady=done=scanNanos=scanMax=scans=0;
@@ -249,7 +248,7 @@ public final class BuildingMixedViewPressureSmoke {
     private static void report()throws Exception{
         var t=trials.get(trial);var d=refresh.dispatchDiagnostics();var row=new LinkedHashMap<String,Object>();
         row.put("trial",trial);row.put("mode",t.mode.name);row.put("scenario",t.scenario);row.put("warmup",t.warmup);
-        row.put("budget",t.mode.budget);row.put("background",t.mode.background);row.put("targets",TOTAL);row.put("front_visible",HALF);
+        row.put("budget",t.mode.budget);row.put("background",t.mode.budget);row.put("targets",TOTAL);row.put("front_visible",HALF);
         row.put("first_front_ms",fromStart(firstFront));row.put("front_ready_ms",fromStart(lastFront));row.put("queue_drained_ms",fromStart(queueDone));
         row.put("turn_ms",fromStart(turnAt));row.put("back_ready_after_turn_ms",(backReady-turnAt)/1e6);
         row.put("back_ready_before_turn",behindReadyAtTurn);row.put("return_ready_ms",(returnReady-returnAt)/1e6);row.put("all_ready_ms",(done-start)/1e6);
@@ -291,6 +290,6 @@ public final class BuildingMixedViewPressureSmoke {
     }
     private static BlockState material(boolean alternate){return (alternate?Blocks.OAK_STAIRS:Blocks.SPRUCE_STAIRS).defaultBlockState().setValue(StairBlock.SHAPE,StairsShape.INNER_LEFT);}
     private static SectionRenderDispatcher dispatcher(Minecraft mc){return ((TerrainRenderAccess)mc.levelRenderer).reality$dispatcher();}
-    private static void restore(){if(budgetConfig!=null)budgetConfig.set(savedBudget);if(backgroundConfig!=null)backgroundConfig.set(savedBackground);if(orderConfig!=null)orderConfig.set(savedOrder);}
+    private static void restore(){if(budgetConfig!=null)budgetConfig.set(savedBudget);if(orderConfig!=null)orderConfig.set(savedOrder);}
     private static void fail(Minecraft mc,Throwable error){finished=true;restore();RealityMod.LOGGER.error("MIXED_PRESSURE_FAIL",error);RenderPressureTelemetry.close(false);mc.stop();}
 }

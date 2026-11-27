@@ -29,8 +29,11 @@ public final class ExternalEditorDraftStore {
             } catch (RuntimeException e) { throw new IOException("编辑器草稿损坏，禁止覆盖原件", e); }
         }
     }
+    // JSON 是可变对象，读者必须拿防御副本，不能绕过 revision 直接改掉服务端当前草稿。
     public Snapshot snapshot() { return new Snapshot(1, current.revision, current.state == null ? null : current.state.deepCopy()); }
     public long revision() { return current.revision; }
+    // revision 是预期旧版本，冲突先拒绝；保存仅更新草稿，不编译或启用游戏规则。
+    // 在调用方串行调度下先落盘再换内存；此方法本身不是跨线程的 CAS。
     public Snapshot save(long revision, JsonObject state) throws IOException {
         if (revision != current.revision) throw new IllegalStateException("其他编辑页面已保存新版本。请先导出当前修改，再刷新页面，避免覆盖。");
         validate(state);

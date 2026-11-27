@@ -6,7 +6,7 @@ import com.reality.core.creator.script.CanvasJavaScript;
 import com.reality.core.creator.trigger.CanvasEventProgram;
 import com.reality.core.creator.trigger.CanvasRegion;
 
-import com.google.gson.*;
+import com.google.gson.JsonObject;
 import com.reality.common.creator.effect.CanvasEffectEngine;
 import com.reality.common.creator.effect.CanvasEffectBatch;
 import com.reality.common.creator.effect.NativeStatusTarget;
@@ -23,9 +23,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.item.ItemStack;
-import java.io.*;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.*;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
@@ -34,66 +33,30 @@ import java.util.function.BooleanSupplier;
 
 /** Server-private, asynchronous JS proposals. Only the owning server thread commits game effects. */
 public final class ExternalJavaScriptRuntime {
-    private static final String RESOURCE="/META-INF/reality/javascript/";
     private static final int MAX_BATCHES=32,MAX_SCRIPTS=16,MAX_EFFECTS=2048;
     private static final int MAX_SUBJECTS=64,MAX_BATCH_SCRIPTS=256;
     private static final UUID WORLD_ACTOR=new UUID(0,0);
     private static final Duration RUN_LIMIT=Duration.ofMillis(500),CHECK_LIMIT=Duration.ofSeconds(2);
     private static final CanvasEffectEngine ENGINE=new CanvasEffectEngine();
-    private static volatile Session current;
+    private static volatile JavaScriptWorldSession current;
     private ExternalJavaScriptRuntime(){}
 
-    private static final class Session {
-        final MinecraftServer server;final Path directory;final UUID id=UUID.randomUUID();
-        final ConcurrentMap<UUID,CompletableFuture<Void>> pending=new ConcurrentHashMap<>();
-        final ConcurrentMap<UUID,UUID> clockPending=new ConcurrentHashMap<>();
-        final Map<UUID,ClockStamp> lastClock=new HashMap<>();
-        final JavaScriptCausality causality=new JavaScriptCausality();
-        final AtomicLong submitted=new AtomicLong(),committed=new AtomicLong(),rejected=new AtomicLong(),validations=new AtomicLong(),warnings=new AtomicLong();
-        final AtomicLong skippedBusy=new AtomicLong();
-        volatile boolean closed;volatile String phase="lazy",lastError="";volatile ProcessJavaScriptService service;
-        CompletableFuture<ProcessJavaScriptService> initialization;
-        Session(MinecraftServer server,Path data){this.server=Objects.requireNonNull(server);directory=data.toAbsolutePath().normalize().resolve("javascript-runtime");}
-        synchronized CompletableFuture<ProcessJavaScriptService> service(){
-            if(closed)return CompletableFuture.failedFuture(new IllegalStateException("JavaScript 会话已关闭"));
-            if(initialization!=null)return initialization;
-            phase="loading";var executor=Executors.newSingleThreadExecutor(r->{var t=new Thread(r,"reality-js-install");t.setDaemon(true);return t;});
-            initialization=CompletableFuture.supplyAsync(()->{
-                try{
-                    if(!System.getProperty("os.name","").startsWith("Windows"))throw new IOException("当前只提供 Windows x64 受限 JavaScript 服务；不会降级到无限额执行");
-                    String hash;
-                    try(var resource=ExternalJavaScriptRuntime.class.getResourceAsStream(RESOURCE+"runtime-manifest.sha256")){
-                        if(resource==null)throw new IOException("发行包缺少 JavaScript 可信清单");byte[] bytes=resource.readNBytes(129);if(bytes.length>128)throw new IOException("INVALID_TRUSTED_MANIFEST_HASH");hash=new String(bytes,StandardCharsets.US_ASCII).strip();
-                    }
-                    WorkerDistribution distribution;
-                    try(var resource=ExternalJavaScriptRuntime.class.getResourceAsStream(RESOURCE+"runtime.zip")){
-                        if(resource==null)throw new IOException("发行包缺少独立 JavaScript Worker");distribution=WorkerBundleInstaller.install(directory,resource,hash);
-                    }
-                    var ready=new ProcessJavaScriptService(distribution,ProcessJavaScriptService.Options.defaults(directory.resolve("scratch").resolve(id.toString())));
-                    synchronized(this){if(closed){ready.close();throw new IllegalStateException("JavaScript 会话已关闭");}service=ready;phase="ready";}
-                    return ready;
-                }catch(Exception failure){phase="unavailable";lastError=message(failure);throw new CompletionException(failure);}
-            },executor);
-            executor.shutdown();return initialization;
-        }
-    }
-    private record ClockStamp(long generation,long tick){}
     /** Cheap even for worlds with no script cards: extraction, threads, and JVM start are all lazy. */
-    public static void start(MinecraftServer server,Path data){stop();var session=new Session(server,data);current=session;NativeEffectOrigins.start(server,data,session.causality);}
+    public static void start(MinecraftServer server,Path data){stop();var session=new JavaScriptWorldSession(server,data);current=session;NativeEffectOrigins.start(server,data,session.causality);}
     public static void stop(){
-        Session old=current;current=null;NativeEffectOrigins.stop();if(old==null)return;
-        synchronized(old){old.closed=true;old.phase="closed";}
-        for(var entry:List.copyOf(old.pending.entrySet()))finish(old,entry.getKey(),entry.getValue(),new IllegalStateException("世界已关闭；未完成的代码批次不会重放"),false);
-        var service=old.service;if(service!=null)try{service.close();}catch(RuntimeException error){RealityMod.LOGGER.warn("JavaScript helper cleanup failed: {}",message(error));}
+        var old = current;
+        current = null;
+        NativeEffectOrigins.stop();
+        if (old != null) old.close();
     }
-    private static Session require(MinecraftServer server){var active=current;if(active==null||active.closed||active.server!=server)throw new IllegalStateException("JavaScript 世界会话未就绪");return active;}
-    private static void serverThread(Session session){if(!session.server.isSameThread())throw new IllegalStateException("JavaScript 快照和提交必须在服务器线程");}
-    private static UUID track(Session session,CompletableFuture<Void> future){
+    private static JavaScriptWorldSession require(MinecraftServer server){var active=current;if(active==null||active.closed||active.server!=server)throw new IllegalStateException("JavaScript 世界会话未就绪");return active;}
+    private static void serverThread(JavaScriptWorldSession session){if(!session.server.isSameThread())throw new IllegalStateException("JavaScript 快照和提交必须在服务器线程");}
+    private static UUID track(JavaScriptWorldSession session,CompletableFuture<Void> future){
         synchronized(session){if(session.closed||current!=session)throw new IllegalStateException("JavaScript 会话已关闭");if(session.pending.size()>=MAX_BATCHES)throw new RejectedExecutionException("JavaScript 待处理批次已满；本次未执行");var id=UUID.randomUUID();session.pending.put(id,future);return id;}
     }
     /** Real server-side parse only, including when a draft claims its browser check passed. */
     public static CompletableFuture<Void> validate(List<CanvasJavaScript> scripts){
-        Session session=current;
+        JavaScriptWorldSession session=current;
         try{
             Objects.requireNonNull(session,"JavaScript 世界会话未就绪");serverThread(session);scripts=List.copyOf(scripts);
             if(scripts.size()>MAX_SCRIPTS)throw new IllegalArgumentException("同一规则最多 16 张代码卡");
@@ -103,8 +66,8 @@ public final class ExternalJavaScriptRuntime {
             var result=new CompletableFuture<Void>();UUID token=track(session,result);
             CompletableFuture<Void> chain=CompletableFuture.completedFuture(null);
             for(var program:programs)chain=chain.thenCompose(nothing->session.service().thenCompose(service->service.check(program,CHECK_LIMIT)).thenAccept(ExternalJavaScriptRuntime::requireSuccess));
-            chain.whenComplete((ignored,error)->{if(error==null)session.validations.incrementAndGet();finish(session,token,result,error,false);});return result;
-        }catch(Exception error){if(session!=null)reject(session,error);return CompletableFuture.failedFuture(error);}
+            chain.whenComplete((ignored,error)->{if(error==null)session.validations.incrementAndGet();session.finish(token,result,error,false);});return result;
+        }catch(Exception error){if(session!=null)session.reject(error);return CompletableFuture.failedFuture(error);}
     }
     /** Native callbacks covered by real instance provenance, including their later damage ticks. */
     private static void validateNativeId(String name){
@@ -163,7 +126,7 @@ public final class ExternalJavaScriptRuntime {
      * No progress, credit or ordinary output is committed while proposals are incomplete. */
     public static CompletableFuture<Void> executeGraph(List<GraphOutput> outputs,BooleanSupplier current,
             java.util.function.Consumer<List<List<CanvasEventProgram.Effect>>> settle){
-        Session session=ExternalJavaScriptRuntime.current;
+        JavaScriptWorldSession session=ExternalJavaScriptRuntime.current;
         try{
             if(session==null)throw new IllegalStateException("代码会话未就绪");serverThread(session);outputs=List.copyOf(outputs);
             if(outputs.size()>MAX_SUBJECTS)throw new IllegalArgumentException("同次代码结算最多 64 个输出上下文");
@@ -199,7 +162,9 @@ public final class ExternalJavaScriptRuntime {
                     var future=cache.computeIfAbsent(key,k->accepted.service().thenCompose(service->service.submit(invocation.request(),RUN_LIMIT)));
                     return future.thenAccept(proposal->{requireSuccess(proposal);int index=0;
                         for(var action:proposal.actions()){
-                            var effect=graphEffect(lane.capture(),invocation.call(),action,index++);
+                            var capture = lane.capture();
+                            var effect = ScriptActionEffects.forGraph(invocation.call(), action, index++,
+                                    capture.holders().keySet(), capture.nativeDomains());
                             if(lane.capture().output().program().event()==com.reality.core.event.EventType.CONDITION_SUSTAINED
                                     &&(effect.status()==null&&effect.nativeStatus()==null||effect.status()!=null&&!effect.status().enabled()||effect.nativeStatus()!=null&&!effect.nativeStatus().enabled()))
                                 throw new IllegalArgumentException("持续代码只能续加状态；普通加减与清除请用动作或周期");
@@ -209,18 +174,24 @@ public final class ExternalJavaScriptRuntime {
                 });
             }
             chain.whenComplete((ignored,failure)->{
-                if(failure!=null){cascade.fail();finish(accepted,token,result,failure,false);return;}
-                if(accepted.closed||ExternalJavaScriptRuntime.current!=accepted){cascade.fail();finish(accepted,token,result,new IllegalStateException("世界会话已变化；本次未提交"),false);return;}
+                if(failure!=null){
+                    // Flow failure handlers remove durable waits on the server thread.
+                    // Finish there too so an idle worker cannot race a reload of the old wait.
+                    cascade.fail();
+                    accepted.server.execute(()->accepted.finish(token,result,failure,false));
+                    return;
+                }
+                if(accepted.closed||ExternalJavaScriptRuntime.current!=accepted){cascade.fail();accepted.finish(token,result,new IllegalStateException("世界会话已变化；本次未提交"),false);return;}
                 try{accepted.server.execute(accepted.causality.wrap(cascade,()->{
                     try{
                         serverThread(accepted);cascade.requireValid();
                         if(result.isDone()||accepted.closed||ExternalJavaScriptRuntime.current!=accepted||!current.getAsBoolean())throw new IllegalStateException("代码已取消、停用或重发；本次未提交");
                         for(var lane:work)validateGraph(lane.capture());
-                        settle.accept(work.stream().map(w->List.copyOf(w.effects())).toList());finish(accepted,token,result,null,true);
-                    }catch(Exception error){cascade.fail();finish(accepted,token,result,error,false);}
-                }));}catch(RuntimeException error){cascade.fail();finish(accepted,token,result,error,false);}
+                        settle.accept(work.stream().map(w->List.copyOf(w.effects())).toList());accepted.finish(token,result,null,true);
+                    }catch(Exception error){cascade.fail();accepted.finish(token,result,error,false);}
+                }));}catch(RuntimeException error){cascade.fail();accepted.finish(token,result,error,false);}
             });return result;
-        }catch(Exception error){if(session!=null)reject(session,error);return CompletableFuture.failedFuture(error);}
+        }catch(Exception error){if(session!=null)session.reject(error);return CompletableFuture.failedFuture(error);}
     }
     private static GraphCapture captureGraph(GraphOutput output){
         var registry=RealityMod.getInstance().getPlayerStateManager().getVariableRegistry();
@@ -229,6 +200,10 @@ public final class ExternalJavaScriptRuntime {
             var holder=output.holders().resolve(subject);if(holder==null)throw new IllegalArgumentException("代码缺少实际角色："+subject);
             subject.domain().require(holder.type());holders.putIfAbsent(subject,holder);ids.computeIfAbsent(subject,k->new HashSet<>());if(id!=null)ids.get(subject).add(id);
         };
+        // Turning needs no variable grants, but still belongs to the original actor.
+        var actor = CanvasJavaScript.subject("actor", VariableDomain.PLAYER);
+        if (!output.plan().scripts().isEmpty() && output.holders().resolve(actor) instanceof com.reality.common.creator.effect.PlayerRotationTarget)
+            require.accept(actor, null);
         var reads=new ArrayList<Read>();for(var ref:output.program().references()){
             reads.add(new Read(ref,box(ref.read(output.input()))));if(ref.kind()==StudioDataInput.Kind.VARIABLE&&output.holders().resolve(ref.subject())!=null)require.accept(ref.subject(),VariableId.parse(ref.key()));
         }
@@ -269,30 +244,17 @@ public final class ExternalJavaScriptRuntime {
         for(var read:capture.reads())if(read.reference().kind()!=StudioDataInput.Kind.TIMER&&!Objects.equals(read.value(),box(read.reference().read(fresh))))throw new IllegalStateException("代码条件输入已变化；整次未提交");
         for(var read:capture.regions())if(!Objects.equals(read.inside(),read.region().contains(fresh)))throw new IllegalStateException("代码范围检查结果已变化；整次未提交");
     }
-    private static CanvasEventProgram.Effect graphEffect(GraphCapture capture,CanvasEventProgram.ScriptCall call,JavaScriptAction action,int index){
-        var roleName=action.target().wireName();var access=call.script().permissions(roleName);VariableDomain domain;
-        if(action.operation()==JavaScriptAction.Operation.STATUS){
-            // This conversion runs on the worker completion thread. Never resolve a
-            // live Player/Level/holder here; capture only the domain on the server thread.
-            domain=capture.nativeDomains().get(action.target());if(domain==null)throw new IllegalArgumentException("代码没有实际药水目标");
-        }else{var b=access.variables().get(action.variable());if(b==null)throw new IllegalArgumentException("代码输出没有授权数值映射");domain=b.domain();}
-        var role=CanvasJavaScript.subject(roleName,domain).role();if(role==StudioDataInput.Role.DEFAULT)role=null;
-        String source="javascript:"+call.script().id()+":"+index;
-        if(action.operation()==JavaScriptAction.Operation.STATUS)return new CanvasEventProgram.Effect("status",domain,null,0,call.priority(),null,source,role,null,new CanvasEventProgram.NativeStatus(action.statusId(),action.durationTicks(),(int)action.value(),true));
-        var binding=access.variables().get(action.variable());return new CanvasEventProgram.Effect(action.operation().name().toLowerCase(Locale.ROOT),domain,binding.canonicalId(),action.value(),call.priority(),null,source,role,action.operation()==JavaScriptAction.Operation.BUFF?new CanvasEventProgram.Status(action.statusId(),action.durationTicks(),true):null,null);
-    }
-
     /** The future succeeds only after the whole batch commits, and fails for stale/rejected/failed batches. */
     public static CompletableFuture<Void> execute(ExternalRule rule,ServerPlayer actor,CanvasEventProgram.Evaluation plan,BlueprintContext input,BooleanSupplier stillCurrent){
         return executeBatch(rule,List.of(new Request(actor,plan,input)),stillCurrent);
     }
     /** Skip new clock pulses while this rule's previous batch is in flight. Never queue catch-up. */
     public static CompletableFuture<Void> executeScheduled(ExternalRule rule,List<ServerPlayer> players,BooleanSupplier stillCurrent){
-        Session session=current;UUID lease=UUID.randomUUID();boolean acquired=false;
+        JavaScriptWorldSession session=current;UUID lease=UUID.randomUUID();boolean acquired=false;
         try{
             if(session==null)throw new IllegalStateException("代码会话未就绪");serverThread(session);
             if(!rule.scheduledJavaScript())throw new IllegalArgumentException("此规则不是代码定时入口");
-            long now=session.server.overworld().getGameTime();var stamp=new ClockStamp(rule.generation(),now);
+            long now=session.server.overworld().getGameTime();var stamp=new JavaScriptWorldSession.ClockStamp(rule.generation(),now);
             if(stamp.equals(session.lastClock.get(rule.id())))return CompletableFuture.completedFuture(null);
             session.lastClock.put(rule.id(),stamp);
             if(session.clockPending.putIfAbsent(rule.id(),lease)!=null){session.skippedBusy.incrementAndGet();return CompletableFuture.completedFuture(null);}
@@ -305,7 +267,7 @@ public final class ExternalJavaScriptRuntime {
             }
             var accepted=session;
             return executeBatch(rule,requests,stillCurrent,()->accepted.clockPending.remove(rule.id(),lease));
-        }catch(Exception error){if(session!=null){if(acquired)session.clockPending.remove(rule.id(),lease);reject(session,error);}return CompletableFuture.failedFuture(error);}
+        }catch(Exception error){if(session!=null){if(acquired)session.clockPending.remove(rule.id(),lease);session.reject(error);}return CompletableFuture.failedFuture(error);}
     }
     /** Release clock stamps for deleted/replaced rules; in-flight leases release on their own callbacks. */
     public static void retainRules(Set<UUID> rules){var session=current;if(session==null)return;serverThread(session);session.lastClock.keySet().retainAll(rules);}
@@ -313,7 +275,7 @@ public final class ExternalJavaScriptRuntime {
         return executeBatch(rule,requests,stillCurrent,()->{});
     }
     private static CompletableFuture<Void> executeBatch(ExternalRule rule,List<Request> requests,BooleanSupplier stillCurrent,Runnable retired){
-        Session session=current;
+        JavaScriptWorldSession session=current;
         try{
             if(session==null)throw new IllegalStateException("JavaScript 世界会话未就绪");session=require(session.server);serverThread(session);
             if(!rule.enabled()||rule.combination()!=null||rule.changeWatch()!=null||rule.budget()!=null)throw new IllegalArgumentException("代码批次需要启用的无累计、延迟、储量入口");
@@ -342,14 +304,14 @@ public final class ExternalJavaScriptRuntime {
             for(var subject:work)for(var invocation:subject.capture().scripts())chain=chain.thenCompose(nothing->{
                 if(result.isDone())throw new CancellationException("调用方已取消代码批次");
                 return accepted.service().thenCompose(service->{if(result.isDone())throw new CancellationException("调用方已取消代码批次");return service.submit(invocation.request(),RUN_LIMIT);}).thenAccept(output->{
-                requireSuccess(output);int index=0;for(var action:output.actions()){subject.effects().add(effect(invocation.call(),action,index++));if(effectCount.incrementAndGet()>MAX_EFFECTS)throw new IllegalArgumentException("代码批次输出超过 2048 项");}
+                requireSuccess(output);int index=0;for(var action:output.actions()){subject.effects().add(ScriptActionEffects.forGlobalRule(invocation.call(),action,index++));if(effectCount.incrementAndGet()>MAX_EFFECTS)throw new IllegalArgumentException("代码批次输出超过 2048 项");}
             });});
             chain.whenComplete((ignored,failure)->{
-                if(failure!=null){cascade.fail();finish(accepted,token,result,failure,false);retired.run();return;}
-                if(accepted.closed||current!=accepted){cascade.fail();finish(accepted,token,result,new IllegalStateException("会话已变化；本次未提交"),false);retired.run();return;}
+                if(failure!=null){cascade.fail();accepted.finish(token,result,failure,false);retired.run();return;}
+                if(accepted.closed||current!=accepted){cascade.fail();accepted.finish(token,result,new IllegalStateException("会话已变化；本次未提交"),false);retired.run();return;}
                 try{accepted.server.execute(accepted.causality.wrap(cascade,()->{
                     try{
-                        if(result.isDone()){cascade.fail();finish(accepted,token,result,new CancellationException("调用方已取消代码批次；本次未提交"),false);return;}serverThread(accepted);cascade.requireValid();
+                        if(result.isDone()){cascade.fail();accepted.finish(token,result,new CancellationException("调用方已取消代码批次；本次未提交"),false);return;}serverThread(accepted);cascade.requireValid();
                         if(accepted.closed||current!=accepted||!stillCurrent.getAsBoolean())throw new IllegalStateException("规则已停用、重发或世界会话已变化；本次未提交");
                         var registry=RealityMod.getInstance().getPlayerStateManager().getVariableRegistry();
                         var batches=new ArrayList<List<CanvasEffectEngine.Write>>();
@@ -359,13 +321,13 @@ public final class ExternalJavaScriptRuntime {
                             batches.add(com.reality.common.creator.rule.ExternalRuleEffects.plan(rule,subject.effects(),subject.capture().holders(),registry::find));
                         }
                         ENGINE.apply(CanvasEffectBatch.merge(batches));
-                        finish(accepted,token,result,null,true);
-                    }catch(Exception error){cascade.fail();finish(accepted,token,result,error,false);}finally{retired.run();}
-                }));}catch(RuntimeException error){cascade.fail();finish(accepted,token,result,error,false);retired.run();}
+                        accepted.finish(token,result,null,true);
+                    }catch(Exception error){cascade.fail();accepted.finish(token,result,error,false);}finally{retired.run();}
+                }));}catch(RuntimeException error){cascade.fail();accepted.finish(token,result,error,false);retired.run();}
             });return result;
-        }catch(Exception error){retired.run();if(session!=null)reject(session,error);return CompletableFuture.failedFuture(error);}
+        }catch(Exception error){retired.run();if(session!=null)session.reject(error);return CompletableFuture.failedFuture(error);}
     }
-    private static void validateCapture(Session session,Work subject){
+    private static void validateCapture(JavaScriptWorldSession session,Work subject){
         var actor=subject.actor();var capture=subject.capture();
         if(actor!=null&&(actor.getServer()!=session.server||session.server.getPlayerList().getPlayer(actor.getUUID())!=actor||actor.isRemoved()||!actor.isAlive()||!actor.level().dimension().location().toString().equals(capture.dimension())))throw new IllegalStateException("原执行者已离线、死亡、重生或换维度；整批未提交");
         var registry=RealityMod.getInstance().getPlayerStateManager().getVariableRegistry();
@@ -376,7 +338,7 @@ public final class ExternalJavaScriptRuntime {
         // A move within the same region is not stale; changing the selected branch is.
         for(var read:capture.regions())if(!Objects.equals(read.inside(),read.region().contains(fresh)))throw new IllegalStateException("范围检查结果已变化；本次未提交");
     }
-    private static Capture capture(Session session,ExternalRule rule,ServerPlayer actor,CanvasEventProgram.Evaluation plan,BlueprintContext input){
+    private static Capture capture(JavaScriptWorldSession session,ExternalRule rule,ServerPlayer actor,CanvasEventProgram.Evaluation plan,BlueprintContext input){
         var mod=RealityMod.getInstance();var registry=mod.getPlayerStateManager().getVariableRegistry();var holders=new EnumMap<VariableDomain,VariableHolder>(VariableDomain.class);
         if(actor!=null)holders.put(VariableDomain.PLAYER,mod.getHolderBridge().ofPlayer(actor));holders.put(VariableDomain.WORLD,mod.getHolderBridge().ofLevel(session.server.overworld()));
         var ids=new EnumMap<VariableDomain,Set<VariableId>>(VariableDomain.class);holders.keySet().forEach(domain->ids.put(domain,new HashSet<>()));
@@ -415,25 +377,16 @@ public final class ExternalJavaScriptRuntime {
         var spatial=regions.stream().map(region->new SpatialRead(region,region.contains(input))).toList();
         return new Capture(Map.copyOf(holders),Map.copyOf(stamps),Map.copyOf(definitions),List.copyOf(reads),spatial,List.copyOf(invocations),(actor==null?session.server.overworld():actor.level()).dimension().location().toString());
     }
-    private static CanvasEventProgram.Effect effect(CanvasEventProgram.ScriptCall call,JavaScriptAction action,int index){
-        var domain=action.target()==JavaScriptRole.WORLD?VariableDomain.WORLD:action.target()==JavaScriptRole.ACTOR?VariableDomain.PLAYER:null;
-        if(domain==null)throw new IllegalArgumentException("全局代码输出没有已授权目标");
-        var role=domain==VariableDomain.PLAYER?StudioDataInput.Role.ACTOR:null;String source="javascript:"+call.script().id()+":"+index;
-        if(action.operation()==JavaScriptAction.Operation.STATUS)return new CanvasEventProgram.Effect("status",domain,null,0,call.priority(),null,source,role,null,new CanvasEventProgram.NativeStatus(action.statusId(),action.durationTicks(),(int)action.value(),true));
-        var binding=call.script().permissions(action.target().wireName()).variables().get(action.variable());if(binding==null||binding.domain()!=domain)throw new IllegalArgumentException("代码输出缺少规范数值映射");
-        return new CanvasEventProgram.Effect(action.operation().name().toLowerCase(Locale.ROOT),domain,binding.canonicalId(),action.value(),call.priority(),null,source,role,
-            action.operation()==JavaScriptAction.Operation.BUFF?new CanvasEventProgram.Status(action.statusId(),action.durationTicks(),true):null,null);
-    }
     private static Double box(OptionalDouble value){return value.isPresent()?value.getAsDouble():null;}
     private static void requireSuccess(JavaScriptResult result){if(!result.successful())throw new IllegalStateException("JavaScript "+result.outcome()+"："+result.error());}
-    private static String message(Throwable error){while((error instanceof CompletionException||error instanceof ExecutionException)&&error.getCause()!=null)error=error.getCause();String text=Objects.toString(error.getMessage(),error.getClass().getSimpleName());return text.substring(0,Math.min(512,text.length()));}
-    private static void finish(Session session,UUID token,CompletableFuture<Void> result,Throwable error,boolean committed){
-        if(!session.pending.remove(token,result))return;
-        if(error==null){if(committed)session.committed.incrementAndGet();result.complete(null);}
-        else{reject(session,error);result.completeExceptionally(error);}
+    public static void restart(MinecraftServer server) {
+        var session = require(server);
+        serverThread(session);
+        session.restart();
     }
-    private static void reject(Session session,Throwable error){session.rejected.incrementAndGet();session.lastError=message(error);long now=System.currentTimeMillis(),previous=session.warnings.get();if(now-previous>=5000&&session.warnings.compareAndSet(previous,now))RealityMod.LOGGER.warn("JavaScript batch rejected; no replay: {}",session.lastError);}
-    public static void restart(MinecraftServer server){var session=require(server);serverThread(session);if(!session.pending.isEmpty())throw new IllegalStateException("代码批次尚未结束，不能重启");var service=session.service;if(service==null)throw new IllegalStateException("独立代码服务尚未加载成功；请先检查运行包或重新加载世界");service.restart();session.phase="ready";session.lastError="";}
-    /** The caller must enforce OP permission; this contains creator diagnostics, never public resource data. */
-    public static JsonObject status(MinecraftServer server){var session=require(server);var out=new JsonObject();out.addProperty("session",session.id.toString());out.addProperty("phase",session.phase);out.addProperty("pending",session.pending.size());out.addProperty("submitted",session.submitted.get());out.addProperty("committed",session.committed.get());out.addProperty("rejected",session.rejected.get());out.addProperty("validations",session.validations.get());out.addProperty("clockPending",session.clockPending.size());out.addProperty("skippedBusyClockPulses",session.skippedBusy.get());out.addProperty("lastError",session.lastError);if(session.service!=null)out.add("worker",new Gson().toJsonTree(session.service.snapshot()));return out;}
+
+    /** The caller must enforce OP permission; this contains private creator diagnostics. */
+    public static JsonObject status(MinecraftServer server) {
+        return require(server).status();
+    }
 }

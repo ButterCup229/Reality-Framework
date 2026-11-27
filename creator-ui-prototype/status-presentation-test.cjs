@@ -4,7 +4,7 @@ const vm=require('node:vm');
 const handlers=new Map(),node={id:'buff-one',effect:'buff',value:5,duration:20,target:'actor'};
 let commits=0;
 const context={model:{view:'canvas'},document:{addEventListener:(name,fn)=>handlers.set(name,fn)},root:{contains:()=>true},esc:value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),cBoard:()=>({nodes:[node]}),cCommit:fn=>{commits++;fn();}};
-vm.createContext(context);vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'features/effects/canvas-status-presentation.js'),'utf8'),context);
+context.RFNativeStatuses=require('./features/effects/native-statuses.cjs');vm.createContext(context);vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'features/effects/canvas-status-presentation.js'),'utf8'),context);
 assert.match(context.cStatusPresentationEditor(node),/游戏 HUD 和 O 窗口/);assert.match(context.cStatusPresentationEditor(node),/按 F1 隐藏游戏 HUD/);assert.equal(node.presentation,undefined);
 const change=(key,value,type='text')=>handlers.get('change')({target:{dataset:{cStatusNode:node.id,cStatusPresentation:key},value,type,checked:value},stopImmediatePropagation(){}});
 change('visible',true,'checkbox');change('name','<custom>');change('description','第一行\n第二行');change('icon','texture:custom:textures/gui/a.png');

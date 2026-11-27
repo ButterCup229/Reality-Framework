@@ -1,32 +1,15 @@
 # Reality Framework
 
-Minecraft NeoForge 1.21.1 的卡片式规则、内容与建筑编辑系统。此仓库保存 2026-10-29 完成职责拆分后的源码快照和已验证的 Mod 成品。
+Minecraft 1.21.1 / NeoForge 的卡片式创作 Mod。可以在网页画板上编辑玩家、物品、建筑、条件、触发和效果，然后在游戏中应用。
 
-## 目录
+[下载已验证的 reality framework.jar](deliverables/reality%20framework.jar) · [使用说明](reality-framework-next/docs/USAGE.md) · [变更记录](reality-framework-next/CHANGELOG.md)
 
-- `reality-framework-next/`：核心、公共实现、NeoForge 平台、第三方兼容与隔离脚本进程。
-- `creator-ui-prototype/`：网页编辑器源码、构建工具和测试。保持与 Mod 工程相邻，构建会自动生成并内嵌页面。
-- `deliverables/reality framework.jar`：最新已交付成品，SHA256 为 `30ad0e2eff99f261d94ea8620ab6ec9a03b987ac4222fe366ba64db7460f29c2`。
-- `deliverables/*/`：本次重构及相邻阶段的精简验证记录。完整历史日志、修改前后实体备份和游戏测试存档仍保留在原工作区，没有放进此仓库。
+当前交付包的 SHA256 为 `46481374239e72dd61509b62e0c312bcc4e9aaf65c011e9196ae56ac83bcff3a`。死亡拦截的接线与验证见[画板示例](reality-framework-next/docs/AUTHORING_PIPELINE.md#玩家死亡拦截)和[隔离游戏服记录](deliverables/player-death-policy-20261127/STATUS.md)。
 
-## 开发入口
+## 开发
 
-先阅读根目录 [AGENTS.md](AGENTS.md) 和 [开发指引](reality-framework-next/CONTRIBUTING.md)，按 [功能模块说明](reality-framework-next/docs/feature-modules-20261029.md) 定位实现。
-
-使用 Java 21、Node.js 和 Gradle Wrapper。Windows PowerShell 中执行：
-
-```powershell
-cd reality-framework-next
-# JAVA_HOME 指向本机实际安装的 Java 21。
-.\gradlew.bat build --console=plain
-```
-
-首次构建需要联网下载 Gradle/Maven 依赖。脚本进程的锁定依赖已随快照保存；需要恢复时可运行 `script-worker/prepare-dependencies.ps1`，按锁定哈希重新下载。依赖已缓存的环境可使用 `--offline`。
-
-## 验证与交付
-
-[本次验证记录](deliverables/service-boundaries-20261029/STATUS.md)：完整构建通过；本轮重跑 2089 条测试记录，其中 2079 通过、10 条按条件跳过；其他 301 条未变化测试复用已有结果。该轮没有执行真实游戏、多人或 FPS 测试。
-
-程序版本为 0.1.0，协议版本为 101。第三方声明见 [THIRD_PARTY_NOTICES](reality-framework-next/THIRD_PARTY_NOTICES.md) 和工程的 `licenses/`。现有 Mod 元数据声明 MIT；项目独立 LICENSE 正文与版权署名仍待明确，本次上传不改变授权声明。
-
-源码以各功能目录为准，生成 HTML 不手工编辑。更新时保留权限、玩家视图隔离、异步会话检查、存储兼容和功能方块数据保护，并执行相关验证。
+- [Mod 工程](reality-framework-next/)含核心、公共逻辑、NeoForge 平台和可选 Mod 适配；[网页工程](creator-ui-prototype/)负责编辑器，构建时将页面嵌入 Mod。
+- [工作入口](AGENTS.md)、[开发指引](reality-framework-next/CONTRIBUTING.md)和[功能模块](reality-framework-next/docs/FEATURE_MODULES.md)说明源码位置与验证方法。依赖与开发工具版本见[工程配置](reality-framework-next/gradle.properties)。
+- 安装 Java 21 和 Node.js 后，先在 `creator-ui-prototype/tools/asset-viewer` 目录运行 `npm ci` 安装预览器测试依赖，再在 `reality-framework-next` 目录运行 `.\gradlew.bat build verifyJarJarLayout`。首次构建需要下载 Gradle 和 Maven 依赖。
+- 完整测试需要两份 YSM 官方兼容样本。将 `yesstevemodel-neoforge-1.21-2.4.1-release.jar` 和 `ysm-2.6.5-neoforge+mc1.21.1-release.jar` 放入 `reality-framework-next/.compat-reference/`。仅编译成品可运行 `.\gradlew.bat :versions:neoforge-1.21.1:assemble verifyJarJarLayout`。
+- 第三方组件及许可证见[第三方声明](reality-framework-next/THIRD_PARTY_NOTICES.md)。

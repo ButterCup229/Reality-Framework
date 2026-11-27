@@ -1,6 +1,8 @@
 package com.reality.common.creator.content;
-import com.reality.common.creator.assets.AssetBundle;
 
+import com.reality.common.resource.ContentHash;
+import com.reality.common.creator.schema.CreatorJson;
+import com.reality.common.creator.assets.AssetBundle;
 import com.reality.common.creator.authoring.ExternalAssetCompiler;
 import com.reality.common.creator.graph.DraftFields;
 import com.reality.common.creator.authoring.ExternalContentCompiler;
@@ -10,7 +12,6 @@ import com.reality.common.creator.schema.GameplayPresentationSchema;
 import com.reality.common.creator.schema.ModelAssetSchema;
 import com.reality.common.creator.schema.PeekProfileSchema;
 import com.reality.common.creator.schema.TimeConditionSchema;
-
 import com.google.gson.*;
 import com.reality.core.creator.content.BlockBlueprint;
 import com.reality.core.creator.appearance.VisualAssetReference;
@@ -23,7 +24,7 @@ import java.util.*;
 public final class BlockAuthoringSourceStore {
     // An editable source now includes its referenced inline images, just like the world draft.
     // Keep the total store bounded; do not reject ordinary UI-sized images at the old graph-only cap.
-    public static final int FORMAT=16,MAX_RECORDS=4096,MAX_RECORD_BYTES=ExternalEditorDraftStore.MAX_BYTES,MAX_TOTAL_BYTES=64_000_000;
+    public static final int FORMAT=19,MAX_RECORDS=4096,MAX_RECORD_BYTES=ExternalEditorDraftStore.MAX_BYTES,MAX_TOTAL_BYTES=64_000_000;
     public record TextureBinding(AssetBundle.Reference source,VisualAssetReference asset){
         public TextureBinding{Objects.requireNonNull(source);Objects.requireNonNull(asset);if(!asset.kind("block"))throw new IllegalArgumentException("方块作者源不能包含手持或生物贴图");}
     }
@@ -35,6 +36,9 @@ public final class BlockAuthoringSourceStore {
             if(format<2&&textures!=null)throw new IllegalArgumentException("方块贴图作者源需要版本 2");
             var bindings=sourceBindings(document,board,textures);
             var compiled=ExternalContentCompiler.compile(document,board,bindings);
+            if(format<19&&(com.reality.common.creator.schema.AnimationLayoutSchema.item(compiled.item())||!compiled.item().areas().isEmpty()))throw new IllegalArgumentException("动画或物品影响范围需要新版存储格式");
+            if(format<18&&com.reality.common.creator.schema.AudioEffectsSchema.item(compiled.item()))throw new IllegalArgumentException("语音音效需要版本 18");
+            if(format<17&&com.reality.common.creator.schema.TimedAttributeSchema.item(compiled.item()))throw new IllegalArgumentException("限时属性需要版本 17");
             if(format<16&&GameplayPresentationSchema.has(compiled.item()))throw new IllegalArgumentException("游戏视听与状态展示需要方块作者源版本 16");
             if(format<15&&(ModelAssetSchema.has(compiled.item())||PeekProfileSchema.has(compiled.item())))throw new IllegalArgumentException("方块模型／窥视覆盖作者源需要版本 15");
             if(compiled.item()==null||!compiled.id().equals(item)||compiled.item().placements().size()!=1)throw new IllegalArgumentException("作者源不属于该实例模板");
@@ -103,8 +107,10 @@ public final class BlockAuthoringSourceStore {
         try(var files=Files.newDirectoryStream(root,"*.json")){for(var file:files){safe(file);long size=Files.size(file);if(entries.size()>=MAX_RECORDS||size>MAX_RECORD_BYTES||bytes+size>MAX_TOTAL_BYTES)throw new IOException("方块作者源超过容量，原文件保留");try{var entry=Objects.requireNonNull(com.reality.common.creator.schema.CreatorJson.JSON.fromJson(Files.readString(file),Source.class));if(!file.getFileName().toString().equals(entry.key()+".json")||entries.putIfAbsent(entry.key(),entry)!=null)throw new IllegalArgumentException("作者源身份不一致");sizes.put(entry.key(),Math.toIntExact(size));bytes+=size;}catch(RuntimeException error){throw new IOException("方块作者源损坏，原文件保留："+file,error);}}}
     }
     public Optional<Source> find(UUID item,String hash){return Optional.ofNullable(entries.get(item+"-"+hash));}
-    public static String fingerprint(BlockBlueprint definition){try{return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(canonical(com.reality.common.creator.schema.CreatorJson.JSON.toJsonTree(definition)).toString().getBytes(StandardCharsets.UTF_8)));}catch(java.security.NoSuchAlgorithmException impossible){throw new AssertionError(impossible);}}
-    private static JsonElement canonical(JsonElement value){if(value.isJsonObject()){var result=new JsonObject();new TreeSet<>(value.getAsJsonObject().keySet()).forEach(key->result.add(key,canonical(value.getAsJsonObject().get(key))));return result;}if(value.isJsonArray()){var result=new JsonArray();value.getAsJsonArray().forEach(item->result.add(canonical(item)));return result;}return value;}
+    public static String fingerprint(BlockBlueprint definition) {
+        return ContentHash.sha256Utf8(CreatorJson.canonical(CreatorJson.JSON.toJsonTree(definition)).toString());
+    }
+
     public void save(Source source)throws IOException{
         Objects.requireNonNull(source);
         if(source.format()<FORMAT)source=new Source(FORMAT,source.item(),source.flow(),source.hash(),source.board(),source.document(),source.textures());

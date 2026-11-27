@@ -17,16 +17,53 @@ import static com.reality.common.creator.authoring.ExternalCanvasCompiler.*;
 /** Compiles conditional display graphs separately from gameplay output transactions. */
 public final class ExternalPlayerViewCompiler {
     public record Result(CanvasPlayerView view,List<VariableDefinition> definitions){}
-    public static boolean applies(JsonObject state,String boardId){var board=find(state,boardId);return board.getAsJsonArray("nodes").asList().stream().map(JsonElement::getAsJsonObject).anyMatch(n->text(n,"type","").equals("effect")&&(Set.of("glow","value").contains(text(n,"effect",""))||randomSkin(n))||text(n,"type","").equals("object")&&text(n,"kind","").equals("player")&&n.has("props")&&randomSkin(n.getAsJsonObject("props")));}
+    public static boolean applies(JsonObject state,String boardId){var board=find(state,boardId);return board.getAsJsonArray("nodes").asList().stream().map(JsonElement::getAsJsonObject).anyMatch(n->text(n,"type","").equals("effect")&&(Set.of("glow","value","hide").contains(text(n,"effect",""))||randomSkin(n))||text(n,"type","").equals("object")&&text(n,"kind","").equals("player")&&n.has("props")&&randomSkin(n.getAsJsonObject("props")));}
     private static boolean randomSkin(JsonObject n){return Set.of("online_random","fixed_player","ysm").contains(text(n,"skinSource",""))||ExternalPlayerSkinAssets.custom(n);}
-    static boolean displayNode(JsonObject n){return text(n,"type","").equals("effect")&&(Set.of("glow","value").contains(text(n,"effect",""))||text(n,"effect","").equals("appearance")&&randomSkin(n));}
+    static boolean displayNode(JsonObject n){return text(n,"type","").equals("effect")&&(Set.of("glow","value","hide").contains(text(n,"effect",""))||text(n,"effect","").equals("appearance")&&randomSkin(n));}
+    static boolean refreshTrigger(JsonObject n){
+        if(!n.has("events"))return Set.of("change","sustain").contains(text(n,"event",""));
+        var events=n.getAsJsonArray("events");
+        return events.size()==1&&Set.of("change","sustain").contains(events.get(0).getAsString());
+    }
+    private static CanvasPlayerView.HideTarget hideTarget(JsonObject node,Map<String,VariableDefinition> definitions,Set<VariableDefinition> used){
+        return switch(text(node,"hideTargetMode","target")){
+            case "target" -> null;
+            case "player" -> new CanvasPlayerView.HideTarget(text(node,"hidePlayer",""),null);
+            case "value" -> {
+                var ref=input(node,"target","hideVariable",definitions,used);
+                if(ref.source()!=VariableDomain.PLAYER)throw new IllegalArgumentException("实体隐藏的目标数值须来自玩家");
+                yield new CanvasPlayerView.HideTarget("",ref.key());
+            }
+            default -> throw new IllegalArgumentException("未知的实体隐藏目标");
+        };
+    }
+    private static CanvasPlayerView.ViewerCheck visibleWhen(JsonObject node,Map<String,VariableDefinition> definitions,Set<VariableDefinition> used){
+        if(!node.has("hideViewerCheck"))return null;
+        var group=node.getAsJsonObject("hideViewerCheck");
+        var rows=group.getAsJsonArray("conditions");
+        if(rows==null)throw new IllegalArgumentException("可见者条件缺少列表");
+        if(rows.isEmpty())return null;
+        String mode=text(group,"mode","all");
+        if(!Set.of("all","any").contains(mode)||rows.size()>32)throw new IllegalArgumentException("可见者条件组合无效");
+        var check=group.deepCopy();check.addProperty("type","check");check.addProperty("priority",0);
+        var parsed=eventNode(check,definitions,used);
+        return new CanvasPlayerView.ViewerCheck(parsed.tests(),parsed.all());
+    }
+    static long eventDuration(JsonObject node){
+        String mode=text(node,"effect","").equals("hide")?text(node,"hideMode","condition"):"";
+        if(text(node,"effect","").equals("hide")&&!Set.of("condition","timed","permanent").contains(mode))throw new IllegalArgumentException("未知的实体隐藏持续方式");
+        if(mode.equals("permanent"))return 0;
+        long ticks=ExternalFunctions.integer(node,"displayTicks",200);
+        if(mode.equals("timed")&&ticks<=0)throw new IllegalArgumentException("触发后计时需要正整数 tick");
+        return ticks;
+    }
     static CanvasPlayerView.Display display(JsonObject n,Map<String,VariableDefinition> definitions,Set<VariableDefinition> used){return display(n,definitions,used,Map.of(),"");}
     static CanvasPlayerView.Display display(JsonObject n,Map<String,VariableDefinition> definitions,Set<VariableDefinition> used,Map<AssetBundle.Reference,VisualAssetReference> assets,String board){
         if(!displayNode(n)||!text(n,"target","").equals("target"))throw new IllegalArgumentException("玩家显示效果作用于目标玩家；事件流程中的目标就是本次规则玩家");
         String kind=text(n,"effect",""),variable=null,label="";
         if(kind.equals("value")){var ref=input(n,"target","ref",definitions,used);if(ref.source()!=VariableDomain.PLAYER)throw new IllegalArgumentException("显示数值须来自目标玩家");variable=ref.key();label=definitions.values().stream().filter(d->d.id().toString().equals(ref.key())).findFirst().orElseThrow().displayName();}
         String color=text(n,"color","#ffffff");if(!color.matches("#[0-9a-fA-F]{6}")||!Set.of("observer","all").contains(text(n,"audience","observer")))throw new IllegalArgumentException("显示颜色或观看者选项无效");
-        return kind.equals("appearance")?skin(n,assets,board,text(n,"id","")):new CanvasPlayerView.Display(kind,variable,label,flag(n,"enabled",true),Integer.parseInt(color.substring(1),16),text(n,"range","loaded"),n.has("distance")?n.get("distance").getAsDouble():32,flag(n,"requireSight",false));
+        return kind.equals("appearance")?skin(n,assets,board,text(n,"id","")):new CanvasPlayerView.Display(kind,variable,label,kind.equals("hide")||flag(n,"enabled",true),kind.equals("hide")?0xffffff:Integer.parseInt(color.substring(1),16),text(n,"range","loaded"),n.has("distance")?n.get("distance").getAsDouble():32,flag(n,"requireSight",false),null,kind.equals("hide")?hideTarget(n,definitions,used):null,kind.equals("hide")?visibleWhen(n,definitions,used):null);
     }
     private static CanvasPlayerView.Display skin(JsonObject n,Map<AssetBundle.Reference,VisualAssetReference> assets,String board,String node){
         if(!text(n,"skinSource","").equals("fixed_player")&&!text(n,"skinPlayer","").isEmpty())throw new IllegalArgumentException("皮肤来源玩家只能用于指定玩家皮肤");
@@ -60,18 +97,16 @@ public final class ExternalPlayerViewCompiler {
         var indexes=new HashMap<String,Integer>();for(int i=0;i<order.size();i++)indexes.put(order.get(i),i);var compiled=new ArrayList<CanvasPlayerView.Node>();boolean hasDisplay=false;
         for(String id:order){var n=nodes.get(id);String type=text(n,"type","");CanvasPlayerView.Display display=null;CanvasEventProgram.Node parsed;CanvasTimeWindow window=null;
             if(type.equals("effect")){
-                String kind=text(n,"effect","");if(!(Set.of("glow","value").contains(kind)||kind.equals("appearance")&&randomSkin(n))||!text(n,"target","").equals("target"))throw new IllegalArgumentException("此玩家显示流程只输出目标玩家的发光／数值／在线随机皮肤；实际数值或药水输出请保留独立事件流程");
-                String variable=null,label="";if(kind.equals("value")){var ref=input(n,"target","ref",definitions,used);if(ref.source()!=VariableDomain.PLAYER)throw new IllegalArgumentException("显示数值须来自目标玩家");variable=ref.key();label=definitions.values().stream().filter(d->d.id().toString().equals(ref.key())).findFirst().orElseThrow().displayName();}
-                String color=text(n,"color","#ffffff");if(!color.matches("#[0-9a-fA-F]{6}"))throw new IllegalArgumentException("发光颜色无效");String audience=text(n,"audience","observer");if(!Set.of("observer","all").contains(audience))throw new IllegalArgumentException("观看者选项无效");
-                display=kind.equals("appearance")?skin(n,assets,boardId,id):new CanvasPlayerView.Display(kind,variable,label,flag(n,"enabled",true),Integer.parseInt(color.substring(1),16),text(n,"range","loaded"),n.has("distance")?n.get("distance").getAsDouble():32,flag(n,"requireSight",false));hasDisplay=true;parsed=new CanvasEventProgram.Node(List.of(),true,Integer.MIN_VALUE,null,List.of());
+                String kind=text(n,"effect","");if(!(Set.of("glow","value","hide").contains(kind)||kind.equals("appearance")&&randomSkin(n))||!text(n,"target","").equals("target"))throw new IllegalArgumentException("此玩家显示流程只输出目标玩家的隐藏／发光／数值／皮肤；实际数值或药水输出请保留独立事件流程");
+                display=display(n,definitions,used,assets,boardId);hasDisplay=true;parsed=new CanvasEventProgram.Node(List.of(),true,Integer.MIN_VALUE,null,List.of());
             }else if(type.equals("object")||type.equals("trigger")){
                 if(type.equals("object")&&n.has("props")&&randomSkin(n.getAsJsonObject("props"))){display=skin(n.getAsJsonObject("props"),assets,boardId,id);hasDisplay=true;}
                 parsed=new CanvasEventProgram.Node(List.of(),true,Integer.MIN_VALUE,null,List.of());
                 if(type.equals("trigger")){
-                    if(!Set.of("change","sustain").contains(text(n,"event",""))||n.has("events"))throw new IllegalArgumentException("条件显示实时更新，请用数值改变／持续检查；动作、延迟和组合不会被静默丢弃");
+                    if(!refreshTrigger(n))throw new IllegalArgumentException("条件显示实时更新，请选择单个数值改变或持续检查事件");
                     var mounts=n.has("mounts")?ExternalItemEventCompiler.parseMounts(n.getAsJsonObject("mounts")):null;
                     if(mounts!=null){
-                        if(mounts.timer()!=null&&mounts.timer().enabled()||mounts.spatialTransition())throw new IllegalArgumentException("条件显示支持每日时段与范围内检查，不累计事件、不延迟显示，也不按间隔重抽皮肤");
+                        if(n.getAsJsonObject("mounts").has("budget")||mounts.timer()!=null&&mounts.timer().enabled()||mounts.spatialTransition())throw new IllegalArgumentException("条件显示支持每日时段与范围内检查；次数限制、延迟或空间转换需要事件流程");
                         window=mounts.timeWindow();
                         if(mounts.range()!=null&&mounts.range().enabled())parsed=new CanvasEventProgram.Node(List.of(),true,Integer.MIN_VALUE,null,List.of(),mounts.range().region());
                     }

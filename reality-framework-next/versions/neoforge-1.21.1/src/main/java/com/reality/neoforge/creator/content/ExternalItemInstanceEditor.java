@@ -36,8 +36,9 @@ public final class ExternalItemInstanceEditor {
     private static ItemAuthoringSourceStore sources;
     public record Locator(UUID token,UUID template,UUID player,int slot){}
     private static final class Lease {
-        final Locator locator;ItemStack stack;int count;long revision;UUID pending;
-        Lease(Locator locator,ItemStack stack){this.locator=locator;this.stack=stack;count=stack.getCount();}
+        final Locator locator;final boolean wholeStack;ItemStack stack;int count;long revision;UUID pending;
+        Lease(Locator locator,ItemStack stack,boolean wholeStack){this.locator=locator;this.stack=stack;this.wholeStack=wholeStack;count=stack.getCount();}
+        boolean nativeItem(){return !(stack.getItem() instanceof BlueprintItem);}
     }
     private static final Map<ServerPlayer,Lease> leases=new WeakHashMap<>();
     private ExternalItemInstanceEditor(){}
@@ -54,9 +55,27 @@ public final class ExternalItemInstanceEditor {
         var source=ItemAuthoringSourceStore.create(product.id(),document,board,product.item(),assets);
         try{sources.save(source);}catch(IOException failure){throw new IllegalStateException("物品作者源保存失败；未发布模板",failure);}
     }
-    private static Lease select(ServerPlayer actor){
-        var stack=actor.getMainHandItem();var template=BlueprintItem.id(stack).orElseThrow(()->new IllegalArgumentException("请先把要编辑的 Reality 物品拿在主手；刷怪蛋请放出生物后编辑那只生物"));
-        var lease=new Lease(new Locator(UUID.randomUUID(),template,actor.getUUID(),actor.getInventory().selected),stack);leases.put(actor,lease);return lease;
+    private static Lease select(ServerPlayer actor,boolean wholeStack){
+        var stack=actor.getMainHandItem();
+        if(stack.isEmpty())throw new IllegalArgumentException("请把要编辑的物品拿在主手");
+        var template=stack.getItem() instanceof BlueprintItem?BlueprintItem.id(stack).orElseThrow(()->new IllegalArgumentException("Reality 物品缺少模板身份")):NativeItemBoard.template(stack);
+        var lease=new Lease(new Locator(UUID.randomUUID(),template,actor.getUUID(),actor.getInventory().selected),stack,wholeStack);leases.put(actor,lease);return lease;
+    }
+    /** Capture the hand once on the server. Opening a browser later must never
+     * silently retarget a different slot or a newly selected item. */
+    public static JsonObject openHeld(ServerPlayer actor){
+        ready(actor);
+        if(!actor.isAlive()||actor.isSpectator())throw new IllegalStateException("当前不能选取物品");
+        var stack=actor.getMainHandItem();
+        var selection=new JsonObject();
+        if(!(stack.getItem() instanceof BlueprintItem)){
+            var request=new JsonObject();request.addProperty("operation","select");request.addProperty("target","held");
+            selection=NativeObjectBindings.execute(actor,request);
+        }
+        var lease=select(actor,true);
+        selection.addProperty("selected",true);
+        selection.add("itemLocator",com.reality.common.creator.schema.CreatorJson.JSON.toJsonTree(lease.locator));
+        return selection;
     }
     private static Lease current(ServerPlayer actor,JsonObject body){
         var locator=com.reality.common.creator.schema.CreatorJson.JSON.fromJson(body.get("locator"),Locator.class);var lease=leases.get(actor);
@@ -64,7 +83,8 @@ public final class ExternalItemInstanceEditor {
         checkTarget(actor,lease);return lease;
     }
     private static void checkTarget(ServerPlayer actor,Lease lease){
-        if(actor.getInventory().selected!=lease.locator.slot()||actor.getMainHandItem()!=lease.stack||lease.stack.isEmpty()||lease.stack.getCount()!=lease.count||BlueprintItem.id(lease.stack).filter(lease.locator.template()::equals).isEmpty())
+        if(actor.getInventory().selected!=lease.locator.slot()||actor.getMainHandItem()!=lease.stack||lease.stack.isEmpty()||lease.stack.getCount()!=lease.count
+                ||!(lease.nativeItem()?NativeItemBoard.template(lease.stack).equals(lease.locator.template()):BlueprintItem.id(lease.stack).filter(lease.locator.template()::equals).isPresent()))
             throw new IllegalStateException("原主手物品或数量已变化；请结束实例编辑后重新选中，不会把修改应用到另一件");
     }
     private static ItemBlueprint definition(ServerPlayer actor,Lease lease){return BlueprintItem.definition(lease.stack,actor.level()).orElse(null);}
@@ -130,12 +150,17 @@ public final class ExternalItemInstanceEditor {
     }
     private static JsonObject execute(ServerPlayer actor,JsonObject body,JsonObject draft,Prepared validated)throws IOException{
         authorize(actor);String operation=body.get("operation").getAsString();
-        if(operation.equals("read"))return response(actor,body.has("locator")?current(actor,body):select(actor),draft,"已读取主手原件；未拆叠、未分配新身份、未修改模板","");
+        if(operation.equals("read"))return response(actor,body.has("locator")?current(actor,body):select(actor,!(actor.getMainHandItem().getItem() instanceof BlueprintItem)),draft,"已读取选中的主手物品","");
         if(!Set.of("apply","restore").contains(operation))throw new IllegalArgumentException("未知物品实例操作");
         var lease=current(actor,body);checkExpected(actor,lease,body);
         if(lease.pending!=null&&validated==null)throw new IllegalStateException("原件代码正在检查，未并发修改；请等待回执");
         if(operation.equals("restore")&&BlueprintItemOverrides.reference(lease.stack).isEmpty())return response(actor,lease,draft,"这件物品已经继承模板；未拆叠、未修改原件","");
         if(lease.revision==Long.MAX_VALUE)throw new IllegalStateException("修订号已用尽，请重新选择目标");
+        if(operation.equals("restore")&&lease.nativeItem()){
+            BlueprintItemOverrides.applyStackReference(lease.stack,"");lease.revision++;
+            actor.getInventory().setChanged();actor.containerMenu.broadcastChanges();
+            return response(actor,lease,draft,"已移除此叠的画板配置，保留原物品及其内容","");
+        }
         ItemBlueprint accepted;String reference;List<com.reality.core.variable.VariableDefinition> definitions=List.of();
         if(operation.equals("restore")){
             accepted=CreatorWorkbenchService.findItem(actor.getServer(),lease.locator.template()).orElseThrow(()->new IllegalStateException("当前模板不存在，原单件配置保留"));
@@ -172,14 +197,19 @@ public final class ExternalItemInstanceEditor {
         String warning="";
         try{BlueprintItemOverrides.syncAll();CreatorWorkbenchService.tickWorldViews();actor.getInventory().setChanged();actor.containerMenu.broadcastChanges();}
         catch(RuntimeException failure){warning="原件配置已应用，但客户端刷新失败；请重新读取或重连，勿重复提交。";RealityMod.LOGGER.error("Item instance committed; refresh failed, do not replay {}",lease.locator,failure);}
-        return response(actor,lease,draft,operation.equals("restore")?"已恢复继承当前模板；保留实际数值、耐久和进度":"已仅应用到这一件；其他同模板及复制品不变，保留实际数值、耐久和进度",warning);
+        return response(actor,lease,draft,operation.equals("restore")?"已恢复继承当前模板；保留实际数值、耐久和进度":lease.wholeStack?"已应用到选中的主手物品（"+lease.count+" 件）":"已仅应用到这一件；保留实际数值、耐久和进度",warning);
     }
     private static void preflightSplit(ServerPlayer actor,Lease lease){
-        if(lease.count<=1)return;
+        if(lease.wholeStack||lease.count<=1)return;
         if(BlueprintStacks.individual(lease.stack))throw new IllegalStateException("此叠物品含独立运行状态，请先人工分出单件，避免复制实际数值或进度");
         if(actor.getInventory().getFreeSlot()<0)throw new IllegalStateException("请留一个背包空位，应用时主手保留单件、其余放入空位；整叠尚未改动");
     }
     private static void apply(ServerPlayer actor,Lease lease,String ref,ItemBlueprint definition){
+        if(lease.wholeStack){
+            BlueprintItemOverrides.applyStackReference(lease.stack,ref);
+            if(!lease.nativeItem())BlueprintItem.metadata(lease.stack,definition);
+            lease.revision++;return;
+        }
         if(lease.count>1){
             int slot=actor.getInventory().getFreeSlot();if(slot<0)throw new IllegalStateException("空位已变化，原物品保留");
             var one=lease.stack.copyWithCount(1);CustomData.update(DataComponents.CUSTOM_DATA,one,data->data.remove("reality:holder_id"));
@@ -192,7 +222,16 @@ public final class ExternalItemInstanceEditor {
         var result=new JsonObject();var accepted=definition(actor,lease);String hash=hash(actor,lease);
         result.addProperty("kind","item");result.add("locator",com.reality.common.creator.schema.CreatorJson.JSON.toJsonTree(lease.locator));result.addProperty("revision",lease.revision);
         result.addProperty("effectiveHash",hash);result.addProperty("mode",BlueprintItemOverrides.reference(lease.stack).isEmpty()?"inherited":"override");result.addProperty("count",lease.count);
-        result.addProperty("name",accepted==null?"缺失配置的物品":accepted.name());result.addProperty("message",message);
+        result.addProperty("wholeStack",lease.wholeStack);
+        result.addProperty("name",accepted==null&&lease.nativeItem()?lease.stack.getHoverName().getString():accepted==null?"缺失配置的物品":accepted.name());result.addProperty("message",message);
+        if(lease.nativeItem()){
+            result.addProperty("inheritanceLabel","原物品");
+            result.addProperty("itemId",net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(lease.stack.getItem()).toString());
+            if(BlueprintItemOverrides.reference(lease.stack).isEmpty()){
+                result.addProperty("editable",true);result.addProperty("boardId",NativeItemBoard.board(lease.stack));
+                result.add("document",nativeDocument(lease,draft));return result;
+            }
+        }
         var source=sources==null||accepted==null?null:sources.find(lease.locator.template(),hash).orElse(null);
         if(source==null&&accepted!=null&&draft!=null){
             try{for(var raw:draft.getAsJsonObject("privateContent").getAsJsonObject("studio").getAsJsonObject("canvas").getAsJsonArray("boards")){
@@ -205,5 +244,20 @@ public final class ExternalItemInstanceEditor {
         else result.addProperty("sourceNotice","缺少此原件的精确作者源，暂不可编辑；仍可恢复继承当前模板，不使用其他模板草稿猜测。");
         if(!warning.isEmpty()){result.addProperty("warning",warning);result.addProperty("message",message+"。"+warning);}
         return result;
+    }
+    private static JsonObject nativeDocument(Lease lease,JsonObject draft){
+        var stack=lease.stack;String name=stack.getHoverName().getString();
+        var props=new JsonObject();props.addProperty("appearance",net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+        var root=new JsonObject();root.addProperty("id","root");root.addProperty("type","object");root.addProperty("kind","item");root.addProperty("name",name);root.add("props",props);
+        var nodes=new JsonArray();nodes.add(root);
+        var board=new JsonObject();board.addProperty("id",NativeItemBoard.board(stack));board.addProperty("name",name);board.addProperty("kind","item");board.add("nodes",nodes);board.add("edges",new JsonArray());board.add("values",new JsonObject());
+        var boards=new JsonArray();boards.add(board);var canvas=new JsonObject();canvas.add("boards",boards);
+        var studio=new JsonObject();studio.add("canvas",canvas);
+        if(draft!=null&&draft.has("privateContent")&&draft.getAsJsonObject("privateContent").has("studio")){
+            var world=draft.getAsJsonObject("privateContent").getAsJsonObject("studio");
+            if(world.has("variables"))studio.add("variables",world.get("variables").deepCopy());
+        }
+        if(!studio.has("variables"))studio.add("variables",new JsonArray());
+        var content=new JsonObject();content.add("studio",studio);var document=new JsonObject();document.add("privateContent",content);return document;
     }
 }

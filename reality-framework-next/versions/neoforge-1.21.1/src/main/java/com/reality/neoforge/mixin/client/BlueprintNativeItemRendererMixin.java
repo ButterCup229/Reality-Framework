@@ -45,8 +45,7 @@ public abstract class BlueprintNativeItemRendererMixin {
         try(var texture=com.reality.neoforge.client.render.block.NativeBlockTextureScope.push(block,ref)){
             original.call(proxy,context,left,poses,buffers,light,overlay,model);
         }
-        if(custom instanceof com.reality.neoforge.client.resource.PublishedMeshBakedModel mesh)
-            com.reality.neoforge.client.peek.PublishedMeshPeek.item(stack,context,left,poses,buffers,mesh,light,overlay);
+        if(context.firstPerson())com.reality.neoforge.client.peek.PublishedMeshPeek.item(stack,context,left,poses,buffers,model,light,overlay);
         if(proxy!=stack||custom!=null)BlueprintVisualProjection.rendered(model.isCustomRenderer());
     }
 }

@@ -8,6 +8,13 @@ public final class ClientRenderConfig {
 
     private static final int DEFAULT_SECTIONS_PER_TICK = 16;
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
+    private static final ModConfigSpec.EnumValue<com.reality.neoforge.creator.building.BuildingUpdateOrder> BUILDING_ORDER = BUILDER
+            .comment("Building replacement and refresh order within the same layer priority.",
+                    "NEAR_FIRST / FAR_FIRST / TOP_DOWN / BOTTOM_UP. Server preparation and client",
+                    "application use the same preference when the server supports building-order-1.",
+                    "Does not change overlap contents, quality, or per-frame/tick budgets.")
+            .translation("reality.configuration.buildingUpdateOrder")
+            .defineEnum("buildingUpdateOrder", com.reality.neoforge.creator.building.BuildingUpdateOrder.TOP_DOWN);
     private static final ModConfigSpec.BooleanValue AUTOMATIC_WORK = BUILDER
             .comment("Client-local CPU task admission: use 1-2 immutable composition tasks according to",
                     "available logical processors and render pressure; yield preview tasks to a busy renderer.",
@@ -23,27 +30,29 @@ public final class ClientRenderConfig {
     private static final ModConfigSpec.EnumValue<RefreshOrder> ORDER = BUILDER
             .comment("VISIBLE_FIRST prioritizes sections intersecting the main camera frustum, with",
                     "bounded offscreen progress. NEAR_FIRST uses camera distance; FIFO uses insertion order.",
-                    "All are progressive with bounded work, never an atomic scene-presentation barrier.",
+                    "Visible and offscreen work share one count budget. All are progressive.",
                     "Unknown/stale visibility falls back to NEAR_FIRST without offscreen throttling.")
             .translation("reality.configuration.buildingRefreshOrder")
             .defineEnum("buildingRefreshOrder", RefreshOrder.VISIBLE_FIRST);
     private static final ModConfigSpec.IntValue SECTIONS = BUILDER
-            .comment("Maximum refresh queue entries processed per client tick (not mesh worker count).",
+            .comment("Shared visible/offscreen building work admission per client tick (not mesh worker count).",
+                    "Structure processing consumes this allowance before work; its completed refreshes do not pay again.",
+                    "Clearing actual blocks to air uses one section; matching air can update ownership immediately.",
+                    "0 applies all ready structure. Refresh notifications have no time deadline.",
                     "High values can trade higher mesh/upload spikes for faster completion.")
             .translation("reality.configuration.buildingRefreshSectionsPerTick")
-            .defineInRange("buildingRefreshSectionsPerTick", DEFAULT_SECTIONS_PER_TICK, 1, 64);
-    private static final ModConfigSpec.IntValue BACKGROUND_SECTIONS = BUILDER
-            .comment("VISIBLE_FIRST only: maximum offscreen or first-mesh-wait entries per tick,",
-                    "including FIFO fairness. This is part of, not additional to, the total budget.",
-                    "Default 16 avoids stretching invalidation when native terrain is already visibility-deferred.",
-                    "Lower values are optional: they limit notifications/polling, not GPU uploads or turn-time builds.")
-            .translation("reality.configuration.buildingRefreshBackgroundSectionsPerTick")
-            .defineInRange("buildingRefreshBackgroundSectionsPerTick", DEFAULT_SECTIONS_PER_TICK, 1, 64);
-    private static final ModConfigSpec.DoubleValue MILLIS = BUILDER
-            .comment("Soft CPU budget for dispatching refresh notifications. One dispatch cannot be",
-                    "preempted. Mesh compilation, GPU upload and light propagation have separate costs.")
-            .translation("reality.configuration.buildingRefreshDispatchMillis")
-            .defineInRange("buildingRefreshDispatchMillis", 1.0, 0.1, 4.0);
+            .defineInRange("buildingRefreshSectionsPerTick", DEFAULT_SECTIONS_PER_TICK, 0, Integer.MAX_VALUE);
+    private static final ModConfigSpec.BooleanValue SECTION_REPLACEMENT = BUILDER
+            .comment("Apply complete structural cache sections through native palette decoding.",
+                    "Existing block entities and sparse edits use the individual block update path.")
+            .translation("reality.configuration.buildingSectionReplacement")
+            .define("buildingSectionReplacement", true);
+    private static final ModConfigSpec.IntValue BUILDING_CACHE_MIB = BUILDER
+            .comment("Total decoded building-cache budget for this client, in MiB; shared by all sections.",
+                    "Allocated on demand. Disk cache, vanilla chunks, meshes and GPU memory are separate.",
+                    "Larger budgets retain more reusable states for repeated building switches.")
+            .translation("reality.configuration.buildingCacheMemoryMiB")
+            .defineInRange("buildingCacheMemoryMiB", 256, 16, 1024);
     private static final ModConfigSpec.IntValue APPLY_WAIT = BUILDER
             .comment("Coalesce this mod's cache-application refreshes until one section finishes.",
                     "Maximum wait from its first dirty notification; continuous edits never reset it.",
@@ -62,10 +71,13 @@ public final class ClientRenderConfig {
     }
 
     public static RefreshOrder order() { return SPEC.isLoaded() ? ORDER.get() : RefreshOrder.VISIBLE_FIRST; }
+    public static com.reality.neoforge.creator.building.BuildingUpdateOrder buildingOrder(){return SPEC.isLoaded()?BUILDING_ORDER.get():com.reality.neoforge.creator.building.BuildingUpdateOrder.NEAR_FIRST;}
     public static boolean automaticWorkAllocation() { return !SPEC.isLoaded() || AUTOMATIC_WORK.get(); }
     public static int interval() { return SPEC.isLoaded() ? INTERVAL.get() : 4; }
     public static int sections() { return SPEC.isLoaded() ? SECTIONS.get() : DEFAULT_SECTIONS_PER_TICK; }
-    public static int backgroundSections() { return SPEC.isLoaded() ? BACKGROUND_SECTIONS.get() : DEFAULT_SECTIONS_PER_TICK; }
-    public static long nanos() { return (long) ((SPEC.isLoaded() ? MILLIS.get() : 1.0) * 1_000_000); }
+    /** Compatibility for diagnostics: no separate stored/background setting. */
+    public static int backgroundSections() { return sections(); }
+    public static boolean sectionReplacement() { return !SPEC.isLoaded() || SECTION_REPLACEMENT.get(); }
+    public static long buildingCacheBytes() { return (SPEC.isLoaded()?BUILDING_CACHE_MIB.get():256)*1048576L; }
     public static int applyWaitTicks() { return SPEC.isLoaded() ? APPLY_WAIT.get() : 2; }
 }

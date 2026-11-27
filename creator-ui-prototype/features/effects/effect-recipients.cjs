@@ -1,5 +1,5 @@
 const RFEffectRecipients=(()=>{
-  const kinds=new Set(['add','set','grant','remove','revoke','buff','status','native_value','attribute','damage','heal','audio','video','image','bgm','media_control','voice','screen']);
+  const kinds=new Set(['add','set','grant','remove','revoke','buff','status','native_value','attribute','damage','heal','audio','video','animation','scene_entry','image','bgm','media_control','voice','screen','game_sound']);
   const supported=n=>n?.type==='effect'&&kinds.has(n.effect)&&!n.ref?.startsWith('timer:');
   function identity(value){if(typeof value!=='string'||!value.trim())throw Error('玩家名单不能含空白项');const v=value.trim();if(/^[A-Za-z0-9_]{1,16}$/.test(v))return v.toLowerCase();if(/^[a-f0-9]{32}$/i.test(v))return v.toLowerCase().replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'$1-$2-$3-$4-$5');if(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v))return v.toLowerCase();throw Error('玩家请填写游戏用户名或完整 UUID，不是显示名称或选择器');}
   function names(values){if(!Array.isArray(values)||values.length>128)throw Error('每份玩家名单最多 128 项');return [...new Set(values.map(identity))];}

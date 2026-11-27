@@ -33,10 +33,12 @@ public final class PlayerInventoryRules {
     }
     static void clear(){refresh(List.of());}
     @SubscribeEvent public static void stop(ServerStoppedEvent event){clear();}
+    static void invalidate(ServerPlayer player){memos.remove(player.getUUID());applied.remove(player.getUUID());}
     public static void update(ServerPlayer player){
         if(!player.isAlive()||player.isRemoved()||!ExternalRuleService.behaviorServiceActive(player.getServer()))return;
-        if(plan.rules().isEmpty()&&!PlayerInventoryBanks.managed(player))return;
         try{
+            var event=PlayerInventoryEventSelection.decision(player);
+            if(plan.rules().isEmpty()&&event==null&&!PlayerInventoryBanks.managed(player))return;
             var input=new BlueprintContext(ItemStack.EMPTY,player.level(),player,plan.refs());
             var values=plan.refs().stream().map(r->r.read(input)).toList();var position=plan.spatial()?input.position("actor"):null;
             var memo=memos.get(player.getUUID());
@@ -44,8 +46,9 @@ public final class PlayerInventoryRules {
                 CanvasPlayerInventory.Decision result=null;for(var rule:plan.rules()){if(!rule.matchesPlayer(player.getUUID(),player.getGameProfile().getName()))continue;var d=rule.evaluate(input);if(d.isPresent())result=result==null?d.get():result.merge(d.get());}
                 memo=new Memo(plan,values,position,result);memos.put(player.getUUID(),memo);
             }
-            if(memo.decision()!=null&&memo.decision().conflict()){notice(player,"背包规则同级冲突，保留当前方案；请调整检查卡优先级",null);return;}
-            var selection=memo.decision()==null?CanvasPlayerInventory.Selection.BASE:memo.decision().selection();
+            var decision=memo.decision();if(event!=null)decision=decision==null?event:decision.merge(event);
+            if(decision!=null&&decision.conflict()){notice(player,"背包规则同级冲突，保留当前方案；请调整检查卡优先级",null);return;}
+            var selection=decision==null?CanvasPlayerInventory.Selection.BASE:decision.selection();
             var last=applied.get(player.getUUID());if(last!=null&&last.player()==player&&last.selection().equals(selection))return;
             if(!PlayerInventoryBanks.select(player,selection))notice(player,"背包切换等待：请关闭容器、放下鼠标物品并清空合成格",null);
             else applied.put(player.getUUID(),new Applied(player,selection));
@@ -58,6 +61,6 @@ public final class PlayerInventoryRules {
     }
     @SubscribeEvent public static void tick(PlayerTickEvent.Post event){if(event.getEntity() instanceof ServerPlayer player)update(player);}
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event){memos.remove(event.getEntity().getUUID());warnings.remove(event.getEntity().getUUID());applied.remove(event.getEntity().getUUID());}
-    @SubscribeEvent public static void clone(PlayerEvent.Clone event){PlayerInventoryBanks.clone(event.getOriginal(),event.getEntity());memos.remove(event.getEntity().getUUID());applied.remove(event.getEntity().getUUID());}
+    @SubscribeEvent public static void clone(PlayerEvent.Clone event){PlayerInventoryBanks.clone(event.getOriginal(),event.getEntity());PlayerInventoryEventSelection.clone(event.getOriginal(),event.getEntity());memos.remove(event.getEntity().getUUID());applied.remove(event.getEntity().getUUID());}
     private PlayerInventoryRules(){}
 }

@@ -1,82 +1,61 @@
-# Reality Framework — Architecture & Version Specifications
+# 架构、版本与运行边界
 
-2026-10-29: feature packages and UI feature directories are implemented. See [feature modules and enforced boundaries](feature-modules-20261029.md) for current paths, shared APIs, and verification scope.
-
-## 1. Modular Hierarchy
+## 代码层级
 
 ```text
-reality-framework-next/
-├─ core/                         # Pure Java: graph, conditions, effects, holders and immutable domain contracts
-├─ common/                       # Loader-agnostic compilers, storage, asset validation and script host
-├─ script-worker/                # Isolated JavaScript process; no core/common/platform dependency
-├─ versions/
-│  └─ neoforge-1.21.1/           # NeoForge 1.21.1 platform adapter: Mod entrypoint, registry, lifecycle hooks
-├─ compat/neoforge-1.21.1/       # Optional Mod bridges; source/resource/test roots of the platform adapter
-├─ build-logic/                  # Architecture checks, development runs and release layout
-├─ archive/                      # Retired sources; never compiled or packaged
-└─ docs/                         # Project architecture, versions, and specifications
+core/                         纯 Java 领域模型、图求值与不可变契约
+common/                       无加载器依赖的编译、存储、素材和脚本宿主
+versions/neoforge-1.21.1/      游戏注册、事件、网络、实体、物品与客户端渲染
+compat/neoforge-1.21.1/        第三方 Mod 适配（编入平台源码集）
+script-worker/                独立 JavaScript 进程
+build-logic/                  构建边界、开发运行与 JAR 校验
+archive/                      退役源码，不编译／打包
+docs/                         当前说明；history/ 保存历史资料
+../creator-ui-prototype/      网页编辑器源代码
 ```
 
-## 2. Version Specifications
+依赖方向为平台依赖 common、common 依赖 core；core 不依赖 common/Gson/游戏平台。`compat` 不是需要玩家另装的本项目子 Mod，也不是独立 Gradle 子项目。第三方依赖由各自 Mod 提供，不随意嵌入 JarJar。
 
-| Runtime metadata | Authoritative property in gradle.properties | Purpose |
-|---|---|---|
-| `programVersion` | `program_version` | Semantic program release version |
-| `dataVersion` | `data_version` | World persistence schema version |
-| `protocolVersion` | `protocol_version` | Client/server network compatibility |
-| `resourceFormatVersion` | `resource_format_version` | Asset manifest and format version |
-| `mcAdapterVersion` | `mc_adapter_version` | Minecraft platform adapter target |
+功能包及公共接口见 [功能模块](FEATURE_MODULES.md)。网页以 `ui-modules.json` 排定加载顺序；`build-ui.cjs` 生成独立页面，`bundleExternalEditor` 生成并内嵌授权页面。不要手改生成 HTML。
 
-The five runtime values come from `gradle.properties`; Java metadata and the Mod manifest are generated from it. JarJar verification reads project coordinates and embedded metadata instead of hard-coded nested filenames.
+## 线程与所有权
 
-## Authoring and execution boundaries
+| 工作 | 归属与边界 |
+| --- | --- |
+| 草稿转换、哈希、编解码、稳定快照的组合 | 可执行纯数据计算；不可持有或访问活动世界对象 |
+| 建筑缓存 IO／解码／编译 | 使用现有有界执行器；结果携带会话、世界、代际身份 |
+| 实际世界、实体、背包与效果提交 | 对应游戏线程；异步返回后先复核，再有界应用 |
+| 模型与显卡资源、媒体纹理 | 遵守客户端／渲染线程契约；停止时取消任务并释放资源 |
+| 网页编辑与请求等待 | 浏览器；收到旧回执不自动重发或覆盖较新状态 |
 
-The sibling `../creator-ui-prototype` is the external editor source. `ui-modules.json` defines the ordered build inputs; `build-ui.cjs` produces the standalone page, and `bundleExternalEditor` embeds the authenticated variant in the Mod. NeoForge `processResources` depends on this chain. Do not edit generated HTML directly.
+建筑缓存包含下载字节、解码／组合数据与渲染资源等不同层次。数据命中不等于模型或显卡缓冲必然复用；光照、邻居和资源版本改变仍可能需要刷新。逐个玩家视图隔离不能为了复用缓存而取消。
 
-- Draft model: `project-model.cjs` (version 4, canvas schema 1), `studio-seed.json`, `studio-persistence.js` and `studio-database.js`.
-- Browser graph domains: `graph/world.cjs`, `conditions.cjs`, `events.cjs`, `player-rules.cjs`; `canvas-engine.cjs` exposes the shared API. UI/preview remains an authoring aid, not server authority.
-- Inventory selection: `graph/player-inventory.cjs`, `ExternalPlayerInventoryCompiler` and `CanvasPlayerInventory` share conditional profile/death-policy semantics; `PlayerInventoryRules` resolves per-player dependencies and `PlayerInventoryBanks` moves the 41 native inventory slots at a safe menu/use boundary. External rule storage format 29 adds inventories while retaining the existing reader for earlier rule catalogs without that field.
-- Game compilation: `common.creator.External*Compiler` converts a draft into immutable core programs and checks server-supported semantics before publication.
-- Shared preparation: `ExternalDraftNormalizer` owns one private draft copy and the ordered lowering passes used by content, world and player compiler entry points. `ExternalContentPreparation` prepares assets, plans their addresses, validates bindings and compiles a content product for publication/generation/instance editing. It does not authorize or commit. See `unified-authoring-pipeline-20261029.md`.
-- Core evaluation: `CanvasEventProgram` owns the validated program; `CanvasEventEvaluator` traverses it without changing holders or invoking guest code.
-- Platform: authorized external editor requests enter `ExternalEditorService`; Minecraft actions and lifecycle remain in NeoForge. `CreatorRequest` / `CreatorResult` are process-local operations, not network packets. `RealityPayloadRegistration` owns channel registration; `NeoForgeNetworkHandler` owns dispatch helpers.
-- Commands: `RealityServerCommands` composes eight domain trees under the same creator permission gate; each domain owns its handlers.
-- JavaScript: `WorkerSession` validates connection generation, ordered request IDs, source hashes and reply identity; `GuestExecutor` owns guest execution. The engine is a private archive, not Minecraft's classpath or JarJar.
+## 版本来源
 
-Current drafts are deliberately isolated from old drafts. Browser storage uses `reality:studio-v4`; the world draft is `world/reality/data/external-editor-v4-draft.json`. `EditorDocumentFormat` rejects mismatched uploads. Old browser keys and `external-editor-draft.json` are not read, converted or deleted. This is a fresh-project release, not an upgrade guarantee.
+| 属性 | 含义 |
+| --- | --- |
+| `program_version` | 程序版本 |
+| `data_version` | 总体数据元信息 |
+| `protocol_version` | 联机兼容协议 |
+| `resource_format_version` | 资源格式元信息 |
+| `mc_adapter_version` | MC 平台适配目标 |
 
-Player variable definitions expose `playerVisible` (default true) solely for the in-game player panel and pinned HUD. Values continue to synchronize and drive conditions, effects and rendering. Explicit database/content/rule publication can update this flag without overwriting existing numeric definitions or holder balances; additive instance imports cannot override it. Variable-catalog format 3 persists the flag, and formats 1/2 retain their previous visible behavior when loaded. This is UI visibility, not a data-secrecy boundary. Explicit author-authored player-value display effects are unaffected.
+这些值来自 [gradle.properties](../gradle.properties)，构建生成运行元信息和 Mod 清单。各领域存储还有自己的 schema/version，应查相应 reader／codec；不能用总 data_version 推断所有旧文件都可升级。文档不重复固定当前协议号。
 
-`SafeFileWriter` centralizes complete UTF-8 writes, path checks before directory creation and replacement, unique temporary files, and cleanup. Domain stores keep their schema/revision logic and injected path policies. Ledgers that require strictly atomic commits retain their own stricter implementation.
+草稿目前使用 `reality:studio-v4` 与世界 `reality/data/external-editor-v4-draft.json`；`EditorDocumentFormat` 校验上传格式。旧浏览器键和旧草稿文件不自动变成新草稿，不擅删旧数据。
 
-`check/build` enforce architecture imports/qualified-reference boundaries, source-level editor regressions and JarJar/private-worker layout. Headless browser integration and real-game/renderer acceptance remain separate checks.
+## 数据与恢复
 
-Local release deployment follows `PLAYTEST_CLIENT_DEPLOYMENT.md`: the user-designated Deep-Space-Drifter client receives completed releases for manual playtesting; automated/game QA stays in isolated instances and must not modify that live client or its worlds.
+世界规则、草稿、数值和建筑数据使用世界作用域存储；客户端下载缓存使用服务器／世界身份隔离。确切路径由各 store 与路径工具定义，不能把示例目录名当作允许批量删除的清单。缓存清理沿用服务器批准、正在使用内容保护及安全路径检查。
 
-Optional Mod dependencies stay outside JarJar. Compatibility sources live in `compat/neoforge-1.21.1` and compile into the platform adapter; this is not a separate Gradle module. Jade request protection is server-side as well as client tooltip filtering. Simple Voice Chat now has policy, range and pitch processing under `compat/voice`; the older coexistence-only description is historical. YSM adapters target independently inspected official NeoForge versions 2.4.1 and 2.6.5 (`2.6.5-neoforge+mc1.21.1`). Original player attachments, model selection and synchronization are not rewritten by observer-local overrides. See the corresponding source and per-change evidence for current support; `INVENTORY_AND_OPTIONAL_COMPAT_20261013.md` records the original integration scope rather than certifying all later features.
+`SafeFileWriter` 在创建目录和替换前检查路径，用同目录临时文件完成写入；优先原子移动，不支持时退普通替换。要求严格原子账本的模块保留自己的更严格实现。
 
-## 3. Runtime Directory Boundaries
+条件背包的非活动方案保存在原生玩家 NBT `ForgeData.reality:inventory_banks`，与实际 Inventory 同一次玩家存档。活动方案只存在于实际 41 格背包，不另存可重复提取的副本。备份必须包含玩家存档，不能只复制 `reality/data`。末影箱、鼠标／合成槽和第三方饰品不属于这 41 格方案。
 
-Data persistence is strictly separated from program files and JAR distributions:
+死亡掉落归属不明时，`uncertainDrops` 与 `reality:inventory_death_hold` 保留恢复证据并阻止自动重放；不能靠清标记解决未知掉落，否则可能重复物品。
 
-### World Runtime Boundary
-```text
-<world_dir>/reality/
-  ├── data/    (variable states, rules, reality objects)
-  ├── assets/  (world-scoped textures, models, audio)
-  └── backups/ (snapshots created before migration)
-```
+## 第三方与验证
 
-### Client Runtime Boundary
-```text
-<game_dir>/reality/
-  ├── assets/ (client-local user assets)
-  ├── cache/  (downloaded or generated cache, safe to delete)
-  └── logs/   (reality debug and migration logs)
-```
+Sodium、YSM、语音、AE2 等适配在 compat；支持范围必须结合当前适配器和对应批次证据判断，不能由“共存”推断所有功能都兼容。观察者外观覆盖不能改写其他玩家的原生身份和同步数据。玩家数值的 `playerVisible` 只控制面板显示，不是保密或权限机制。
 
-### Native player inventory transaction boundary
-
-Inactive inventory profiles are the deliberate exception to custom world JSON storage: they are saved as `ForgeData.reality:inventory_banks` in the same native player save as `Inventory`. The active profile exists only in the actual 41-slot inventory, never as a second withdrawable snapshot. This avoids cross-file half-commit duplication. Back up the whole world/player save, not only `world/reality/data`. Ender chests, cursor/crafting menu slots, experience and third-party accessory inventories are outside this profile domain.
-
-An uncertain foreign death-drop callback retains `uncertainDrops` and sets `ForgeData.reality:inventory_death_hold`. The adapter stops automated replay/switching and keeps the evidence for manual recovery; clearing this hold blindly can duplicate already-emitted items. Missing mod items or invalid saved data also fail closed before installing the destination inventory.
+构建检查依赖方向、模块清单和 JAR 布局。静态检查、单测、隔离网页、真实客户端、多人和性能证据分开记录，见 [开发指引](../CONTRIBUTING.md)。安装只遵循 [交付规则](../DELIVERY_POLICY.md)，自动测试使用隔离环境。

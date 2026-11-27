@@ -25,8 +25,9 @@ public final class PeekRenderer {
     private static RenderLevelStageEvent timepieceFrame;
     static PeekViewVolume.PixelRect timepieceRect;
     public static boolean prepareTimepiece(PeekViewVolume.PixelRect rect) {
-        timepieceFrameReady=false;
         if(timepieceFrame==null || rect.empty() || !PeekSession.timepieceVisible())return false;
+        if(timepieceFrameReady&&rect.equals(timepieceRect))return true;
+        timepieceFrameReady=false;
         timepieceRect=rect;
         renderScene(timepieceFrame);
         return timepieceFrameReady;
@@ -34,10 +35,11 @@ public final class PeekRenderer {
     public static int timepieceTexture() {
         return timepieceFrameReady && target != null && PeekSession.timepieceVisible() ? target.getColorTextureId() : -1;
     }
-    static boolean modelSurface(){return PublishedPeek.surface()!=null;}
+    static boolean modelSurface(){return PublishedPeek.active()&&!PublishedPeek.watch();}
     static boolean prepareSurface(PeekViewVolume.PixelRect rect){
-        timepieceFrameReady=false;
         if(timepieceFrame==null||rect.empty()||!modelSurface()||!PeekSession.visible())return false;
+        if(timepieceFrameReady&&rect.equals(timepieceRect))return true;
+        timepieceFrameReady=false;
         timepieceRect=rect;renderScene(timepieceFrame);return timepieceFrameReady;
     }
     static int surfaceTexture(){return timepieceFrameReady&&target!=null&&modelSurface()&&PeekSession.visible()?target.getColorTextureId():-1;}
@@ -55,6 +57,7 @@ public final class PeekRenderer {
     private static final PeekTerrain terrain = new PeekTerrain();
     public static void invalidate() { warmup.reset();warmVisits=0;warmMillis=0;terrain.close(); PeekEntities.clear(); PeekBlockEntities.clear(); occlusion.close(); occlusionEpoch++; renderedFrames=0;hiddenFrames=0;nextReport=0; }
     public static boolean tracksTerrain(){return PeekSession.enabled||terrain.hasCachedSections();}
+    static void buildingViewChanged(){terrain.reselect();}
     public static void sectionDirty(int x,int y,int z) { if(tracksTerrain())terrain.dirty(x,y,z); }
     public static String status() { return terrain.status()+String.format(java.util.Locale.ROOT,
             " [peek-pane-v6] 窗口像素区域 %.1f%%；窥视 CPU 提交均值 %.2f ms（不含 GPU 完成时间）；遮挡跳过 %d 帧。",pixelFraction*100,cpuMillis,hiddenFrames)+String.format(java.util.Locale.ROOT," 预热执行 %d 次；最近 %.2f ms。",warmVisits,warmMillis); }
@@ -220,7 +223,7 @@ public final class PeekRenderer {
     }
     private static void prepareHidden(RenderLevelStageEvent event,Vec3 eye){
         var mc=Minecraft.getInstance();
-        if(PeekSession.hand||!warmup.acquire(System.nanoTime(),eye.distanceTo(PeekSession.center),mc.isPaused()))return;
+        if(PublishedPeek.active()||PeekSession.hand||!warmup.acquire(System.nanoTime(),eye.distanceTo(PeekSession.center),mc.isPaused()))return;
         long started=System.nanoTime();
         // Warmup creates/uploads cached meshes only. It does not allocate a scene FBO or render entities.
         int vao=GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);

@@ -20,6 +20,7 @@ final class ExternalObjectEventCompiler {
     record Event(CanvasEventProgram program,JsonObject source) {}
     record Result(List<Event> events,Set<VariableDefinition> definitions) {}
     static Result extract(JsonObject studio,JsonObject board,Set<String> selfRefs,VariableDomain domain){
+        for(var raw:board.getAsJsonArray("nodes"))if(raw.getAsJsonObject().has("itemArea"))throw new IllegalArgumentException("箱内物品影响范围请设置在物品主流程；放置方块使用方块玩家范围");
         String boardId=text(board,"id","");var nodes=new LinkedHashMap<String,JsonObject>();var outputs=new HashMap<String,List<JsonObject>>();var degree=new HashMap<String,Integer>();
         for(var raw:board.getAsJsonArray("nodes")){var n=raw.getAsJsonObject();String id=text(n,"id","");if(id.isBlank()||nodes.put(id,n)!=null)throw new IllegalArgumentException("对象卡片身份重复或为空");degree.put(id,0);if(n.has("players")&&!Set.of("trigger","function").contains(text(n,"type","")))throw new IllegalArgumentException("玩家选择只能配置在事件入口，不要在条件或效果卡上重复配置");}
         if(nodes.size()>256||board.getAsJsonArray("edges").size()>1024)throw new IllegalArgumentException("对象事件图超过安全容量");

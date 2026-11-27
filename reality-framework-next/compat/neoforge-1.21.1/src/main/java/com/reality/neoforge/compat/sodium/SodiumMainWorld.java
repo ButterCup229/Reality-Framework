@@ -9,8 +9,9 @@ import net.minecraft.core.SectionPos;
 public final class SodiumMainWorld {
     public record Load(boolean available,int workers,int busy,int queued,int uploads) {}
     public record Section(boolean present,boolean built,boolean busy,int submitted,int uploaded) {}
+    public record Visibility(boolean available,boolean visible) {}
     private static Object manager;
-    private static Method instance,getBuilder,workers,busy,queued,isBuilt,running,pending,submitted,uploaded;
+    private static Method instance,getBuilder,workers,busy,queued,isBuilt,running,pending,submitted,uploaded,isVisible;
     private static Field managerField,resultsField,sectionsField;
     private static boolean checked,supported,failed;
     private static long samples,limited;
@@ -23,6 +24,15 @@ public final class SodiumMainWorld {
         }catch(ReflectiveOperationException error){throw new IllegalStateException("Audited Sodium result metric changed",error);}
     }
     private SodiumMainWorld() {}
+    /** Capability gate for the production workflow. Keep version knowledge here;
+     * no client classes are loaded by server-side transfer tuning. */
+    public static boolean supportsBuildingWorkflow(){
+        if(!checked){
+            if(net.neoforged.fml.ModList.get()==null)return false;
+            try{connect();}catch(ReflectiveOperationException|RuntimeException error){disable(error);}
+        }
+        return supported&&!failed;
+    }
     private static boolean connect() throws ReflectiveOperationException {
         if(!checked){
             checked=true;
@@ -34,6 +44,7 @@ public final class SodiumMainWorld {
                 instance=type.getMethod("instance");managerField=type.getDeclaredField("renderSectionManager");managerField.setAccessible(true);
                 var m=Class.forName("net.caffeinemc.mods.sodium.client.render.chunk.RenderSectionManager");
                 getBuilder=m.getMethod("getBuilder");resultsField=m.getDeclaredField("buildResults");resultsField.setAccessible(true);
+                isVisible=m.getMethod("isSectionVisible",int.class,int.class,int.class);
                 sectionsField=m.getDeclaredField("sectionByPosition");sectionsField.setAccessible(true);
                 var b=Class.forName("net.caffeinemc.mods.sodium.client.render.chunk.compile.executor.ChunkBuilder");
                 workers=b.getMethod("getTotalThreadCount");busy=b.getMethod("getBusyThreadCount");queued=b.getMethod("getScheduledJobCount");
@@ -76,6 +87,26 @@ public final class SodiumMainWorld {
             return new Section(true,(boolean)isBuilt.invoke(s),running.invoke(s)!=null||(int)pending.invoke(s)!=0,
                     (int)submitted.invoke(s),(int)uploaded.invoke(s));
         }catch(ReflectiveOperationException|RuntimeException error){disable(error);return new Section(false,false,false,0,0);}
+    }
+    /** Actual last-frame visibility, including Sodium's occlusion traversal.
+     * QA must distinguish an unavailable bridge from a legitimately hidden section. */
+    public static Visibility visibility(SectionPos pos){
+        try{
+            if(!connect())return new Visibility(false,false);
+            return new Visibility(true,(boolean)isVisible.invoke(manager,pos.x(),pos.y(),pos.z()));
+        }catch(ReflectiveOperationException|RuntimeException error){disable(error);return new Visibility(false,false);}
+    }
+    /** The audited renderer only marks a built hidden section pending here;
+     * traversal admits its rebuild when visible. Unknown versions or missing/
+     * initial sections must retain the normal notification/first-build budget. */
+    public static boolean deferredRebuild(SectionPos pos){
+        try{
+            if(!connect())return false;
+            var map=(it.unimi.dsi.fastutil.longs.Long2ReferenceMap<?>)sectionsField.get(manager);
+            var section=map.get(pos.asLong());
+            return section!=null&&(boolean)isBuilt.invoke(section)
+                    &&!(boolean)isVisible.invoke(manager,pos.x(),pos.y(),pos.z());
+        }catch(ReflectiveOperationException|RuntimeException error){disable(error);return false;}
     }
     public static String diagnostics(){return "SodiumMainWorld[samples="+samples+", limited="+limited+", load="+last+"]";}
     public static void reset(){manager=null;last=new Load(false,0,0,0,0);samples=limited=0;}

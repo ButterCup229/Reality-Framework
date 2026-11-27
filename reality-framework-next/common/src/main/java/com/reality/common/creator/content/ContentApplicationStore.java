@@ -26,12 +26,26 @@ public final class ContentApplicationStore {
     public List<Entry> entries(){return current.entries();}
     public Optional<Entry> find(UUID id){return Optional.ofNullable(index.get(id));}
     private void reindex(){var next=new HashMap<UUID,Entry>();current.entries().forEach(e->next.put(e.id(),e));index=Map.copyOf(next);}
+    // 缺记录时的 true 用于兼容尚未进入应用目录的旧内容；这不是编辑权限判断，也不代表草稿已发布。
     public boolean active(UUID id){return find(id).map(e->e.applied()&&e.enabled()).orElse(true);}
     public Set<UUID> inactive(){var ids=new HashSet<UUID>();for(var row:current.entries())if(!row.applied()||!row.enabled())ids.add(row.id());return Set.copyOf(ids);}
+    // 停用推进代际，使旧异步结果不能在重新启用后冒充当前结果；草稿和实物数据不在本表中。
+    // 先完整写盘再替换 current／index，写入失败时内存不能先表现成应用成功。
     public void put(Entry entry)throws IOException{
-        var old=find(entry.id()).orElse(null);long generation=old==null?0:old.generation();if(old!=null&&old.enabled()&&!entry.enabled())generation=Math.addExact(generation,1);
-        entry=new Entry(entry.id(),entry.board(),entry.kind(),entry.name(),entry.applied(),entry.enabled(),generation);
-        var rows=new ArrayList<>(current.entries());var id=entry.id();rows.removeIf(e->e.id().equals(id));rows.add(entry);var next=new Document(1,Math.addExact(current.revision(),1),List.copyOf(rows));validate(next);
+        putAll(List.of(entry));
+    }
+    /** One durable replacement for a board's content switches; a failed write changes none of them. */
+    public void putAll(Collection<Entry> updates)throws IOException{
+        if(updates.isEmpty())return;
+        var rows=new LinkedHashMap<UUID,Entry>();current.entries().forEach(e->rows.put(e.id(),e));
+        var seen=new HashSet<UUID>();
+        for(var entry:updates){
+            if(!seen.add(entry.id()))throw new IllegalArgumentException("重复应用身份");
+            var old=index.get(entry.id());long generation=old==null?0:old.generation();
+            if(old!=null&&old.enabled()&&!entry.enabled())generation=Math.addExact(generation,1);
+            rows.put(entry.id(),new Entry(entry.id(),entry.board(),entry.kind(),entry.name(),entry.applied(),entry.enabled(),generation));
+        }
+        var next=new Document(1,Math.addExact(current.revision(),1),List.copyOf(rows.values()));validate(next);
         SafeFileWriter.writeUtf8(root,file,JSON.toJson(next));current=next;reindex();
     }
     private static void validate(Document doc){

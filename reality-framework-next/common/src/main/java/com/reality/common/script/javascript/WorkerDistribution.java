@@ -1,22 +1,40 @@
 package com.reality.common.script.javascript;
 
+import com.reality.common.resource.ContentHash;
 import com.google.gson.*;
 import java.io.*;
 import java.nio.file.*;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.*;
 
 /** A distribution pinned by a manifest digest supplied by trusted application packaging, not by the editor. */
 public final class WorkerDistribution {
     public static final String MAIN_CLASS = "com.reality.scriptworker.WorkerMain";
     private final Path root; private final String manifestHash; private final List<Path> jars;
-    private WorkerDistribution(Path root, String hash, List<Path> jars) { this.root = root; manifestHash = hash; this.jars = List.copyOf(jars); }
+    private final Path externalEngine;
+    private final String externalHash;
+
+    private WorkerDistribution(Path root, String hash, List<Path> jars, Path externalEngine, String externalHash) {
+        this.root = root;
+        this.manifestHash = hash;
+        this.jars = List.copyOf(jars);
+        this.externalEngine = externalEngine;
+        this.externalHash = externalHash;
+    }
+
+    /** Only NeoForge supplies this file. Card content cannot specify a classpath. */
+    public WorkerDistribution withExternalEngine(Path installedMod) throws IOException {
+        Path engine = installedMod.toRealPath();
+        if (!Files.isRegularFile(engine)) throw new IOException("Rhino Mod JAR required");
+        var classpath = new ArrayList<>(jars);
+        classpath.add(engine);
+        return new WorkerDistribution(root, manifestHash, classpath, engine, hashFile(engine));
+    }
+
     public Path root() { return root; }
     public String manifestHash() { return manifestHash; }
     public List<Path> jars() { return jars; }
     public String classpath() { return String.join(File.pathSeparator, jars.stream().map(Path::toString).toList()); }
-    public void verify() throws IOException { load(root, manifestHash); }
+    public void verify() throws IOException { load(root, manifestHash); if (externalEngine != null && !externalHash.equals(hashFile(externalEngine))) throw new IOException("Installed Rhino changed"); }
 
     public static WorkerDistribution load(Path directory, String trustedManifestHash) throws IOException {
         if (trustedManifestHash == null || !trustedManifestHash.matches("[0-9a-f]{64}")) throw new IOException("TRUSTED_MANIFEST_HASH_REQUIRED");
@@ -30,7 +48,7 @@ public final class WorkerDistribution {
             if (JavaScriptProtocol.integer(json, "format") != 1 || JavaScriptProtocol.integer(json, "protocol") != JavaScriptProtocol.VERSION
                     || JavaScriptProtocol.integer(json, "sourceVersion") != JavaScriptProgram.SOURCE_VERSION
                     || !JavaScriptProgram.API_VERSION.equals(JavaScriptProtocol.text(json.get("apiVersion"), 32))
-                    || !"24.1.2".equals(JavaScriptProtocol.text(json.get("engineVersion"), 32))
+                    || !"kubejs-rhino-2101".equals(JavaScriptProtocol.text(json.get("engineVersion"), 32))
                     || !MAIN_CLASS.equals(JavaScriptProtocol.text(json.get("mainClass"), 128))) throw new IOException("UNSUPPORTED_RUNTIME_MANIFEST");
             JsonArray entries = json.getAsJsonArray("jars");
             if (entries.size() < 2 || entries.size() > 32) throw new IOException("RUNTIME_JAR_COUNT");
@@ -45,14 +63,10 @@ public final class WorkerDistribution {
                 if (!hash.equals(hashFile(jar))) throw new IOException("RUNTIME_JAR_HASH_MISMATCH: " + name);
                 paths.add(jar);
             }
-            return new WorkerDistribution(root, trustedManifestHash, paths);
+            return new WorkerDistribution(root, trustedManifestHash, paths, null, null);
         } catch (RuntimeException invalid) { throw new IOException("INVALID_RUNTIME_MANIFEST", invalid); }
     }
     private static String hashFile(Path file) throws IOException {
-        try {
-            var digest = MessageDigest.getInstance("SHA-256");
-            try (var input = Files.newInputStream(file)) { byte[] buffer = new byte[16384]; for (int n; (n = input.read(buffer)) != -1;) digest.update(buffer, 0, n); }
-            return HexFormat.of().formatHex(digest.digest());
-        } catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+        return ContentHash.sha256File(file);
     }
 }

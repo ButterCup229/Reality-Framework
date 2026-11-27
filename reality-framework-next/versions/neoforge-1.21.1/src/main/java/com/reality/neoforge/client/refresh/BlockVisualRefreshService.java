@@ -1,6 +1,7 @@
 package com.reality.neoforge.client.refresh;
 
 import net.minecraft.client.Minecraft;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.SectionPos;
@@ -33,6 +34,16 @@ public final class BlockVisualRefreshService {
     public static final int SECTION_BUDGET_PER_TICK = 4;
 
     private final LinkedHashSet<SectionPos> queuedPositions = new LinkedHashSet<>();
+    // Neighbor callbacks repeatedly address the same 3x3x3 cube. Positions contain
+    // only coordinates; queue membership, priority and invalidation are still live.
+    private final SectionPos[] nearbyCoordinates = new SectionPos[64];
+    // Structural work has already passed count admission. Its light publications
+    // and neighbor invalidations must not acquire a second refresh-count quota.
+    private final Set<SectionPos> admittedBuilding = new HashSet<>();
+    private long ordinaryDispatched,admittedDispatched;
+    private final RefreshPriorityIndex scheduling=new RefreshPriorityIndex();
+    private final com.reality.neoforge.creator.building.BuildingNearFirstWindow.Window nearWindow =
+            new com.reality.neoforge.creator.building.BuildingNearFirstWindow.Window();
     // Same live membership, separate rotating inspection order. Never rotates FIFO age.
     // No tombstones/history: removal, unload and clear update both sets immediately.
     private final LinkedHashSet<SectionPos> visibilityScanOrder = new LinkedHashSet<>();
@@ -41,16 +52,21 @@ public final class BlockVisualRefreshService {
     private int batchDepth;
     private long batchedNotifications;
     private long dispatchTicks, dispatchNanos, maxDispatchNanos, dispatchedSections;
+    private long schedulePasses,countLimitedSelections,timeBudgetReached,allLightBlocked;
+    private int maxTickProcessed,maxQueued;
+    private long fastAirNotifications;
     private final RefreshRateGate<SectionPos> rateGate = new RefreshRateGate<>();
     private boolean rateLimited;
     private boolean dispatching;
+    private long workflowTick,lightDeferred,lightPublicationsCaptured,fastHiddenNotifications;
+    private final Map<SectionPos,Long> lightWaitSince=new HashMap<>();
     private final SectionApplicationRefresh<SectionPos> applicationRefresh = new SectionApplicationRefresh<>();
     private Object applicationOwner;
     private java.util.function.BooleanSupplier applicationWorld, applicationPending;
-    private final Map<Long, Set<SectionPos>> queuedByChunk = new HashMap<>();
+    private final Long2ObjectOpenHashMap<Set<SectionPos>> queuedByChunk = new Long2ObjectOpenHashMap<>();
     private final Map<ResourceLocation, Set<SectionPos>> sectionsByBlock = new HashMap<>();
     private final Map<SectionPos, Set<ResourceLocation>> blocksBySection = new HashMap<>();
-    private final Map<Long, Set<SectionPos>> sectionsByChunk = new HashMap<>();
+    private final Long2ObjectOpenHashMap<Set<SectionPos>> sectionsByChunk = new Long2ObjectOpenHashMap<>();
     private Set<ResourceLocation> trackedBlockTypes = Set.of();
 
     private BlockVisualRefreshService() {}
@@ -103,6 +119,7 @@ public final class BlockVisualRefreshService {
             return;
         }
         com.reality.neoforge.client.buildingcache.ClientBuildingCache.nativeColumnLoaded(chunk.getPos().x,chunk.getPos().z);
+        com.reality.neoforge.client.render.block.SpatialBuildingLight.changed((ClientLevel)event.getLevel(),chunk.getPos().x,chunk.getPos().z);
         indexChunk(chunk);
         relightChunk(chunk.getPos().x,chunk.getPos().z);
     }
@@ -114,6 +131,7 @@ public final class BlockVisualRefreshService {
         }
         int chunkX = chunk.getPos().x;
         int chunkZ = chunk.getPos().z;
+        com.reality.neoforge.client.render.block.SpatialBuildingLight.changed((ClientLevel)event.getLevel(),chunkX,chunkZ);
         com.reality.neoforge.client.render.block.NativeVisualLighting.unload(chunkX,chunkZ);
         com.reality.neoforge.client.render.block.ClientBuildingScenes.unload(chunkX,chunkZ);
         com.reality.neoforge.client.buildingcache.ClientBuildingCache.unload(chunkX,chunkZ);
@@ -127,7 +145,7 @@ public final class BlockVisualRefreshService {
         }
         // Canvas-only sections need not occur in the legacy tracked-type index.
         var queued = queuedByChunk.remove(key);
-        if (queued != null) { queuedPositions.removeAll(queued); visibilityScanOrder.removeAll(queued); initialMeshRequested.removeAll(queued); }
+        if (queued != null) { queuedPositions.removeAll(queued); admittedBuilding.removeAll(queued); visibilityScanOrder.removeAll(queued); initialMeshRequested.removeAll(queued);for(var section:queued){scheduling.remove(section);lightWaitSince.remove(section);} }
     }
 
     /**
@@ -193,9 +211,23 @@ public final class BlockVisualRefreshService {
 
     public synchronized void enqueueSection(SectionPos section) {
         if (section != null && queuedPositions.add(section)) {
+            scheduling.put(section,ClientBuildingSchedule.rank(section));
             visibilityScanOrder.add(section);
             queuedByChunk.computeIfAbsent(chunkKey(section), ignored -> new HashSet<>()).add(section);
         }
+    }
+    synchronized void enqueueAdmittedBuilding(SectionPos section){
+        if(section!=null){
+            if(!com.reality.neoforge.creator.building.BuildingTransferTuning.legacyRefreshQuota() && !admittedBuilding.add(section))return;
+            enqueueSection(section);
+        }
+    }
+
+    private SectionPos coordinate(int x, int y, int z) {
+        int slot = ((x & 3) << 4) | ((y & 3) << 2) | (z & 3);
+        var prior = nearbyCoordinates[slot];
+        if (prior != null && prior.x() == x && prior.y() == y && prior.z() == z) return prior;
+        return nearbyCoordinates[slot] = SectionPos.of(x, y, z);
     }
 
     /** Coalesce our cache application and incoming building batches. Block changes, BE lifecycle and lighting still
@@ -208,6 +240,19 @@ public final class BlockVisualRefreshService {
         if (batchDepth == 0 || batchThread != Thread.currentThread()) throw new IllegalStateException("Unbalanced render batch");
         if (batchDepth == 1 && applicationOwner != null) throw new IllegalStateException("Unclosed section application");
         if (--batchDepth == 0) batchThread = null;
+    }
+
+    /** Only tags checks caused by our structure/packet application on its owning thread. */
+    public synchronized boolean capturingBuilding(){
+        return (batchDepth>0&&batchThread==Thread.currentThread())||BuildingRefreshBatch.receivingOnClientThread();
+    }
+    /** Native light publication must rejoin the same final mesh queue, including
+     * Sodium's neighbor helper which bypasses individual dirty notifications. */
+    public synchronized boolean captureBuildingLight(int x,int y,int z){
+        if(dispatching||!com.reality.neoforge.client.render.block.ClientLightScheduler.publishingBuilding())return false;
+        lightPublicationsCaptured++;
+        for(int dx=-1;dx<=1;dx++)for(int dy=-1;dy<=1;dy++)for(int dz=-1;dz<=1;dz++)enqueueAdmittedBuilding(coordinate(x+dx,y+dy,z+dz));
+        return true;
     }
 
     /** Observes an existing cache Use; does not own, cancel or reschedule that Use. */
@@ -228,18 +273,21 @@ public final class BlockVisualRefreshService {
             throw new IllegalStateException("Unbalanced section application");
         applicationOwner = null;
         applicationWorld = applicationPending = null;
-        if (completeOrFailed) applicationRefresh.finish(owner, this::enqueueSection);
+        if (completeOrFailed) applicationRefresh.finish(owner, this::enqueueAdmittedBuilding);
     }
 
     private void enqueueCapturedSection(SectionPos section) {
         if (applicationOwner == null || ClientRenderConfig.applyWaitTicks() == 0
                 || !applicationRefresh.defer(applicationOwner, applicationWorld, applicationPending, section))
-            enqueueSection(section);
+            enqueueAdmittedBuilding(section);
     }
     public synchronized boolean captureBuildingDirty(int x,int y,int z) {
         if (dispatching) return false;
-        if ((batchDepth == 0 || batchThread != Thread.currentThread()) && !BuildingRefreshBatch.receivingOnClientThread()) return false;
-        batchedNotifications++; enqueueCapturedSection(SectionPos.of(x,y,z)); return true;
+        if (!capturingBuilding()&&!com.reality.neoforge.client.render.block.ClientLightScheduler.publishingBuilding()) return false;
+        // ClientChunkCache.onLightUpdate uses the single-section overload in
+        // 1.21.1. Count both entry points, not only the neighbor helper.
+        if(com.reality.neoforge.client.render.block.ClientLightScheduler.publishingBuilding())lightPublicationsCaptured++;
+        batchedNotifications++; enqueueCapturedSection(coordinate(x,y,z)); return true;
     }
     public synchronized boolean captureBuildingBlock(net.minecraft.core.BlockPos pos) {
         if (dispatching) return false;
@@ -257,7 +305,7 @@ public final class BlockVisualRefreshService {
         for(int x=(pos.getX()-1)>>4;x<=((pos.getX()+1)>>4);x++)
             for(int y=(pos.getY()-1)>>4;y<=((pos.getY()+1)>>4);y++)
                 for(int z=(pos.getZ()-1)>>4;z<=((pos.getZ()+1)>>4);z++) {
-                    var section = SectionPos.of(x,y,z);
+                    var section = coordinate(x,y,z);
                     if (captured) enqueueCapturedSection(section); else enqueueSection(section);
                 }
     }
@@ -268,6 +316,9 @@ public final class BlockVisualRefreshService {
         while (drained.size() < budget && iterator.hasNext()) {
             SectionPos section = iterator.next();
             iterator.remove();
+            admittedBuilding.remove(section);
+            lightWaitSince.remove(section);
+            scheduling.remove(section);
             visibilityScanOrder.remove(section);
             removeChunkMember(queuedByChunk, section);
             drained.add(section);
@@ -287,31 +338,73 @@ public final class BlockVisualRefreshService {
             case NEAR_FIRST -> new SectionRefreshOrder.View(camera.x, camera.y, camera.z);
             case FIFO -> null;
         };
-        int supply = com.reality.neoforge.compat.sodium.SodiumMainWorld.refreshBudget(ClientRenderConfig.sections());
+        // Building hints override the generic visual-rule preference. Spatial
+        // ordering is never allowed to reverse an authoritative overlap result.
+        if(ClientBuildingSchedule.active()&&scheduling.prioritized())view=new SectionRefreshOrder.View(camera.x,camera.y,camera.z,null,
+                ClientRenderConfig.buildingOrder(),ClientBuildingSchedule::rank);
+        int configured=ClientRenderConfig.sections();
+        int supply = com.reality.neoforge.compat.sodium.SodiumMainWorld.refreshBudget(configured==0?Integer.MAX_VALUE:configured);
+        if (pacedRefresh() && configured > 0) supply = Math.min(supply, configured);
         rateLimited = true;
-        try { processScheduled(supply, Math.min(supply,ClientRenderConfig.backgroundSections()),
-                ClientRenderConfig.nanos(), view,
+        try { processTickScheduled(supply==Integer.MAX_VALUE?0:supply,
+                Long.MAX_VALUE, view,
                 section->{var chunk=minecraft.level.getChunkSource().getChunk(section.x(),section.z(),false);
                     int index=minecraft.level.getSectionIndexFromSectionY(section.y());
                     // An air section can still have an old non-air mesh that must be cleared.
                     return chunk!=null&&index>=0&&index<chunk.getSections().length;},
                 section->minecraft.levelRenderer.isSectionCompiled(section.origin()),
+                section->{var chunk=minecraft.level.getChunkSource().getChunk(section.x(),section.z(),false);
+                    int index=minecraft.level.getSectionIndexFromSectionY(section.y());
+                    return chunk!=null&&index>=0&&index<chunk.getSections().length&&chunk.getSection(index).hasOnlyAir();},
+                section->com.reality.neoforge.client.render.block.ClientLightScheduler.workflowEnabled()
+                        &&com.reality.neoforge.compat.sodium.SodiumMainWorld.deferredRebuild(section),
                 section->minecraft.levelRenderer.setSectionDirty(section.x(),section.y(),section.z()),
                 System::nanoTime); } finally { rateLimited = false; }
     }
 
+    private static boolean pacedRefresh() {
+        return com.reality.neoforge.client.render.block.BuildingLightCadenceTrial.PACED;
+    }
+
     synchronized void advanceSchedule() {
+        workflowTick++;
         rateGate.advance();
-        applicationRefresh.advance(ClientRenderConfig.applyWaitTicks(), this::enqueueSection);
+        applicationRefresh.advance(ClientRenderConfig.applyWaitTicks(), this::enqueueAdmittedBuilding);
+    }
+
+    /** Share the configured section count across visible and offscreen work.
+     * Live dispatch scans successive windows while ready work makes progress.
+     * Tests can supply a finite duration to exercise interrupted scans. */
+    synchronized void processTickScheduled(int count,long nanos,SectionRefreshOrder.View view,
+            java.util.function.Predicate<SectionPos> loaded,java.util.function.Predicate<SectionPos> compiled,
+            java.util.function.Predicate<SectionPos> empty,java.util.function.Predicate<SectionPos> deferred,
+            java.util.function.Consumer<SectionPos> invalidate,java.util.function.LongSupplier clock){
+        if(count<0||nanos<=0||queuedPositions.isEmpty())return;
+        long started=clock.getAsLong(),before=dispatchedSections,ordinaryBefore=ordinaryDispatched;
+        maxQueued=Math.max(maxQueued,queuedPositions.size());
+        do{
+            int pending=queuedPositions.size();long remaining=nanos==Long.MAX_VALUE?Long.MAX_VALUE:nanos-Math.max(0,clock.getAsLong()-started);
+            if(remaining<=0)break;
+            long charged=pacedRefresh()?dispatchedSections-before:ordinaryDispatched-ordinaryBefore;
+            int allowance=count==0?Integer.MAX_VALUE:(int)Math.max(0,count-charged);
+            if(pacedRefresh() && allowance==0)break;
+            processScheduled(allowance,allowance,remaining,view,loaded,compiled,empty,deferred,invalidate,clock);
+            if(queuedPositions.size()>=pending||(count!=0&&ordinaryDispatched-ordinaryBefore>=count&&admittedBuilding.isEmpty()))break;
+        }while(!queuedPositions.isEmpty());
+        maxTickProcessed=Math.max(maxTickProcessed,(int)Math.min(Integer.MAX_VALUE,dispatchedSections-before));
+        if(Boolean.getBoolean("reality.outerGodBenchmark"))
+            com.reality.neoforge.client.render.block.BuildingLightCadenceTrial.dispatched(dispatchedSections-before);
     }
 
     public record ApplicationDiagnostics(int owners, int sections, long coalesced, long released, long expired, long discarded) {}
+    public synchronized boolean hasApplicationOwners() { return applicationRefresh.hasOwners(); }
     public synchronized ApplicationDiagnostics applicationDiagnostics() {
         var d = applicationRefresh.diagnostics();
         return new ApplicationDiagnostics(d.owners(), d.sections(), d.coalesced(), d.released(), d.expired(), d.discarded());
     }
 
-    /** Select once per tick (at most 128 candidates), then stop dispatching on either budget.
+    /** Select once per tick (at most 128 candidates). Ordinary work obeys both
+     * count/time limits; already-built air may use remaining time in that window.
      * Unprocessed selections retain their exact original age/membership. */
     synchronized void processScheduled(int budget,long nanos,SectionRefreshOrder.View view,
             java.util.function.Predicate<SectionPos> loaded,
@@ -324,34 +417,74 @@ public final class BlockVisualRefreshService {
             java.util.function.Predicate<SectionPos> loaded,
             java.util.function.Predicate<SectionPos> compiled,java.util.function.Consumer<SectionPos> invalidate,
             java.util.function.LongSupplier clock) {
-        if (budget <= 0 || nanos <= 0 || queuedPositions.isEmpty()) return;
+        processScheduled(budget,backgroundBudget,nanos,view,loaded,compiled,section->false,invalidate,clock);
+    }
+
+    /** Empty targets still invalidate old meshes. Once the first mesh is ready,
+     * their cheap notifications can use the remaining time in the SAME bounded
+     * inspection window, without consuming additional non-air dispatch slots. */
+    synchronized void processScheduled(int budget,int backgroundBudget,long nanos,SectionRefreshOrder.View view,
+            java.util.function.Predicate<SectionPos> loaded,
+            java.util.function.Predicate<SectionPos> compiled,java.util.function.Predicate<SectionPos> empty,
+            java.util.function.Consumer<SectionPos> invalidate,java.util.function.LongSupplier clock) {
+        processScheduled(budget,backgroundBudget,nanos,view,loaded,compiled,empty,s->false,invalidate,clock);
+    }
+
+    /** Already-built hidden Sodium sections only receive a pending marker. Keep
+     * them out of the visible rebuild quota, within the same time/window bound. */
+    synchronized void processScheduled(int budget,int backgroundBudget,long nanos,SectionRefreshOrder.View view,
+            java.util.function.Predicate<SectionPos> loaded,
+            java.util.function.Predicate<SectionPos> compiled,java.util.function.Predicate<SectionPos> empty,
+            java.util.function.Predicate<SectionPos> deferred,
+            java.util.function.Consumer<SectionPos> invalidate,java.util.function.LongSupplier clock) {
+        if (budget < 0 || (budget==0&&admittedBuilding.isEmpty()) || nanos <= 0 || queuedPositions.isEmpty()) return;
+        schedulePasses++;
         try(var metric=com.reality.common.diagnostics.PipelineMetrics.begin(
                 com.reality.common.diagnostics.PipelineMetrics.Stage.REFRESH_DISPATCH)){
         long start = clock.getAsLong();
         // Bound filtering as well as sorting. A throttled entry stays in place with only
         // one pending invalidation, so stopping edits cannot strand the final state.
         var candidates = inspectionWindow(view);
-        var selected = view == null ? candidates.stream().limit(budget).toList()
-                : SectionRefreshOrder.select(candidates, initialMeshRequested, budget, backgroundBudget,
-                        view, dispatchTicks % 4 == 0);
+        if(com.reality.neoforge.client.render.block.ClientLightScheduler.workflowEnabled()){
+            var ready=new ArrayList<SectionPos>(candidates.size());
+            for(var section:candidates){
+                // Clearing air cannot compile geometry and must remove an old mesh
+                // immediately. Other work gives its local light wave a bounded head
+                // start; a later publication always retains a final invalidation.
+                boolean pending=!empty.test(section)&&com.reality.neoforge.client.render.block.ClientLightScheduler.pendingNear(section);
+                if(!pending){lightWaitSince.remove(section);ready.add(section);continue;}
+                long first=lightWaitSince.computeIfAbsent(section,ignored->workflowTick);
+                if(workflowTick-first>=8)ready.add(section);else lightDeferred++;
+            }
+            candidates=ready;
+        }
+        if(candidates.isEmpty()){allLightBlocked++;return;}
+        // A first build may have finished since its kick. Restore visible priority
+        // before selection, but retain the final invalidation in queuedPositions.
+        for(var section:candidates)if(initialMeshRequested.contains(section)&&compiled.test(section))initialMeshRequested.remove(section);
+        var selected = SectionRefreshOrder.forDispatch(candidates, initialMeshRequested, budget, backgroundBudget,
+                view, dispatchTicks % 4 == 0, pacedRefresh()?Set.of():admittedBuilding);
+        if(budget>0&&selected.size()>=budget&&candidates.size()>selected.size())countLimitedSelections++;
         int processed = 0;
         try {
             for (var section : selected) {
-                if (processed > 0 && clock.getAsLong() - start >= nanos) break;
-                queuedPositions.remove(section);
-                visibilityScanOrder.remove(section);
-                removeChunkMember(queuedByChunk, section);
+                if (nanos != Long.MAX_VALUE && processed > 0 && clock.getAsLong() - start >= nanos) break;
                 processed++;
-                processSection(section, loaded, compiled, target -> {
-                    // Our own queue drain must reach the renderer even while more packets
-                    // arrive. Recapturing it would requeue forever during continuous changes.
-                    dispatching = true;
-                    try { invalidate.accept(target); } finally { dispatching = false; }
-                    if (rateLimited) rateGate.dispatched(target, ClientRenderConfig.interval());
-                });
+                dispatchSection(section,loaded,compiled,invalidate);
+            }
+            for(var section:candidates){
+                if(pacedRefresh() && processed>=budget)break;
+                if(nanos!=Long.MAX_VALUE&&processed>0&&clock.getAsLong()-start>=nanos)break;
+                if(!queuedPositions.contains(section)||!compiled.test(section))continue;
+                boolean air=empty.test(section);
+                if(!air&&!deferred.test(section))continue;
+                processed++;
+                dispatchSection(section,loaded,compiled,invalidate);
+                if(air)fastAirNotifications++;else fastHiddenNotifications++;
             }
         } finally {
             long elapsed = Math.max(0, clock.getAsLong() - start);
+            if(elapsed>=nanos&&!queuedPositions.isEmpty())timeBudgetReached++;
             dispatchTicks++; dispatchedSections += processed; dispatchNanos += elapsed;
             maxDispatchNanos = Math.max(maxDispatchNanos, elapsed);
             metric.units(processed);
@@ -359,10 +492,34 @@ public final class BlockVisualRefreshService {
         }
     }
 
+    private void dispatchSection(SectionPos section,java.util.function.Predicate<SectionPos> loaded,
+            java.util.function.Predicate<SectionPos> compiled,java.util.function.Consumer<SectionPos> invalidate){
+        boolean admitted=admittedBuilding.remove(section);
+        if(!admitted)ordinaryDispatched++;else admittedDispatched++;
+        queuedPositions.remove(section);
+        lightWaitSince.remove(section);
+        scheduling.remove(section);
+        visibilityScanOrder.remove(section);
+        removeChunkMember(queuedByChunk,section);
+        try{processSection(section,loaded,compiled,target->{
+            // Draining must reach the renderer even inside an active building batch.
+            dispatching=true;
+            try{invalidate.accept(target);}finally{dispatching=false;}
+            if(rateLimited)rateGate.dispatched(target,ClientRenderConfig.interval());
+        });}finally{if(admitted&&queuedPositions.contains(section))admittedBuilding.add(section);}
+    }
+
     public record DispatchDiagnostics(long ticks, long sections, long totalNanos, long maxNanos, int pending) {}
     public synchronized DispatchDiagnostics dispatchDiagnostics() {
         return new DispatchDiagnostics(dispatchTicks, dispatchedSections, dispatchNanos, maxDispatchNanos, queuedPositions.size());
     }
+    public record ScheduleDiagnostics(long passes,long countLimitedSelections,long timeBudgetReached,
+            long allLightBlocked,int maxTickProcessed,int maxQueued,long admittedDispatched){}
+    public synchronized ScheduleDiagnostics scheduleDiagnostics(){return new ScheduleDiagnostics(
+            schedulePasses,countLimitedSelections,timeBudgetReached,allLightBlocked,maxTickProcessed,maxQueued,admittedDispatched);}
+    public synchronized long fastAirNotifications(){return fastAirNotifications;}
+    public record WorkflowDiagnostics(long lightDeferred,long lightPublicationsCaptured,int waitingSections,long fastHiddenNotifications){}
+    public synchronized WorkflowDiagnostics workflowDiagnostics(){return new WorkflowDiagnostics(lightDeferred,lightPublicationsCaptured,lightWaitSince.size(),fastHiddenNotifications);}
 
     /** Kick an unbuilt section once, then retain invalidation until its first mesh completes.
      * Sodium may ignore the kick while a first build is in flight; the final invalidation prevents
@@ -378,22 +535,58 @@ public final class BlockVisualRefreshService {
      * draining could hide foreground work for seconds. Rotation discovers deeper work without
      * rescanning/sorting the whole queue, while the real oldest member keeps its fairness slot. */
     private List<SectionPos> inspectionWindow(SectionRefreshOrder.View view) {
+        if(ClientBuildingSchedule.active()&&scheduling.prioritized()&&view!=null){
+            var result=new LinkedHashSet<SectionPos>(SectionRefreshOrder.LOOK_AHEAD);
+            // Keep the oldest task, the chosen global direction, and a rotating
+            // escape lane when that frontier is waiting for light/first meshes.
+            var oldest=queuedPositions.getFirst();if(!rateLimited||rateGate.ready(oldest))result.add(oldest);
+            if(view.order()==com.reality.neoforge.creator.building.BuildingUpdateOrder.NEAR_FIRST){
+                // Distance-index rebuilds stay bounded. Discover newly nearby
+                // work now without waiting for that global migration to finish.
+                if(queuedPositions.size()<=SectionRefreshOrder.LOOK_AHEAD){
+                    for(var section:queuedPositions)if(!rateLimited||rateGate.ready(section))result.add(section);
+                    return new ArrayList<>(result);
+                }
+                result.addAll(nearWindow.select(
+                        view.x(),view.y(),view.z(),s->queuedPositions.contains(s)&&(!rateLimited||rateGate.ready(s)),
+                        view.priority(),com.reality.neoforge.creator.building.BuildingNearFirstWindow.LIMIT));
+            }
+            var scanned=scheduling.leading(SectionRefreshOrder.LOOK_AHEAD-result.size()-32,view);
+            for(var section:scanned)if(!rateLimited||rateGate.ready(section))result.add(section);
+            scheduling.rotate(scanned);
+            var inspected=new ArrayList<SectionPos>();var iterator=visibilityScanOrder.iterator();
+            int limit=SectionRefreshOrder.LOOK_AHEAD-result.size();
+            while(iterator.hasNext()&&inspected.size()<limit){
+                var section=iterator.next();if(result.contains(section))continue;
+                inspected.add(section);if(!rateLimited||rateGate.ready(section))result.add(section);
+            }
+            for(var section:inspected)visibilityScanOrder.addLast(section);
+            return new ArrayList<>(result);
+        }
         if (view == null || !view.hasVisibility()) return queuedPositions.stream()
                 .limit(SectionRefreshOrder.LOOK_AHEAD)
                 .filter(section -> !rateLimited || rateGate.ready(section)).toList();
         var result = new ArrayList<SectionPos>(SectionRefreshOrder.LOOK_AHEAD);
         var oldest = queuedPositions.getFirst();
         if (!rateLimited || rateGate.ready(oldest)) result.add(oldest);
+        // Moving into a deep backlog must not wait for a whole rotating pass.
+        // Probe only the camera's 3x3x3 neighborhood by existing set membership;
+        // it shares the same 128-candidate and dispatch budgets, with FIFO first.
+        int cameraX=(int)Math.floor(view.x()/16),cameraY=(int)Math.floor(view.y()/16),cameraZ=(int)Math.floor(view.z()/16);
+        for(int dx=-1;dx<=1;dx++)for(int dy=-1;dy<=1;dy++)for(int dz=-1;dz<=1;dz++){
+            var section=SectionPos.of(cameraX+dx,cameraY+dy,cameraZ+dz);
+            if(!section.equals(oldest)&&queuedPositions.contains(section)&&(!rateLimited||rateGate.ready(section)))result.add(section);
+        }
         var inspected = new ArrayList<SectionPos>(SectionRefreshOrder.LOOK_AHEAD - 1);
         var iterator = visibilityScanOrder.iterator();
-        while (iterator.hasNext() && inspected.size() < SectionRefreshOrder.LOOK_AHEAD - 1) {
+        int limit=SectionRefreshOrder.LOOK_AHEAD-result.size();
+        while (iterator.hasNext() && inspected.size() < limit) {
             var section = iterator.next();
-            if (section.equals(oldest)) continue;
+            if (result.contains(section)) continue;
             inspected.add(section);
             if (!rateLimited || rateGate.ready(section)) result.add(section);
         }
-        for (var section : inspected) visibilityScanOrder.remove(section);
-        visibilityScanOrder.addAll(inspected);
+        for (var section : inspected) visibilityScanOrder.addLast(section);
         return result;
     }
 
@@ -424,8 +617,12 @@ public final class BlockVisualRefreshService {
         if(trackedBlockTypes.isEmpty())return;
         var type=BuiltInRegistries.BLOCK.getKey(after.getBlock());
         if(!trackedBlockTypes.contains(type))return;
-        var section=SectionPos.of(pos);var types=new HashSet<>(blocksBySection.getOrDefault(section,Set.of()));
-        if(types.add(type))recordIndexedSection(section,types);
+        var section=coordinate(pos.getX()>>4,pos.getY()>>4,pos.getZ()>>4);
+        var existing=blocksBySection.getOrDefault(section,Set.of());
+        if(existing.contains(type))return;
+        var types=new HashSet<>(existing);
+        types.add(type);
+        recordIndexedSection(section,types);
     }
 
     /** Clears queues and all world-bound section index state on disconnect. */
@@ -436,10 +633,16 @@ public final class BlockVisualRefreshService {
         applicationOwner = null;
         applicationWorld = applicationPending = null;
         queuedPositions.clear();
+        admittedBuilding.clear();ordinaryDispatched=admittedDispatched=0;
+        lightWaitSince.clear();workflowTick=lightDeferred=lightPublicationsCaptured=fastHiddenNotifications=0;
+        scheduling.clear();
         visibilityScanOrder.clear();
         initialMeshRequested.clear();
         batchThread=null;batchDepth=0;batchedNotifications=0;
         dispatchTicks=dispatchNanos=maxDispatchNanos=dispatchedSections=0;
+        schedulePasses=countLimitedSelections=timeBudgetReached=allLightBlocked=0;
+        maxTickProcessed=maxQueued=0;
+        fastAirNotifications=0;
         rateGate.clear(); rateLimited=false; dispatching=false;
         queuedByChunk.clear();
         sectionsByBlock.clear();
@@ -447,6 +650,8 @@ public final class BlockVisualRefreshService {
         sectionsByChunk.clear();
         trackedBlockTypes = Set.of();
     }
+    synchronized void schedulingReset(){scheduling.clear();for(var section:queuedPositions)scheduling.put(section,com.reality.neoforge.network.creator.BuildingLayerPriorityPayload.LAST);}
+    synchronized void schedulingUpdated(Collection<SectionPos> sections){for(var section:sections)if(queuedPositions.contains(section))scheduling.put(section,ClientBuildingSchedule.rank(section));}
 
     /* Package-visible so focused JVM tests can verify index replacement and removal
        without starting a Minecraft client. Runtime chunk callbacks use this exact path. */
@@ -491,22 +696,26 @@ public final class BlockVisualRefreshService {
         if (trackedBlockTypes.isEmpty()) return;
         LevelChunkSection[] sections = chunk.getSections();
         for (int index = 0; index < sections.length; index++) {
-            LevelChunkSection section = sections[index];
-            int sectionY = chunk.getSectionYFromSectionIndex(index);
-            SectionPos position = SectionPos.of(chunk.getPos().x, sectionY, chunk.getPos().z);
-            if (section == null || section.hasOnlyAir()) {
-                removeIndexedSection(position);
-                continue;
-            }
-
-            Set<ResourceLocation> containedBlocks = new HashSet<>();
-            // Visit the section's palette once, instead of re-reading it for every watched type.
-            section.getStates().getAll(state -> {
-                var type = BuiltInRegistries.BLOCK.getKey(state.getBlock());
-                if (trackedBlockTypes.contains(type)) containedBlocks.add(type);
-            });
-            recordIndexedSection(position, containedBlocks);
+            indexSectionReplacement(chunk, index);
         }
+    }
+
+    /** Client-thread palette replacement refreshes the visual-rule index for that section. */
+    public synchronized void indexSectionReplacement(LevelChunk chunk, int index) {
+        if (trackedBlockTypes.isEmpty()) return;
+        LevelChunkSection section = chunk.getSection(index);
+        int sectionY = chunk.getSectionYFromSectionIndex(index);
+        SectionPos position = SectionPos.of(chunk.getPos().x, sectionY, chunk.getPos().z);
+        if (section == null || section.hasOnlyAir()) {
+            removeIndexedSection(position);
+            return;
+        }
+        Set<ResourceLocation> containedBlocks = new HashSet<>();
+        section.getStates().getAll(state -> {
+            var type = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+            if (trackedBlockTypes.contains(type)) containedBlocks.add(type);
+        });
+        recordIndexedSection(position, containedBlocks);
     }
 
     private void removeIndexedSection(SectionPos section) {
@@ -525,7 +734,7 @@ public final class BlockVisualRefreshService {
         return ChunkPos.asLong(section.x(), section.z());
     }
 
-    private static void removeChunkMember(Map<Long, Set<SectionPos>> index, SectionPos section) {
+    private static void removeChunkMember(Long2ObjectOpenHashMap<Set<SectionPos>> index, SectionPos section) {
         long key = chunkKey(section);
         var members = index.get(key);
         if (members != null) {

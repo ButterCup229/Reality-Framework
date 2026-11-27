@@ -8,7 +8,7 @@
   function cWorkspaceApply(){
     const testing=cWorkspaceMode==='test';
     $('c-authoring').hidden=testing;$('c-workbench').hidden=!testing;
-    const b=cBoard(),entry=RFGraph.componentEntry(cRulePart(b)),rule=['world','player'].includes(entry?.kind);
+    const b=cBoard(),rule=!cPhysicalEntries(b).length;
     for(const control of root.querySelectorAll('#rf-canvas-app [data-c-publish],#rf-canvas-app [data-c-deliver],#rf-canvas-app .rf-form-tabs'))control.hidden=testing||rule&&control.hasAttribute('data-c-deliver');
     const label=root.querySelector('.rf-c-context>span');if(label)label.textContent=testing?'模拟测试':'画板编辑';
     for(const button of root.querySelectorAll('[data-c-workspace]')){button.dataset.cWorkspace=testing?'edit':'test';button.textContent=testing?'← 返回制作画板':'测试区';button.setAttribute('aria-controls',testing?'rf-c-authoring':'rf-c-workbench');}

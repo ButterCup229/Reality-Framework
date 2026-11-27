@@ -1,5 +1,6 @@
 package com.reality.common.editor.entity;
 
+import com.reality.common.resource.ContentHash;
 import com.reality.common.entity.EntityRuleResolver;
 import com.reality.core.entity.EntityAttitude;
 import com.reality.core.id.VariableId;
@@ -51,14 +52,8 @@ public final class EntityRuleEditorService {
         if (selector.scope() != TargetScope.INSTANCE && selector.scope() != TargetScope.TYPE) {
             throw new IllegalArgumentException("实体编辑仅支持指定个体或同类生物");
         }
-        try {
-            String identity = selector.scope().name() + ":" + selector.key().asString();
-            byte[] hash = java.security.MessageDigest.getInstance("SHA-256")
-                    .digest(identity.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            return "entity_editor_" + java.util.HexFormat.of().formatHex(hash) + "_stage_";
-        } catch (java.security.NoSuchAlgorithmException impossible) {
-            throw new IllegalStateException(impossible);
-        }
+        String identity = selector.scope().name() + ":" + selector.key().asString();
+        return "entity_editor_" + ContentHash.sha256Utf8(identity) + "_stage_";
     }
 
     public static boolean owns(RuleDefinition rule, TargetSelector selector) {

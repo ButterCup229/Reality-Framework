@@ -133,6 +133,7 @@ public final class CreatorWorkbenchService {
     }
     public static void stop() {
         active=null;
+        com.reality.neoforge.item.blueprint.ItemAreaRuntime.resetApplications();
         BlueprintItemTimeBudgets.stop();
         BlueprintItem.clearAll();
         BlueprintItemOverrides.stop();
@@ -194,24 +195,7 @@ public final class CreatorWorkbenchService {
         var catalog=active.store.catalog();
         if(expectedRevision>=0&&expectedRevision!=catalog.revision()+ExternalRuleService.revision()+active.applications.revision())throw new IllegalStateException("规则状态已变化，请刷新后重试");
         if(identity.startsWith("content:")){
-            var id=UUID.fromString(identity.substring(8));
-            var row=active.applications.find(id).orElse(null);
-            if(row==null){
-                var item=active.items.find(id).orElse(null);
-                var entity=active.entities.find(id).orElse(null);
-                if(item==null&&entity==null)throw new IllegalArgumentException("内容不存在");
-                row=new ContentApplicationStore.Entry(id,id.toString(),item!=null?"item":"entity",item!=null?item.name():entity.name(),true,true);
-            }
-            if(!row.applied())throw new IllegalStateException("内容已撤销应用，请先应用到游戏");
-            if(row.enabled()!=enabled){
-                active.applications.put(new ContentApplicationStore.Entry(id,row.board(),row.kind(),row.name(),true,enabled));
-                try{
-                    if(!enabled)com.reality.neoforge.item.blueprint.BlueprintDeferredRuntime.deactivateTemplate(id);
-                }
-                finally{
-                    contentChanged();
-                }
-            }
+            setContentEnabled(server,Map.of(UUID.fromString(identity.substring(8)),enabled));
             return enabled?"已开启内容能力与外观":"已关闭内容能力与外观；实物及自身数据保留";
         }
         if(ExternalRuleService.owns(identity)&&catalog.graphs().stream().anyMatch(g->g.name().equals(identity)))throw new IllegalArgumentException("存在重名规则，请使用列表中的 ID");
@@ -239,9 +223,30 @@ public final class CreatorWorkbenchService {
     public static Optional<ItemBlueprint> findItem(MinecraftServer server,UUID id) {
         return contentActive(server,id)?active.items.find(id):Optional.empty();
     }
+    /** Server-thread board operation. Validate the complete set before writing or synchronizing any item. */
+    public static void setContentEnabled(MinecraftServer server,Map<UUID,Boolean> changes)throws java.io.IOException{
+        if(active==null||active.server!=server)throw new IllegalStateException("游戏规则未就绪");
+        var updates=new ArrayList<ContentApplicationStore.Entry>();
+        for(var change:changes.entrySet()){
+            var id=change.getKey();boolean enabled=change.getValue();var row=active.applications.find(id).orElse(null);
+            if(row==null){
+                var item=active.items.find(id).orElse(null);var entity=active.entities.find(id).orElse(null);
+                if(item==null&&entity==null)throw new IllegalArgumentException("内容不存在");
+                row=new ContentApplicationStore.Entry(id,id.toString(),item!=null?"item":"entity",item!=null?item.name():entity.name(),true,true);
+            }
+            if(!row.applied())throw new IllegalStateException("内容已撤销应用，请先应用到游戏");
+            if(row.enabled()!=enabled)updates.add(new ContentApplicationStore.Entry(id,row.board(),row.kind(),row.name(),true,enabled));
+        }
+        if(updates.isEmpty())return;
+        active.applications.putAll(updates);
+        try{for(var row:updates)if(!row.enabled())com.reality.neoforge.item.blueprint.BlueprintDeferredRuntime.deactivateTemplate(row.id());}
+        finally{contentChanged();}
+    }
     public static boolean contentActive(MinecraftServer server,UUID id){
         return active!=null&&active.server==server&&active.applications.active(id);
     }
+    /** Immutable catalog identity lets storage discovery revisit existing containers once after edits. */
+    public static Object itemAreaGeneration(MinecraftServer server){return active!=null&&active.server==server?active.items.catalog():null;}
     public static com.reality.core.holder.RuleEffectSource contentSource(UUID id){
         var row=active==null?null:active.applications.find(id).orElse(null);
         return row==null?null:new com.reality.core.holder.RuleEffectSource(id,row.generation());
@@ -270,10 +275,13 @@ public final class CreatorWorkbenchService {
         appliedContent(actor,board,kind,name,false);
     }
     public static void appliedContent(ServerPlayer actor,String board,String kind,String name,boolean reload)throws java.io.IOException{
+        appliedContent(actor,board,kind,name,reload,null);
+    }
+    public static void appliedContent(ServerPlayer actor,String board,String kind,String name,boolean reload,Boolean boardEnabled)throws java.io.IOException{
         if(active==null||active.server!=actor.getServer()||!actor.hasPermissions(2))throw new IllegalStateException("无创作权限");
         var id=contentId(board);
         var old=active.applications.find(id).orElse(null);
-        boolean enabled=old==null?reload:old.applied()&&old.enabled();
+        boolean enabled=boardEnabled!=null?boardEnabled:old==null?reload:old.applied()&&old.enabled();
         active.applications.put(new ContentApplicationStore.Entry(id,board,kind,name,true,enabled));
         contentChanged();
     }
@@ -476,6 +484,7 @@ public final class CreatorWorkbenchService {
         if(item.ground()!=null)flows.add(item.ground());
         item.placements().values().forEach(b->flows.add(b.canvas()));
         for(var flow:flows)for(var n:flow.nodes())assets.addAll(n.assets());
+        assets.addAll(item.eventVisualAssets());
     }
     /** Includes unselected forms and saved (even unloaded) instance overlays, never private variable values. */
     static Set<VisualAssetReference> collectCatalogVisualAssets(Collection<ItemBlueprint> items,Collection<EntityBlueprint> entities,Collection<VisualAssetReference> instances){
@@ -727,6 +736,7 @@ public final class CreatorWorkbenchService {
         if(active==null||level.isClientSide()||stack.isEmpty()||active.server!=level.getServer())return;
         var id=BlueprintItem.id(stack);
         if(id.isEmpty())return;
+        com.reality.neoforge.item.blueprint.ItemAreaRuntime.carried(stack,carrier);
         String eventId="reality:crafted/"+id.get();
         long time=level.getGameTime();
         if(location==CardGraph.TickLocation.INVENTORY||location==CardGraph.TickLocation.OFF_HAND||location==CardGraph.TickLocation.EQUIPMENT||location==CardGraph.TickLocation.GROUND)

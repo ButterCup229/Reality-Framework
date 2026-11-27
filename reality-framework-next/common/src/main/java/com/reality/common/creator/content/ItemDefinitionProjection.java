@@ -31,7 +31,7 @@ public final class ItemDefinitionProjection {
                 item.states(),Map.of(),Map.of(),CanvasBudgetView.projection(item.canvas()),List.of(),placements,CanvasBudgetView.projection(item.ground()));
     }
     public static boolean isPublic(ItemBlueprint item){
-        return item.budgets().isEmpty()&&item.visualReferences().stream().noneMatch(r->r.kind()==StudioDataInput.Kind.TIMER)&&item.initialValues().isEmpty()&&item.layout().isEmpty()&&item.events().isEmpty()
+        return item.areas().isEmpty()&&item.budgets().isEmpty()&&item.visualReferences().stream().noneMatch(r->r.kind()==StudioDataInput.Kind.TIMER)&&item.initialValues().isEmpty()&&item.layout().isEmpty()&&item.events().isEmpty()
                 &&item.placements().values().stream().allMatch(b->b.initialValues().isEmpty()&&b.events().isEmpty()
                 &&b.properties().values().stream().allMatch(p->p.container()==null&&p.drop().equals("inherit")));
     }

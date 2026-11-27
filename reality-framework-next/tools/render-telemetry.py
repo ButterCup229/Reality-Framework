@@ -169,10 +169,9 @@ class Windows:
             # DOUBLE | NOCAP100: boosted performance is allowed to exceed 100%.
             rc = self.pdh.PdhGetFormattedCounterValue(handle, 0x200 | 0x8000, None, c.byref(value))
             if rc == 0 and value.status in (0, 1):
+                result[key] = value.data.value
                 if key.startswith("logical_"):
                     logical.append(value.data.value)
-                else:
-                    result[key] = value.data.value
         if logical:
             result["cpu_busiest_logical_percent"] = max(logical)
         if "cpu_reported_base_mhz" in result and "cpu_performance_percent" in result:
@@ -227,7 +226,8 @@ def capture(args):
     began, game_pid, count = time.perf_counter(), None, 0
     try:
         with (output / "hardware.csv").open("x", newline="", encoding="utf-8") as stream:
-            writer = csv.DictWriter(stream, fieldnames=HARDWARE_FIELDS)
+            logical_fields = [key for key in windows.counters if key.startswith("logical_")]
+            writer = csv.DictWriter(stream, fieldnames=HARDWARE_FIELDS + logical_fields)
             writer.writeheader()
             while not (output / "stop-collector").exists() and time.perf_counter() - began < args.timeout:
                 start = time.perf_counter()
@@ -263,7 +263,8 @@ def stats(values):
     if not values:
         return None
     return dict(n=len(values), mean=st.mean(values), median=st.median(values),
-                p95=values[max(0, math.ceil(len(values) * .95) - 1)], max=values[-1], min=values[0])
+                p95=values[max(0, math.ceil(len(values) * .95) - 1)],
+                p99=values[max(0, math.ceil(len(values) * .99) - 1)], max=values[-1], min=values[0])
 
 
 def values(rows, key):
@@ -353,7 +354,7 @@ def stage_report(root):
                      f"{row['units']} | {row['bytes']/1024:.3f} |")
     lines += ["", "本负载未覆盖：" + (", ".join(missing) or "无"), "", data["scope"],
               "", ("显卡缓冲提交另见 REPORT.md / render-pipeline.csv。" if (root / "render-pipeline.csv").exists()
-                    else "本功能烟测的显卡提交计数在 gradle.log 的 NATIVE_RENDER_METRICS_PASS 中；未记录逐阶段上传时间线。"),
+                    else "本功能烟测的后端编译/提交计数见 gradle.log 的 RENDER_BACKEND_METRICS_PASS（旧版为 NATIVE_RENDER_METRICS_PASS）；Sodium 提交另见本表 SODIUM_UPLOAD，未记录逐帧上传时间线。"),
               "本表不推断 GPU 执行时间。"]
     (root / "STAGES.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     if rows:
@@ -362,6 +363,166 @@ def stage_report(root):
             writer.writeheader()
             writer.writerows(rows)
     return dict(observed=sorted(observed), not_exercised=missing, scope=data["scope"])
+
+
+def switching_frames(rows, trial, begin, end):
+    """Clip boundary intervals; the first frame may include the fixture's full
+    pre-switch verification. Interior samples retain monotonic frame durations."""
+    selected = []
+    for row in rows:
+        if int(row["trial"]) != trial:
+            continue
+        finish = float(row["epoch_ms"])
+        if finish <= begin:
+            continue
+        duration = float(row["frame_ms"])
+        overlap = min(duration, finish - begin) - max(0., finish - end)
+        if overlap > 0:
+            selected.append(dict(row, frame_ms=overlap))
+        if finish >= end:
+            break
+    return selected
+
+
+def bounded_threads(rows, begin, end):
+    """CPU samples spanning a boundary are prorated by overlap (250ms sampler)."""
+    totals = {}
+    for row in rows:
+        finish, interval = float(row["epoch_ms"]), float(row["interval_ms"])
+        overlap = max(0, min(end, finish) - max(begin, finish-interval))
+        if interval <= 0 or overlap <= 0:
+            continue
+        key = row["id"]
+        item = totals.setdefault(key, dict(id=key, name=row["name"], role=row["role"], cpu_ms=0., sampled_ms=0.))
+        item["cpu_ms"] += float(row["cpu_ms"]) * overlap / interval
+        item["sampled_ms"] += overlap
+    for item in totals.values():
+        item["one_core_percent"] = 100*item["cpu_ms"]/(end-begin)
+    return sorted(totals.values(), key=lambda r: -r["cpu_ms"])
+
+
+def outer_report(args):
+    """Actual building switch phases; independent of the synthetic 35-trial renderer fixture."""
+    root = Path(args.output)
+    status, exits = read_json(root / "telemetry-status.json"), read_json(root / "exit.json")
+    if not status["passed"] or not exits["passed"] or exits["collectorExit"] != 0:
+        raise RuntimeError("Incomplete building switch or hardware measurement")
+    phases = read_csv(root / "phases.csv")
+    hardware, jvm, ticks, frames, threads = [read_csv(root / name) for name in
+        ("hardware.csv", "jvm.csv", "ticks.csv", "frames.csv", "threads.csv")]
+    hardware_fields = HARDWARE_FIELDS[3:] + [key for key in (hardware[0] if hardware else {}) if key.startswith("logical_")]
+    result = dict(scope="Actual isolated building switching; hardware GPU values cover the whole device; focus recorded per frame.",
+                  game=read_json(root / "game.json"), collector=read_json(root / "collector.json"),
+                  sample_cost_ms=stats(values(hardware, "sample_ms")), phases=[])
+    for start, end in zip(phases, phases[1:]):
+        begin, finish = int(start["epoch_ms"]), int(end["epoch_ms"])
+        def selected(rows):
+            return [row for row in rows if begin <= int(row["epoch_ms"]) < finish]
+        hr, jr, tr, fr, thr = map(selected, (hardware, jvm, ticks, frames, threads))
+        if start["phase"] not in ("WARMUP", "SWITCH", "BACKGROUND"):
+            continue
+        if not hr or not jr or not tr:
+            raise RuntimeError(f"Missing samples for {start}")
+        frame_stats = stats(values(fr, "frame_ms"))
+        if frame_stats:
+            long_frames=[value for value in values(fr,"frame_ms") if value>50]
+            frame_stats["over_50ms_count"]=len(long_frames)
+            frame_stats["over_50ms_wall_ms"]=sum(long_frames)
+        thread_totals = {}
+        for row in thr:
+            key = row["id"]
+            total = thread_totals.setdefault(key, dict(id=key, name=row["name"], role=row["role"], cpu_ms=0.))
+            total["cpu_ms"] += float(row["cpu_ms"])
+        duration = finish-begin
+        for total in thread_totals.values():
+            total["one_core_percent"] = 100*total["cpu_ms"]/duration
+        item = dict(phase=start["phase"], trial=int(start["trial"]), send_limit=int(start["budget"]),
+            duration_ms=duration, hardware={key: stats(values(hr, key)) for key in hardware_fields},
+            jvm={key: stats(values(jr, key)) for key in jr[0] if key not in ("epoch_ms", "phase", "trial", "budget")},
+            tps=len(tr)*1000/duration, tick_body_ms=stats(values(tr, "body_ms")),
+            tick_interval_ms=stats(values(tr, "interval_ms")), frame_ms=frame_stats,
+            mean_fps=1000/frame_stats["mean"] if frame_stats else None,
+            foreground_frame_fraction=sum(row["focused"] == "true" for row in fr)/len(fr) if fr else None,
+            threads=sorted(thread_totals.values(), key=lambda row: -row["cpu_ms"]))
+        result["phases"].append(item)
+    trials = read_json(root / "results.json")
+    switches = [p["trial"] for p in result["phases"] if p["phase"] == "SWITCH"]
+    completed = [row["trial"] for row in trials]
+    reversal = root / "rapid-reverse.json"
+    if reversal.is_file():
+        proof = read_json(reversal)
+        if (switches != [0, 1] or completed != [1] or proof["changedCellsBeforeReturn"] <= 0
+                or proof["inFlightLightRegions"] <= 0):
+            raise RuntimeError("Incomplete in-flight reversal evidence")
+        result["interrupted_switch"] = dict(trial=0, **proof)
+    elif switches != completed:
+        raise RuntimeError("Missing completed switch phases")
+    # Data completion is not the player's endpoint: light propagation and mesh
+    # work can continue afterwards. Keep that tail in the long-frame comparison.
+    result["presentation_windows"] = []
+    for trial in trials:
+        if trial.get("presentedMillis") is None:
+            continue
+        start = next(p for p in phases if p["phase"] == "SWITCH" and int(p["trial"]) == trial["trial"])
+        origin = int(start["epoch_ms"])
+        end = origin + trial["presentedMillis"]
+        for name, begin in (("switch_through_visible", origin), ("post_data_tail", origin + trial["dataMillis"])):
+            selected_frames = switching_frames(frames, trial["trial"], begin, end)
+            durations = values(selected_frames, "frame_ms")
+            frame_stats = stats(durations)
+            if frame_stats:
+                long_frames = [v for v in durations if v > 50]
+                frame_stats.update(over_50ms_count=len(long_frames), over_50ms_wall_ms=sum(long_frames))
+            def inside(rows):
+                return [r for r in rows if begin < float(r["epoch_ms"]) <= end]
+            hr, jr, tr = map(inside, (hardware, jvm, ticks))
+            if name == "switch_through_visible" and (not hr or not jr or not tr or not frame_stats):
+                raise RuntimeError("Missing samples during switch-to-visible window")
+            result["presentation_windows"].append(dict(trial=trial["trial"], window=name,
+                begin_epoch_ms=begin, end_epoch_ms=end,
+                hardware={key:stats(values(hr,key)) for key in hardware_fields},
+                jvm={key:stats(values(jr,key)) for key in jvm[0] if key not in ("epoch_ms","phase","trial","budget")},
+                tps=len(tr)*1000/(end-begin) if end>begin else None,
+                tick_body_ms=stats(values(tr,"body_ms")), tick_interval_ms=stats(values(tr,"interval_ms")),
+                threads=bounded_threads(threads,begin,end) if end>begin else [],
+                duration_ms=max(0, end-begin), frame_ms=frame_stats,
+                mean_fps=1000/frame_stats["mean"] if frame_stats else None,
+                foreground_frame_fraction=sum(r["focused"] == "true" for r in selected_frames)/len(selected_frames)
+                    if selected_frames else None))
+    result["mod_stages"] = stage_report(root)
+    write_json(root / "hardware-summary.json", result)
+    lines = ["# 外神切换与硬件采样", "", "主对比使用 switch_through_visible：发起切换至当前视野画面完成。包括等待、结构应用、光照和模型刷新；排除开始前加载及完成后静态看船、存盘等待。硬件、线程、内存和TPS也取同一窗口。", "",
+             "| 试次 | 切换秒 | FPS | p95 ms | p99 ms | 最长 ms | >50ms帧数 | GPU平均% | TPS | 前台比例 |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for w in result["presentation_windows"]:
+        if w["window"] != "switch_through_visible":
+            continue
+        f=w["frame_ms"];gpu=w["hardware"].get("gpu_percent")
+        gpu_text=f'{gpu["mean"]:.2f}' if gpu else 'N/A'
+        lines.append(f'| {w["trial"]} | {w["duration_ms"]/1000:.2f} | {w["mean_fps"]:.2f} | {f["p95"]:.2f} | {f["p99"]:.2f} | {f["max"]:.2f} | {f["over_50ms_count"]} | {gpu_text} | {w["tps"]:.2f} | {w["foreground_frame_fraction"]:.3f} |')
+    lines += ["", "跨界帧只统计切换窗口内的毫秒数，内部帧保留原始帧时。线程边界按250ms采样区间重叠比例折算。", "", "## 补充阶段记录", "", "每200ms采样；CPU频率为OS估计，CPU封装功耗未提供。GPU为整卡指标。阶段累计耗时不可相加。", "",
+             "| 阶段 | 试次 | 秒 | FPS | P95 帧 ms | P99 帧 ms | 最长帧 ms | >50ms 帧数 | TPS | 游戏 CPU 单核 % | GPU % | GPU W | 前台帧占比 |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    def mean(item, key):
+        value = item["hardware"][key]
+        return "N/A" if not value else f'{value["mean"]:.2f}'
+    for item in result["phases"]:
+        fs = item["frame_ms"]
+        lines.append(f'| {item["phase"]} | {item["trial"]} | {item["duration_ms"]/1000:.2f} | '
+                     f'{item["mean_fps"]:.2f} | {fs["p95"]:.2f} | {fs["p99"]:.2f} | {fs["max"]:.2f} | {fs["over_50ms_count"]} | {item["tps"]:.2f} | '
+                     f'{mean(item,"game_cpu_core_percent")} | {mean(item,"gpu_percent")} | '
+                     f'{mean(item,"gpu_watts")} | {item["foreground_frame_fraction"]:.3f} |') if fs else None
+    lines += ["", "## 切换至可见完成（含尾部）", "", "跨界帧按重叠时长计算，后续存盘等待在窗口外。", "",
+              "| 试次 | 窗口 | 秒 | FPS | P99 ms | 最长 ms | >50ms 次数 | >50ms 累计秒 | 前台帧占比 |",
+              "|---|---|---:|---:|---:|---:|---:|---:|---:|"]
+    for item in result["presentation_windows"]:
+        fs = item["frame_ms"]
+        if fs:
+            lines.append(f'| {item["trial"]} | {item["window"]} | {item["duration_ms"]/1000:.2f} | '
+                         f'{item["mean_fps"]:.2f} | {fs["p99"]:.2f} | {fs["max"]:.2f} | '
+                         f'{fs["over_50ms_count"]} | {fs["over_50ms_wall_ms"]/1000:.3f} | '
+                         f'{item["foreground_frame_fraction"]:.3f} |')
+    (root / "HARDWARE.md").write_text("\n".join(lines)+"\n", encoding="utf-8")
 
 
 def report(args):
@@ -506,6 +667,25 @@ def selftest():
         def test_no_samples(self):
             self.assertIsNone(stats([]))
 
+        def test_thread_window_prorates_both_edges(self):
+            rows=[dict(id="1",name="Render thread",role="render",epoch_ms=str(t),interval_ms="100",cpu_ms="50") for t in [100,200,300]]
+            result=bounded_threads(rows,50,250)
+            self.assertEqual(result[0]["cpu_ms"],100)
+            self.assertEqual(result[0]["one_core_percent"],50)
+
+        def test_switch_window_includes_wait_and_lighting_but_not_idle_ends(self):
+            rows=[dict(trial="0",epoch_ms=str(t),phase=phase,frame_ms=str(ms))
+                  for t,phase,ms in [(100,"WARMUP",1),(120,"SWITCH",20),
+                                    (150,"SWITCH",30),(190,"BACKGROUND",40),(201,"BACKGROUND",1)]]
+            rows.append(dict(trial="1",epoch_ms="180",phase="SWITCH",frame_ms="500"))
+            selected=switching_frames(rows,0,100,200)
+            self.assertEqual([r["frame_ms"] for r in selected],[20,30,40])
+            self.assertEqual(stats(values(selected,"frame_ms"))["max"],40)
+
+        def test_fixture_verification_spike_outside_switch(self):
+            rows=[dict(trial=0, epoch_ms=t, frame_ms=ms) for t,ms in [(108,581),(188,80),(215,27)]]
+            self.assertEqual([r["frame_ms"] for r in switching_frames(rows,0,100,200)], [8,80,12])
+
         def test_timeline(self):
             phases = [{"epoch_ms": "100", "phase": "PRE"}, {"epoch_ms": "120", "phase": "TRIAL"}]
             self.assertIsNone(timeline_lookup(phases, 99))
@@ -563,7 +743,7 @@ def selftest():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["capture", "report", "stages", "selftest"])
+    parser.add_argument("mode", choices=["capture", "report", "outer-report", "stages", "selftest"])
     parser.add_argument("--output")
     parser.add_argument("--nvml", default="")
     parser.add_argument("--interval-ms", type=int, default=200)
@@ -573,4 +753,4 @@ if __name__ == "__main__":
         parser.error("--output is required")
     if options.interval_ms < 100:
         parser.error("Do not sample faster than 100ms")
-    {"capture": capture, "report": report, "stages": lambda a: stage_report(a.output), "selftest": lambda _: selftest()}[options.mode](options)
+    {"capture": capture, "report": report, "outer-report": outer_report, "stages": lambda a: stage_report(a.output), "selftest": lambda _: selftest()}[options.mode](options)

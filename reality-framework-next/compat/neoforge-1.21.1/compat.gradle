@@ -5,9 +5,22 @@ sourceSets.main.java.srcDir new File(compatRoot, 'src/main/java')
 sourceSets.main.resources.srcDir new File(compatRoot, 'src/main/resources')
 sourceSets.test.java.srcDir new File(compatRoot, 'src/test/java')
 
+// KubeJS 2101.7.2 requires this JEI runtime or newer when JEI is present.
+repositories {
+    exclusiveContent {
+        forRepository { maven { name = 'JeiRuntime'; url = 'https://maven.blamejared.com' } }
+        filter { includeVersion('mezz.jei', 'jei-1.21.1-neoforge', '19.25.0.322') }
+    }
+}
+
 dependencies {
+    if (!project.hasProperty('compatNoKubeJs')) {
+        runtimeOnly files(rootProject.file('script-worker/dependencies/mods/kubejs-neoforge-2101.7.2-build.381.jar'),
+                          rootProject.file('script-worker/dependencies/mods/rhino-2101.2.7-build.85.jar')).builtBy(':script-worker:verifyPinnedDependencies')
+    }
     compileOnly 'mezz.jei:jei-1.21.1-neoforge-api:19.21.0.247'
-    runtimeOnly 'mezz.jei:jei-1.21.1-neoforge:19.21.0.247'
+    // Optional game-test runtime. Some mod packs with Sophisticated Core run without JEI.
+    if (!project.hasProperty('compatNoJei')) runtimeOnly('mezz.jei:jei-1.21.1-neoforge:19.25.0.322') { transitive = false }
     compileOnly 'maven.modrinth:jade:eYz2YBGT'
     compileOnly 'maven.modrinth:simple-voice-chat:2s7zUspF'
     // Explicit isolated fixtures only, never bundled.

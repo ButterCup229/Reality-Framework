@@ -61,6 +61,7 @@
           if(['modelAsset','handModelAsset','groundModelAsset'].includes(key))asset(value,'model');
         }
         if(['texture','model'].includes(n.ability))for(const context of ['inventory','held','ground'])asset(n.params?.[context],n.ability);
+        if(n.type==='function'&&n.ability==='appearance')for(const kind of ['model','texture'])for(const context of ['Inventory','Held','Ground'])asset(n.params?.[kind+context],kind);
         asset(n.peekSurface?.modelAsset,'model');
       }
     }

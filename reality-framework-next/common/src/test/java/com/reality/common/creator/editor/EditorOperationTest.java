@@ -18,7 +18,7 @@ class EditorOperationTest {
             if (operation.local()) assertThrows(IllegalStateException.class, operation::wireAction);
             else assertEquals(operation.name(), operation.wireAction());
         }
-        assertEquals(15, routes.size());
+        assertEquals(16, routes.size());
         assertFalse(EditorOperation.knownPath("/api/state/extra"));
         assertThrows(IllegalArgumentException.class, () -> EditorOperation.fromGateway("PUT_UNKNOWN"));
     }
@@ -30,6 +30,9 @@ class EditorOperationTest {
         assertEquals(EditorTransfer.MAX_BYTES, EditorOperation.RENDER_PREVIEW.bodyLimit());
         assertTrue(EditorOperation.READ_DIAGNOSTICS.emptyBody());
         assertTrue(EditorOperation.YSM_MODELS.emptyBody());
+        assertTrue(EditorOperation.CURRENT_CONTEXT.emptyBody());
+        assertTrue(EditorOperation.CURRENT_CONTEXT.local());
+        assertFalse(EditorOperation.CURRENT_CONTEXT.writes());
         assertFalse(EditorOperation.READ_DRAFT.emptyBody());
     }
 }

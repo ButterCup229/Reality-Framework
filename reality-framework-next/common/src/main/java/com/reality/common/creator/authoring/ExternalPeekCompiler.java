@@ -7,6 +7,24 @@ import java.util.*;
 import static com.reality.common.creator.authoring.ExternalCanvasCompiler.*;
 
 final class ExternalPeekCompiler {
+    /** A physical object owns the window. Only the compiler's private board is lowered. */
+    static void lowerEffects(JsonObject board){
+        var nodes=board.getAsJsonArray("nodes").asList().stream().map(JsonElement::getAsJsonObject).toList();
+        var edges=board.getAsJsonArray("edges").asList().stream().map(JsonElement::getAsJsonObject).toList();
+        for(var node:nodes){
+            if(!"effect".equals(text(node,"type",""))||!"peek".equals(text(node,"effect","")))continue;
+            String id=text(node,"id","");
+            var inputs=edges.stream().filter(e->id.equals(text(e,"to",""))).toList();
+            if(inputs.size()!=1||edges.stream().anyMatch(e->id.equals(text(e,"from",""))))
+                throw new IllegalArgumentException("窥视效果需要连接一个物品或方块对象");
+            var edge=inputs.getFirst();String owner=text(edge,"from","");
+            if(!"next".equals(text(edge,"port",""))||nodes.stream().noneMatch(n->owner.equals(text(n,"id",""))
+                    &&"object".equals(text(n,"type",""))&&Set.of("item","block").contains(text(n,"kind",""))))
+                throw new IllegalArgumentException("请从需要透视的物品或方块对象连接到窥视效果");
+            node.addProperty("type","function");node.addProperty("ability","peek");node.addProperty("enabled",true);
+            node.addProperty("parentId",owner);node.remove("effect");edge.addProperty("mount",true);
+        }
+    }
     static CanvasPeek parse(JsonObject function){
         return parse(function,Map.of());
     }

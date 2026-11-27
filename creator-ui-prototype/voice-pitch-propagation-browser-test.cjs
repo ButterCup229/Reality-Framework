@@ -17,7 +17,7 @@ const {chromium}=require('C:/Users/13651/.cache/codex-runtimes/codex-primary-run
    window.cField=(label,key,value)=>`<label>${label}<input data-c-field="${key}" value="${value}"></label>`;window.cEffectTargets=()=>[['actor','操作玩家'],['target','目标玩家']];
    for(const name of ['cAssetChange','cTriggerChange','cRangeChange','cMountChange','cAuthorChange','cProjectChange'])window[name]=()=>false;
   });
-  for(const file of ['features/media/voice-engine.cjs','features/workspace/board-components.cjs','features/workspace/canvas-app.js','features/media/canvas-media.js','features/media/canvas-voice.js'])await page.addScriptTag({content:fs.readFileSync(path.join(__dirname,file),'utf8')});
+  for(const file of ['features/media/audio-effects.cjs','features/media/voice-engine.cjs','features/workspace/board-components.cjs','features/workspace/canvas-app.js','features/media/canvas-media.js','features/media/canvas-audio-effects.js','features/media/canvas-voice.js'])await page.addScriptTag({content:fs.readFileSync(path.join(__dirname,file),'utf8')});
   const result=await page.evaluate(()=>{
    const n={id:'voice',type:'effect',effect:'voice',target:'actor',voiceSend:'keep',voiceReceive:'keep'};
    model.canvas.boards[0].nodes=[n];cSelected=new Set(['voice']);cVoiceDefaults(n);

@@ -26,4 +26,14 @@ budget.nodes.push(node('watch','trigger',{event:'change',watchMode:'selected',wa
 const timerCopy=G.paste(targetBoard(),G.copy(budget,['p','join','p-out','watch']),()=>`timer-copy-${++serial}`,defs);
 const binding=timerCopy.nodes.find(n=>n.mounts?.budget).mounts.budget;assert.notEqual(binding.id,'qa:budget');assert.equal(timerCopy.nodes.find(n=>n.watches)?.watches[0].ref,'timer:'+binding.id);assert.equal(budget.nodes.find(n=>n.id==='watch').watches[0].ref,'timer:qa:budget');
 function targetBoard(){return {id:'empty',name:'empty',camera:{x:0,y:0,zoom:1},values:{},nodes:[],edges:[]};}
+// The editor mutates an open board in place. Joining or removing a link must take effect immediately.
+const draft = {nodes:[node('a','object',{groupId:'forms'}),node('b','object'),node('c','object',{groupId:'forms'}),node('d','effect',{effectHostId:'b',groupId:'forms'})],edges:[edge('b','pending')]};
+const ids = () => C.forNode(draft, 'b').nodes.map(card => card.id);
+assert.deepEqual(ids(), ['b','d']);
+draft.edges.push(edge('b','c'));
+assert.deepEqual(ids(), ['a','b','c','d']);
+draft.edges.pop();
+assert.deepEqual(ids(), ['b','d']);
+assert.deepEqual(C.forNode(draft, 'b').edges, []);
+assert.equal(C.forNode(draft, 'b').nodes[0], draft.nodes[1]);
 console.log('INDEPENDENT_RULES_PASS mixed components, diagnostics, simulation, periodic context, stable anchor, cross-board copies and recursive child ownership');

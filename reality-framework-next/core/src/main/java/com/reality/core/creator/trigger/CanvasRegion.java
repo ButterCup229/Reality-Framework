@@ -10,7 +10,12 @@ public record CanvasRegion(String subject,String shape,String origin,String dime
         public Box{finite(minX,minY,minZ,maxX,maxY,maxZ);}
         public boolean contains(Position p){return between(p.x(),minX,maxX)&&between(p.y(),minY,maxY)&&between(p.z(),minZ,maxZ);}
     }
-    private static boolean between(double v,double a,double b){return v>=Math.min(a,b)&&v<=Math.max(a,b);}
+    private static boolean between(double value, double a, double b) {
+        // Integer endpoints identify whole block cells, including the far endpoint.
+        // Comparing floored positions also handles negative coordinates without a +1 overflow.
+        double position = a == Math.rint(a) && b == Math.rint(b) ? Math.floor(value) : value;
+        return position >= Math.min(a, b) && position <= Math.max(a, b);
+    }
     private static void finite(double... values){for(double n:values)if(!Double.isFinite(n))throw new IllegalArgumentException("范围坐标必须有限");}
     public record Position(double x,double y,double z,String dimension){public Position{if(!Double.isFinite(x)||!Double.isFinite(y)||!Double.isFinite(z))throw new IllegalArgumentException("Invalid position");Objects.requireNonNull(dimension);}}
     public CanvasRegion{

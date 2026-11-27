@@ -38,4 +38,15 @@ class ItemResolutionCacheTest {
         assertEquals(0,cache.size());assertEquals(0,cache.evaluations());assertEquals(0,cache.hits());
         cache.resolve(item,EMPTY);assertEquals(1,cache.evaluations());
     }
+    @Test void staticHeldAndGroundFormsShareTheVariantLimitButKeepDistinctKeys() {
+        var cache = new ItemResolutionCache(1, 1);
+        var item = item(UUID.randomUUID(), "minecraft:stick");
+        cache.resolve(item, EMPTY, ItemBlueprint.Form.HELD);
+        cache.resolve(item, EMPTY, ItemBlueprint.Form.HELD);
+        cache.resolve(item, EMPTY, ItemBlueprint.Form.GROUND);
+        cache.resolve(item, EMPTY, ItemBlueprint.Form.HELD);
+        assertEquals(1, cache.size());
+        assertEquals(1, cache.hits());
+        assertEquals(3, cache.evaluations());
+    }
 }

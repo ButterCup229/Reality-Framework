@@ -17,6 +17,7 @@ public final class RealityServerCommands {
                 .requires(source -> source.hasPermission(VariableEditorService.CREATOR_PERMISSION_LEVEL))
                 .then(VariableCommands.tree())
                 .then(ValueMutationCommands.tree())
+                .then(EffectResetCommands.tree())
                 .then(ItemCommands.tree())
                 .then(RulesetCommands.tree())
                 .then(ObjectCommands.tree())

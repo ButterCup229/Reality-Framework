@@ -67,7 +67,22 @@ public final class PlayerViewTracker {
             else if(!entries.equals(t.sent.get(id))){t.sent.put(id,entries);send(observer,new ClientboundPlayerViewPayload(t.dimension,id,false,entries));}
         }
     }
-    private static void send(ServerPlayer observer,ClientboundPlayerViewPayload payload){PacketDistributor.sendToPlayer(observer,payload);}
+    public static List<ClientboundPlayerViewPayload.Entry> supported(ServerPlayer observer,List<ClientboundPlayerViewPayload.Entry> entries){
+        if(entries.stream().noneMatch(e->e.kind().equals("hide"))||observer.connection.hasChannel(com.reality.neoforge.network.entity.PlayerVisibilityPayload.TYPE))return entries;
+        return entries.stream().filter(e->!e.kind().equals("hide")).toList();
+    }
+    static boolean hasHideEntry(ServerPlayer observer,ServerPlayer owner){
+        var tracking=TRACKING.get(observer.getUUID());
+        if(tracking==null||!tracking.dimension.equals(owner.level().dimension().location()))return false;
+        var sent=tracking.sent.get(owner.getUUID());
+        return sent!=null&&sent.stream().anyMatch(e->e.kind().equals("hide")&&e.enabled());
+    }
+    private static void send(ServerPlayer observer,ClientboundPlayerViewPayload payload){
+        if(payload.entries().stream().noneMatch(e->e.kind().equals("hide"))){PacketDistributor.sendToPlayer(observer,payload);return;}
+        var entries=supported(observer,payload.entries());
+        if(entries==payload.entries())PacketDistributor.sendToPlayer(observer,new com.reality.neoforge.network.entity.PlayerVisibilityPayload(payload));
+        else PacketDistributor.sendToPlayer(observer,new ClientboundPlayerViewPayload(payload.dimension(),payload.target(),entries.isEmpty(),entries));
+    }
     /** Exact same path used by the tracker; tests may pass a chosen tracked pair without a client socket. */
     public static List<ClientboundPlayerViewPayload.Entry> project(ServerPlayer observer,ServerPlayer target){return project(observer,target,ExternalRuleService.playerViews(),tracking(observer));}
     private static List<ClientboundPlayerViewPayload.Entry> project(ServerPlayer observer,ServerPlayer target,List<CanvasPlayerView> rules,Tracking tracking){
@@ -100,6 +115,12 @@ public final class PlayerViewTracker {
             else{var state=ref.role()==StudioDataInput.Role.OBSERVER?observerState:ref.role()==StudioDataInput.Role.TARGET?targetState:null;value=state==null?OptionalDouble.empty():state.effectiveRaw(r.id());}
             values.put(ref,value);
         }
+        // A one-shot event owns its lifetime. Target and viewer conditions still read live bindings.
+        for(var output:eventOutputs)for(var ref:output.display().visibilityReferences()){
+            if(values.containsKey(ref))continue;
+            var state=ref.role()==StudioDataInput.Role.OBSERVER?observerState:targetState;
+            values.put(ref,state==null?OptionalDouble.empty():state.effectiveRaw(VariableId.parse(ref.key())));
+        }
         for(var output:eventOutputs)if(output.display().kind().equals("value")){var id=VariableId.parse(output.display().variable());values.put(StudioDataInput.variable(new StudioDataInput.Subject(VariableDomain.PLAYER,StudioDataInput.Role.TARGET),id.toString()),targetState==null?OptionalDouble.empty():targetState.effectiveRaw(id));}
         var locations=plan.positions()?Map.of("observer",position(observer),"target",position(target)):Map.<String,CanvasRegion.Position>of();
         if(preview!=null){var context=preview.view(new Snapshot(Map.copyOf(values),locations));values.replaceAll((ref,value)->ref.read(context));}
@@ -111,8 +132,14 @@ public final class PlayerViewTracker {
         var outputs=new ArrayList<>(previous.outputs());outputs.addAll(eventOutputs);var eventSources=new HashSet<String>();eventOutputs.forEach(o->eventSources.add(o.source()));
         for(var output:outputs){var d=output.display();if(d.range().equals("distance")&&Math.sqrt(distance)>d.distance())continue;if(d.requireSight()){if(sight==null)sight=observer.hasLineOfSight(target);if(!sight)continue;}
             if(d.kind().equals("skin")){if(skinBest==null||output.priority()>skinBest.priority()){skinBest=output;skinConflict=false;}else if(output.priority()==skinBest.priority()){if(d.enabled()!=skinBest.display().enabled()||d.enabled()&&!d.skin().equals(skinBest.display().skin()))skinConflict=true;else if(eventSources.contains(output.source())&&!eventSources.contains(skinBest.source())||eventSources.contains(output.source())==eventSources.contains(skinBest.source())&&output.source().compareTo(skinBest.source())<0)skinBest=output;}continue;}
+            if(d.viewerCanSee(snapshot))continue;
+            if(d.hideTarget()!=null){
+                var selector=d.hideTarget();
+                if(!com.reality.core.creator.player.PlayerIdentity.matches(selector.playerId(),target.getUUID(),target.getGameProfile().getName()))continue;
+                if(selector.variable()!=null&&snapshot.values().getOrDefault(selector.binding(),OptionalDouble.empty()).isEmpty())continue;
+            }
             double value=0;if(d.kind().equals("value")){var ref=StudioDataInput.variable(new StudioDataInput.Subject(VariableDomain.PLAYER,StudioDataInput.Role.TARGET),d.variable());var shown=snapshot.values().getOrDefault(ref,OptionalDouble.empty());if(shown.isEmpty())continue;value=shown.getAsDouble();}
-            result.add(new ClientboundPlayerViewPayload.Entry(d.kind().equals("glow")?"glow":"value:"+d.variable(),d.kind(),d.label(),value,d.enabled(),d.color(),output.priority(),d.range(),d.distance(),d.requireSight()));
+            result.add(new ClientboundPlayerViewPayload.Entry(d.kind().equals("value")?"value:"+d.variable():d.kind(),d.kind(),d.label(),value,d.enabled(),d.color(),output.priority(),d.range(),d.distance(),d.requireSight()));
             if(result.size()>64)throw new IllegalArgumentException("同一目标的显示输出超过64项安全容量，请拆分条件");
         }
         var choices=tracking.skins.get(target.getUUID());

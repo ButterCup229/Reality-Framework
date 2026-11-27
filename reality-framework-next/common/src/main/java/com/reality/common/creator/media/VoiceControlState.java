@@ -2,6 +2,7 @@ package com.reality.common.creator.media;
 
 import com.reality.core.creator.media.CanvasMediaAction;
 import com.reality.core.creator.media.CanvasVoiceAction;
+import com.reality.core.creator.media.AudioEffectChain;
 import java.util.*;
 
 /** Server-thread leases. Audio threads only receive immutable snapshots, never game objects. */
@@ -9,10 +10,12 @@ public final class VoiceControlState {
     public record Group(String mode, String name, String type, boolean locked) {}
     public record Policy(boolean send, boolean receive, Double distance, Double whisperDistance,
                          double inputGain, double outputGain, Group group, List<String> sendTo, List<String> receiveFrom,
-                         double inputPitch, double outputPitch) {
+                         double inputPitch, double outputPitch, AudioEffectChain inputEffects, AudioEffectChain outputEffects) {
+        public Policy(boolean send,boolean receive,Double distance,Double whisperDistance,double inputGain,double outputGain,Group group,List<String> sendTo,List<String> receiveFrom,double inputPitch,double outputPitch){this(send,receive,distance,whisperDistance,inputGain,outputGain,group,sendTo,receiveFrom,inputPitch,outputPitch,AudioEffectChain.EMPTY,AudioEffectChain.EMPTY);}
         public Policy(boolean send,boolean receive,Double distance,Double whisperDistance,double inputGain,double outputGain,Group group){this(send,receive,distance,whisperDistance,inputGain,outputGain,group,List.of(),List.of());}
         public Policy(boolean send,boolean receive,Double distance,Double whisperDistance,double inputGain,double outputGain,Group group,List<String> sendTo,List<String> receiveFrom){this(send,receive,distance,whisperDistance,inputGain,outputGain,group,sendTo,receiveFrom,0,0);}
         public Policy{
+            Objects.requireNonNull(inputEffects);Objects.requireNonNull(outputEffects);
             sendTo=List.copyOf(sendTo);receiveFrom=List.copyOf(receiveFrom);
             if(!Double.isFinite(inputPitch)||inputPitch < -12||inputPitch > 12
                     ||!Double.isFinite(outputPitch)||outputPitch < -12||outputPitch > 12)
@@ -51,6 +54,7 @@ public final class VoiceControlState {
             entries.sort(Comparator.comparingInt(Lease::priority).thenComparingLong(Lease::order));
             boolean send = true, receive = true; Double distance = null, whisper = null;
             double input = 1, output = 1, inputPitch = 0, outputPitch = 0; Group group = null;List<String> sendTo=List.of(),receiveFrom=List.of();
+            AudioEffectChain inputEffects = AudioEffectChain.EMPTY, outputEffects = AudioEffectChain.EMPTY;
             for (var lease : entries) {
                 var a = lease.action;
                 if (!a.send().equals("keep")) send = a.send().equals("allow");
@@ -60,11 +64,13 @@ public final class VoiceControlState {
                 if (a.inputGain() != null) input = a.inputGain();
                 if (a.outputGain() != null) output = a.outputGain();
                 if (a.inputPitch() != null) inputPitch = a.inputPitch();
+                if (a.inputEffects() != null) inputEffects = a.inputEffects();
+                if (a.outputEffects() != null) outputEffects = a.outputEffects();
                 if (a.outputPitch() != null) outputPitch = a.outputPitch();
                 if (!a.groupMode().equals("keep")) group = new Group(a.groupMode(), a.groupName(), a.groupType(), a.lockGroup());
                 if(!a.sendTo().isEmpty())sendTo=a.sendTo();if(!a.receiveFrom().isEmpty())receiveFrom=a.receiveFrom();
             }
-            out.put(player, new Policy(send, receive, distance, whisper, input, output, group,sendTo,receiveFrom,inputPitch,outputPitch));
+            out.put(player, new Policy(send, receive, distance, whisper, input, output, group,sendTo,receiveFrom,inputPitch,outputPitch,inputEffects,outputEffects));
         });
         return Map.copyOf(out);
     }

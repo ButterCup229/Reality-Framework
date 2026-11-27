@@ -22,7 +22,9 @@ final class BlueprintPotionFlowRuntime {
     private static final String CLOCKS="reality:canvas_timers";
     private record Plan(List<CanvasEventProgram> programs,List<StudioDataInput> refs,List<BlueprintRangeRuntime.Range> ranges){}
     private static final Map<DefinitionIdentity<ItemBlueprint>,Map<UUID,Plan>> PLANS=new LinkedHashMap<>(16,.75f,true);
-    static void clear(){PLANS.clear();}
+    private record Conditional(ItemBlueprint definition,UUID owner,UUID actor,java.lang.ref.WeakReference<Entity> carrier,com.reality.core.creator.trigger.CanvasConditionalClocks clocks){}
+    private static final Map<ItemStack,Conditional> CONDITIONAL=new WeakHashMap<>();
+    static void clear(){PLANS.clear();CONDITIONAL.clear();}
     private static Plan plan(ItemBlueprint definition,UUID owner){
         var key=new DefinitionIdentity<>(definition);var byOwner=PLANS.get(key);
         if(byOwner==null){byOwner=new HashMap<>();PLANS.put(key,byOwner);if(PLANS.size()>128)PLANS.remove(PLANS.keySet().iterator().next());}
@@ -31,8 +33,11 @@ final class BlueprintPotionFlowRuntime {
     static void tick(ServerLevel level,Entity carrier,ItemStack stack,ItemBlueprint definition,UUID owner,UUID actorId){
         var plan=plan(definition,owner);if(plan.ranges().isEmpty()&&plan.programs().stream().noneMatch(p->p.schedule()!=null))return;
         long now=level.getGameTime();var saved=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).getUnsafe().getCompound(CLOCKS);
+        var lane=CONDITIONAL.get(stack);
+        if(lane==null||lane.definition()!=definition||!lane.owner().equals(owner)||!Objects.equals(lane.actor(),actorId)||lane.carrier().get()!=carrier){lane=new Conditional(definition,owner,actorId,new java.lang.ref.WeakReference<>(carrier),new com.reality.core.creator.trigger.CanvasConditionalClocks(plan.programs()));CONDITIONAL.put(stack,lane);}
+        var conditional=lane.clocks();boolean sampleConditional=conditional.begin(now);
         var changes=new HashMap<String,CompoundTag>();var due=new HashSet<UUID>();var sources=new HashSet<UUID>();var sampled=new HashMap<UUID,Boolean>();
-        for(var p:plan.programs())for(var source:p.eventSources())if(source.clock()!=null){
+        for(var p:plan.programs())for(var source:p.eventSources())if(source.clock()!=null&&!conditional.contains(p.id())){
             Boolean fire=sampled.get(source.id());if(fire==null){
                 String key=source.id().toString(),signature=source.clock().toString();var row=saved.getCompound(key);
                 boolean fresh=!signature.equals(row.getString("configuration"))||!row.contains("start")||now<row.getLong("start");
@@ -44,7 +49,7 @@ final class BlueprintPotionFlowRuntime {
             if(fire&&p.acceptsTime(level.getDayTime())){due.add(p.id());sources.add(source.id());}
         }
         if(!changes.isEmpty())CustomData.update(DataComponents.CUSTOM_DATA,stack,data->{var clocks=data.getCompound(CLOCKS);changes.forEach(clocks::put);data.put(CLOCKS,clocks);});
-        if(due.isEmpty()&&plan.ranges().isEmpty())return;
+        if(due.isEmpty()&&plan.ranges().isEmpty()&&!conditional.active())return;
         var actor=actorId==null?null:level.getServer().getPlayerList().getPlayer(actorId);
         var targets=BlueprintCombinationRuntime.potionTargets(stack,definition,actorId).stream().sorted(Comparator.comparing(t->t.id().toString())).toList();
         var calls=new ArrayList<java.util.function.Function<java.util.function.BooleanSupplier,java.util.concurrent.CompletableFuture<Void>>>();
@@ -53,8 +58,18 @@ final class BlueprintPotionFlowRuntime {
             for(var entry:BlueprintRangeRuntime.poll(stack,definition,plan.ranges(),owner,carrier,input,now).entrySet()){
                 calls.add(current->continueInput(level,carrier,stack,definition,owner,actorId,target,plan.refs(),entry.getValue().sources(),entry.getKey(),entry.getValue().programs(),"range:"+now,current));
             }
-            if(!due.isEmpty())calls.add(current->continueInput(level,carrier,stack,definition,owner,actorId,target,plan.refs(),sources,EventType.INTERVAL,due,"clock:"+now,current));
+            var targetDue=new HashSet<>(due);var targetSources=new HashSet<>(sources);
+            if(sampleConditional&&conditional.active()){
+                // BlueprintContext alone deliberately cannot read TARGET variables. Use the
+                // same explicit event-role snapshot as execution, without dispatching an event.
+                var bridge=RealityMod.getInstance().getHolderBridge();
+                var roles=com.reality.common.creator.trigger.CanvasEventSubjects.freeze(EventContext.builder(EventType.INTERVAL,definition.eventKey())
+                        .withExecutor(actor==null?null:bridge.ofPlayer(actor)).withTarget(target instanceof ServerPlayer player?bridge.ofPlayer(player):bridge.ofEntity(target)).build(),input,plan.refs());
+                for(var p:plan.programs())if(conditional.contains(p.id())&&conditional.sample(p.id(),actorId,target.getUUID(),owner,roles)&&p.acceptsTime(level.getDayTime())){targetDue.add(p.id());targetSources.add(p.clockIdentity());}
+            }
+            if(!targetDue.isEmpty())calls.add(current->continueInput(level,carrier,stack,definition,owner,actorId,target,plan.refs(),targetSources,EventType.INTERVAL,targetDue,"clock:"+now,current));
         }
+        if(sampleConditional)conditional.finish();
         BlueprintPotionRuntime.continueFlow(carrier,stack,definition,owner,actorId,calls);
     }
     private static java.util.concurrent.CompletableFuture<Void> continueInput(ServerLevel level,Entity carrier,ItemStack stack,ItemBlueprint definition,UUID owner,UUID actorId,LivingEntity target,List<StudioDataInput> refs,Set<UUID> sources,EventType event,Set<UUID> programs,String token,java.util.function.BooleanSupplier current){

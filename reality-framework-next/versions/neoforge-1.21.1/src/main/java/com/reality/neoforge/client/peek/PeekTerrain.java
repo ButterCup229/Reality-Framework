@@ -31,6 +31,7 @@ final class PeekTerrain implements AutoCloseable {
     private final Map<BlockPos,Integer> residentOrder=new HashMap<>();
     private long refusedBuilds, warmBuilds, budgetEvictions;
     private boolean preparing;
+    private boolean preferRegionUpload;
     private List<BlockPos> selectedRegions=List.of();
     private Set<BlockPos> selectedRegionSet=Set.of();
     private int drawCalls;
@@ -127,6 +128,11 @@ final class PeekTerrain implements AutoCloseable {
         // Speculative preparation must never evict previously viewed geometry.
         Set<BlockPos> protectedSections=warm?cache.keySet():selectedSet;
         // One completed section per visit. Snapshot validation precedes polling/upload.
+        if(preferRegionUpload && uploadRegion()){
+            preferRegionUpload=false;
+            updateResidentOrder();
+            return;
+        }
         if(nativeTerrain!=null) {
             int waiting=nativeTerrain.pendingCount();
             var result=nativeTerrain.poll();
@@ -166,6 +172,10 @@ final class PeekTerrain implements AutoCloseable {
             builtSections++;if(warm)warmBuilds++; buildMillis=(System.nanoTime()-start)/1_000_000d;
             install(replacement,warm,null);
         }
+        updateResidentOrder();
+        preferRegionUpload=regions.pending()>0;
+    }
+    private void updateResidentOrder(){
         if(residentRevision!=selectionRevision){
             residentOrder.clear();
             for(var entry:visibleOrder.entrySet()){
@@ -174,9 +184,11 @@ final class PeekTerrain implements AutoCloseable {
             }
             residentRevision=selectionRevision;
         }
+    }
+    private boolean uploadRegion(){
         // Atomically replace one batch; other dirty visible batches remain drawable meanwhile.
         // A burst of arriving sections uploads a region at most once per 50 ms. No full-cache scan.
-        regions.updateOne(selectedRegionSet,System.nanoTime(),50_000_000L,origin -> {
+        return regions.updateOne(selectedRegionSet,System.nanoTime(),50_000_000L,origin -> {
             long start=System.nanoTime();var members=regionMeshes.get(origin);
             var result=new PeekRegion(origin,members==null?List.of():List.copyOf(members.values()));
             regionBuilds++;regionMillis=(System.nanoTime()-start)/1_000_000d;return result;
@@ -229,6 +241,7 @@ final class PeekTerrain implements AutoCloseable {
         else if(!mesh.nativeTerrain)regions.mark(key);
     }
 
+    void reselect(){nextSelection=0;}
     private void select(Matrix4f view, Matrix4f projection, Vec3 eye, int distance,boolean warm) {
         var mc=Minecraft.getInstance();
         var level=mc.level;
@@ -249,6 +262,7 @@ final class PeekTerrain implements AutoCloseable {
         frustum.prepare(eye.x,eye.y,eye.z);
         currentFrustum=frustum;
         var candidates=new ArrayList<BlockPos>();
+        var lensSections=PeekBuildingCache.enabled()&&!warm?new ArrayList<BlockPos>():null;
         int cx=SectionPos.blockToSectionCoord(eye.x), cz=SectionPos.blockToSectionCoord(eye.z);
         int chunks=(distance+15)/16;
         boolean replacesAir=snapshot.types().containsKey(ResourceLocation.withDefaultNamespace("air"));
@@ -263,15 +277,17 @@ final class PeekTerrain implements AutoCloseable {
                 var pos=new BlockPos(x*16,y,z*16);
                 var bounds=box(pos);
                 if (bounds.distanceToSqr(eye)> (double)distance*distance || !frustum.isVisible(bounds)&&!(!warm&&PeekIrisPipeline.shadowVisible(bounds))) continue;
+                if(lensSections!=null)lensSections.add(pos);
                 if(sections[i].hasOnlyAir() && snapshot.objects().stream().noneMatch(o -> {
                     var b=o.getWorldBounds();
                     return b.maxX()>bounds.minX && b.minX()<bounds.maxX && b.maxY()>bounds.minY
                             && b.minY()<bounds.maxY && b.maxZ()>bounds.minZ && b.minZ()<bounds.maxZ;
-                }) && !positionSections.contains(pos) && !replacesAir) continue;
+                }) && !positionSections.contains(pos) && !PeekBuildingCache.contains(pos) && !replacesAir) continue;
                 candidates.add(pos);
             }
         }
         candidates.sort(Comparator.comparingDouble(p -> box(p).distanceToSqr(eye)));
+        if(lensSections!=null)PeekBuildingCache.interest(lensSections,eye);
         if(warm&&candidates.size()>PeekWarmup.MAX_SECTIONS)candidates.subList(PeekWarmup.MAX_SECTIONS,candidates.size()).clear();
         if(!selected.equals(candidates)){
             selected=List.copyOf(candidates);selectedSet.clear();selectedSet.addAll(selected);selectionRevision++;

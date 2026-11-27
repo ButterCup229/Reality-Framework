@@ -228,7 +228,7 @@ public final class DeferredItemSources {
     private static CanvasRegion.Position position(Entity entity){return new CanvasRegion.Position(entity.getX(),entity.getY(),entity.getZ(),entity.level().dimension().location().toString());}
     private static CanvasRegion.Position position(ServerPlayer player){return new CanvasRegion.Position(player.getX(),player.getY(),player.getZ(),player.level().dimension().location().toString());}
     private static CanvasRegion.Position position(BlockEntity block){if(block.getLevel()==null)return null;var center=block.getBlockPos().getCenter();return new CanvasRegion.Position(center.x,center.y,center.z,block.getLevel().dimension().location().toString());}
-    private static UUID identity(ItemStack stack){var tag=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).getUnsafe();return tag.hasUUID("reality:holder_id")?tag.getUUID("reality:holder_id"):null;}
+    static UUID identity(ItemStack stack){var tag=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).getUnsafe();return tag.hasUUID("reality:holder_id")?tag.getUUID("reality:holder_id"):null;}
     private static boolean blockAvailable(Container container){
         if(container instanceof Entity)return entityAvailable(container);
         if(!(container instanceof BlockEntity block))return true;

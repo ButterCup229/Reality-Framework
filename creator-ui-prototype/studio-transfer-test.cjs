@@ -47,3 +47,13 @@ g.pendingCopy={id:uuid(),copies:[{sceneId:g.id,revision:12,from:g.phases[0].id,t
 assert.deepEqual(T.parse(JSON.stringify(T.exportConfig(graph))).buildingScenes,graph.buildingScenes,'flow, per-card range, blank semantics and copy guard survive roundtrip');
 for(const alter of [s=>s.flow.links.push({id:uuid(),from:s.phases[0].id,to:s.flow.checks[0].id}),s=>s.flow.links.push({id:uuid(),from:s.flow.checks[0].id,to:s.flow.checks[0].id}),s=>s.flow.links[0].to='missing',s=>s.pendingCopy.copies[0].to=uuid(),s=>s.pendingCopy.copies[0].revision=-1,s=>s.phases[0].box.min.x=Infinity]){const bad=structuredClone(graph);alter(bad.buildingScenes[0]);assert.throws(()=>B.validate(bad));}
 console.log('STUDIO_TRANSFER_PASS export roundtrip, old canvas ownership, backups, merge conflicts, bounds/visibility, links/folders, bad files, inert code, no source mutation, building graph/ranges/copy guard, merge and references');
+
+const appearanceProject=structuredClone(exported),appearanceBoard=appearanceProject.canvas.boards[0];
+appearanceProject.assets=[{id:'unified-mesh',kind:'model'},{id:'unified-skin',kind:'texture'}];
+const appearanceCard={id:'unified-look',type:'function',ability:'appearance',parentId:appearanceBoard.nodes[0].id,params:{modelInventory:'unified-mesh',textureInventory:'unified-skin',modelHeld:'$inherit',textureHeld:'',modelGround:'',textureGround:'$inherit'}};
+appearanceBoard.nodes.push(appearanceCard);
+assert.deepEqual(T.parse(JSON.stringify(appearanceProject)).canvas.boards[0].nodes.at(-1),appearanceCard,'unified slots survive export/import with empty vs inherit');
+for(const [field,bad] of [['modelInventory','missing'],['textureInventory','unified-mesh'],['modelHeld','unified-skin'],['textureGround','missing']]){
+ const broken=structuredClone(appearanceProject);broken.canvas.boards[0].nodes.at(-1).params[field]=bad;assert.throws(()=>T.parse(JSON.stringify(broken)),/缺少.*素材/,'unified appearance validates slot kind and reference');
+}
+console.log('STUDIO_TRANSFER_UNIFIED_APPEARANCE_PASS');

@@ -17,9 +17,12 @@ import java.util.*;
 
 /** World-only entity library. A bad source is preserved and never replaced with an empty catalog. */
 public final class EntityBlueprintStore {
-    public static final int FORMAT=25;
+    public static final int FORMAT=28;
     public record Catalog(int format,List<EntityBlueprint> entities){
         public Catalog{
+            if(format<28&&(entities.stream().anyMatch(com.reality.common.creator.schema.AnimationLayoutSchema::entity)))throw new IllegalArgumentException("动画或物品影响范围需要新版存储格式");
+            if(format<27&&entities.stream().anyMatch(com.reality.common.creator.schema.AudioEffectsSchema::entity))throw new IllegalArgumentException("语音音效需要版本 27");
+            if(format<26&&entities.stream().anyMatch(com.reality.common.creator.schema.TimedAttributeSchema::entity))throw new IllegalArgumentException("限时属性需要新版目录格式");
             if(format<25&&entities.stream().anyMatch(PlayerRecipientsSchema::entity))throw new IllegalArgumentException("效果玩家名单需要生物库版本 25");
             if(format<1||format>FORMAT)throw new IllegalArgumentException("生物库版本不支持");entities=List.copyOf(entities);
             if(format<24&&entities.stream().anyMatch(e->e.hasSharedAbilities()||GameplayPresentationSchema.has(e)))throw new IllegalArgumentException("共享生物属性、AI 或新版视听／状态显示需要生物库版本 24");

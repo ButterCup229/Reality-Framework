@@ -4,9 +4,9 @@
 
 ## 开始增改功能
 
-1. 先看 `reality-framework-next/CONTRIBUTING.md`，按任务查 `docs/feature-modules-20261029.md` 的对应功能与公共入口。
+1. 先看 `reality-framework-next/CONTRIBUTING.md`，按任务查 `docs/FEATURE_MODULES.md` 的对应功能与公共入口。
 2. 查当前源码、相关测试和实际 Git 状态后动手。很多文件可能未跟踪，Git HEAD 不一定包含现有成果；不能整库回滚或覆盖未保存成果。
-3. 涉及卡片语义、发布/生成/实例编辑时，看 `docs/unified-authoring-pipeline-20261029.md`；涉及打包/安装时看 `DELIVERY_POLICY.md`。只读相关章节，无须重读所有历史报告。
+3. 涉及卡片语义、发布/生成/实例编辑时，看 `docs/AUTHORING_PIPELINE.md`；涉及打包/安装时看 `DELIVERY_POLICY.md`。只读相关章节，无须重读所有历史报告。
 4. `CHANGELOG.md` 指向最近变更及证据。历史交接、测试数量、JAR 哈希与“下一步”只代表当时状态，不能当作当前任务或当前验收。
 
 ## 实施边界

@@ -1,4 +1,6 @@
 package com.reality.common.creator.assets;
+
+import com.reality.common.resource.ContentHash;
 import com.google.gson.JsonObject;
 import com.reality.core.creator.appearance.VisualAssetReference;
 import javax.imageio.ImageIO;
@@ -10,11 +12,8 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Base64;
-import java.util.HexFormat;
 import java.util.Objects;
 import java.util.Set;
 import java.util.zip.CRC32;
@@ -436,18 +435,13 @@ public final class AssetPayloads {
     }
     public record PreparedModel(PreparedAsset asset, long decodedPixels) {
     }
-    private static String text(JsonObject object, String key, String fallback) {
+    public static String text(JsonObject object, String key, String fallback) {
         if (!object.has(key) || object.get(key).isJsonNull()) return fallback;
         if (!object.get(key).isJsonPrimitive() || !object.getAsJsonPrimitive(key).isString()) throw invalid("素材字段必须是文本：" + key);
         return object.get(key).getAsString();
     }
     public static String sha256(byte[] data) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));
-        }
-        catch (NoSuchAlgorithmException impossible) {
-            throw new IllegalStateException(impossible);
-        }
+        return ContentHash.sha256(data);
     }
     private static IllegalArgumentException invalid(String message) {
         return new IllegalArgumentException(message);

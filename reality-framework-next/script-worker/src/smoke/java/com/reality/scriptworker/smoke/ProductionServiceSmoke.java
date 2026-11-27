@@ -29,9 +29,9 @@ public final class ProductionServiceSmoke {
         return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file)));
     }
     private static WorkerDistribution distribution(Path root) throws Exception {
-        var manifest = new JsonObject(); manifest.addProperty("format",1);manifest.addProperty("protocol",1);
+        var manifest = new JsonObject(); manifest.addProperty("format",1);manifest.addProperty("protocol",2);
         manifest.addProperty("apiVersion",JavaScriptProgram.API_VERSION);manifest.addProperty("sourceVersion",JavaScriptProgram.SOURCE_VERSION);
-        manifest.addProperty("engineVersion","24.1.2");manifest.addProperty("mainClass",WorkerDistribution.MAIN_CLASS);
+        manifest.addProperty("engineVersion","kubejs-rhino-2101");manifest.addProperty("mainClass",WorkerDistribution.MAIN_CLASS);
         var jars = new JsonArray();
         try(var paths = Files.list(root.resolve("lib"))) {
             for(Path jar:paths.sorted().toList()) {
@@ -43,13 +43,20 @@ public final class ProductionServiceSmoke {
         return WorkerDistribution.load(root,sha(file));
     }
     public static void main(String[] args) throws Exception {
-        if(args.length!=1)throw new IllegalArgumentException("Pass the staged runtime directory");
-        Path root=Path.of(args[0]).toAbsolutePath();WorkerDistribution distribution=distribution(root);
+        if(args.length!=2)throw new IllegalArgumentException("Pass the staged runtime directory");
+        Path root=Path.of(args[0]).toAbsolutePath();WorkerDistribution distribution=distribution(root).withExternalEngine(Path.of(args[1]));
         ProcessJavaScriptService service=new ProcessJavaScriptService(distribution,ProcessJavaScriptService.Options.defaults(root.resolve("scratch")));
         long start=System.nanoTime();
         try {
             check(service.check(JavaScriptProgram.of("while(true){};actor.add('forbidden',1);"),Duration.ofSeconds(5)).get(25,TimeUnit.SECONDS).successful(),"syntax-only does not execute an infinite loop or API call");
             check(service.check(JavaScriptProgram.of("return )"),Duration.ofSeconds(5)).get(25,TimeUnit.SECONDS).outcome()==JavaScriptResult.Outcome.SCRIPT_ERROR,"syntax-only rejects malformed function body");
+            var turn=run(service,"actor.setRotation(180,0);");
+            check(turn.successful() && turn.actions().size()==1 && turn.actions().getFirst().operation()==JavaScriptAction.Operation.ROTATION
+                    && turn.actions().getFirst().value()==180 && turn.actions().getFirst().pitch()==0,"actor turns north without ID: "+turn.error());
+            for (var bad : List.of("target.setRotation(180,0)", "actor.setRotation(180,91)", "actor.setRotation(NaN,0)")) {
+                var rejected = run(service, bad);
+                check(!rejected.successful() && rejected.actions().isEmpty(),"invalid rotation rejected");
+            }
             var result=run(service,"if (!actor.has('san') || actor.get('san') !== 20) throw Error('read'); actor.add('san',1);actor.set('secret',2);actor.grant('new',3);actor.status('minecraft:strength',2,20);actor.buff('test:bonus','san',4,40);");
             check(result.successful()&&result.actions().size()==5,"seven APIs; write-only binding does not require read value");
             check(service.diagnostics().memory().assignedBeforeResume(),"Job assignment and policy readback before ResumeThread");

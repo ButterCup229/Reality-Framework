@@ -38,7 +38,7 @@ public final class BlueprintVisualProjection {
         boolean hand=context.firstPerson()||context==ItemDisplayContext.THIRD_PERSON_LEFT_HAND||context==ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
         var id=ResourceLocation.tryParse(hand?resolved.handAppearance():resolved.appearance());
         if(id==null||!BuiltInRegistries.ITEM.containsKey(id))return source;
-        var target=BuiltInRegistries.ITEM.get(id);if(target==Items.AIR||target instanceof BlueprintItem)return source;
+        var target=BuiltInRegistries.ITEM.get(id);if(target==Items.AIR||target instanceof BlueprintItem||target==source.getItem())return source;
         var variants=CACHE.computeIfAbsent(source,k->new LinkedHashMap<>());String appearance=id.toString();var patch=source.getComponentsPatch();var previous=variants.get(appearance);
         if(previous!=null&&previous.count()==source.getCount()&&previous.components().equals(patch)){hits++;return previous.proxy();}
         var proxy=new ItemStack(target,source.getCount());

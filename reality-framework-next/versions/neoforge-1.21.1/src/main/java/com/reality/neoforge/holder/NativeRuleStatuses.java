@@ -29,8 +29,8 @@ public final class NativeRuleStatuses {
     public static void refresh(MinecraftServer current,Map<UUID,ExternalRule> catalog){
         server=current;rules=catalog;CHECKED.clear();
         var seen=Collections.newSetFromMap(new IdentityHashMap<LivingEntity,Boolean>());
-        for(var level:server.getAllLevels())for(var e:level.getAllEntities())if(e instanceof LivingEntity living&&seen.add(living))retain(living);
-        for(var player:server.getPlayerList().getPlayers())if(seen.add(player))retain(player);
+        for(var level:server.getAllLevels())for(var e:level.getAllEntities())if(e instanceof LivingEntity living&&seen.add(living)){retain(living);TimedNativeAttributes.retain(living);}
+        for(var player:server.getPlayerList().getPlayers())if(seen.add(player)){retain(player);TimedNativeAttributes.retain(player);}
     }
     public static void stop(){server=null;rules=Map.of();CHECKED.clear();REBUILDING.clear();nextWarning=0;}
     public static CompoundTag snapshot(LivingEntity entity){return entity.getPersistentData().contains(KEY)?entity.getPersistentData().getCompound(KEY).copy():null;}

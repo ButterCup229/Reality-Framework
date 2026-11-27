@@ -21,12 +21,10 @@ import com.reality.core.creator.trigger.CanvasEventCombination;
 import com.reality.core.creator.trigger.CanvasEventProgram;
 import com.reality.core.creator.trigger.CanvasRegion;
 import com.reality.core.creator.trigger.CanvasSequenceBudget;
-
 import com.reality.core.event.EventContext;
 import com.reality.core.holder.VariableHolder;
 import com.reality.core.variable.VariableDomain;
 import com.reality.neoforge.RealityMod;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.registries.Registries;
@@ -35,7 +33,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import java.lang.ref.WeakReference;
@@ -118,7 +115,7 @@ public final class BlueprintDeferredRuntime {
         }
     }
     /** Explicit editor restoration only, never a tick scan. Keep uncertain/failed provenance too. */
-    public static boolean retainsIdentity(ItemStack stack){var id=identity(stack);return id!=null&&tasks.values().stream().anyMatch(t->t.physicalItem()&&t.item().equals(id));}
+    public static boolean retainsIdentity(ItemStack stack){var id=DeferredItemSources.identity(stack);return id!=null&&tasks.values().stream().anyMatch(t->t.physicalItem()&&t.item().equals(id));}
     static String signature(ItemBlueprint item,CanvasEventProgram p){
         var key=new DefinitionIdentity<>(item);var cached=signatures.get(key);if(cached==null){var values=new HashMap<UUID,String>();for(var e:item.events())if(e.delay()!=null||e.sequence()!=null&&e.sequence().stages().stream().anyMatch(s->s.cancellation()!=null)){var binding=item.budgets().get(e.id());String execution=e.toString()+(binding==null?"":"|budget:"+binding.privateDefinition())+(e.sequence()==null?"":CanvasBudgetReferences.delayDependencies(e,item.budgets().values()));values.put(e.id(),UUID.nameUUIDFromBytes(execution.getBytes(StandardCharsets.UTF_8)).toString());}cached=new Signature(item,Map.copyOf(values));signatures.put(key,cached);if(signatures.size()>128)signatures.remove(signatures.keySet().iterator().next());}return cached.values().get(p.id());
     }
@@ -158,11 +155,11 @@ public final class BlueprintDeferredRuntime {
         carrierPool.discover(newlyWatched,BlueprintDeferredRuntime::observe);
         schedule.sync(store==null?List.of():store.catalog().tasks(),ranges,server.overworld().getGameTime());
     }
-    private static UUID identity(ItemStack stack){var tag=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).getUnsafe();return tag.hasUUID("reality:holder_id")?tag.getUUID("reality:holder_id"):null;}
+
     public static void observe(ItemStack stack,Entity carrier){
         if(store==null||carrier==null||carrier.level().isClientSide()||carrier.getServer()!=server||!server.isSameThread())return;
         carrierPool.joined(carrier);
-        var id=identity(stack);if(id==null||!itemIds.contains(id))return;
+        var id=DeferredItemSources.identity(stack);if(id==null||!itemIds.contains(id))return;
         // Existing native inventory ticks already tell us about genuinely carried blueprint
         // stacks. Use that signal only to wake a missing source, never as uniqueness evidence.
         if(missingSources.containsKey(id))wakeSources(Set.of(id));if(carrier instanceof ServerPlayer||carrier instanceof ItemEntity)return;
@@ -223,8 +220,8 @@ public final class BlueprintDeferredRuntime {
         if(awakened.isEmpty())return;long now=server.overworld().getGameTime();
         for(var task:tasks.values())if(task.physicalItem()&&task.status().equals("PENDING")&&awakened.contains(task.item()))schedule.retry(task.id(),now);
     }
-    public static boolean waiting(ItemStack stack,UUID program){var id=identity(stack);return id!=null&&schedule.blocked(id,program);}
-    static boolean waiting(BlueprintContext input,UUID program){var id=identity(input.runtimeStack());var target=input.runtimePotionTarget();return id!=null&&(target==null?schedule.blocked(id,program):schedule.blockedPotion(id,program,target.getUUID()));}
+    public static boolean waiting(ItemStack stack,UUID program){var id=DeferredItemSources.identity(stack);return id!=null&&schedule.blocked(id,program);}
+    static boolean waiting(BlueprintContext input,UUID program){var id=DeferredItemSources.identity(input.runtimeStack());var target=input.runtimePotionTarget();return id!=null&&(target==null?schedule.blocked(id,program):schedule.blockedPotion(id,program,target.getUUID()));}
     static boolean waitingBlock(BlueprintBlockEntity block,UUID program,UUID target,UUID participant){return schedule.blockedBlock(UUID.fromString(block.holderId()),program,target,participant);}
     public static boolean waitingEntity(UUID entity,UUID program,UUID target,UUID participant){return schedule.blockedEntity(entity,program,target,participant);}
     static boolean waitingBlockBudget(BlueprintBlockEntity block,UUID program,UUID participant){return schedule.blockedBlockParticipant(UUID.fromString(block.holderId()),program,participant);}
@@ -285,7 +282,7 @@ public final class BlueprintDeferredRuntime {
         return sequenceSource(input,definition,program,true);
     }
     static SequenceSource sequenceSource(BlueprintContext input,ItemBlueprint definition,CanvasEventProgram program,boolean includeTarget){
-        var stack=input.runtimeStack();var item=identity(stack);if(item==null)throw new IllegalStateException("连续等待需要原物品身份");var actor=input.runtimeActor();
+        var stack=input.runtimeStack();var item=DeferredItemSources.identity(stack);if(item==null)throw new IllegalStateException("连续等待需要原物品身份");var actor=input.runtimeActor();
         var target=includeTarget?input.runtimePotionTarget():null;var potion=target==null?null:new CanvasDeferredStore.PotionSource(target.getUUID(),target instanceof ServerPlayer,false);
         String key=program.id()+(program.potionInputs()?":potion:"+input.runtimeActorId()+":"+(target==null?"pending":target.getUUID()):program.changeWatch()!=null?":"+input.runtimeActorId():"");
         return new SequenceSource(definition.id(),item,input.runtimeActorId(),input.runtimeLevel().dimension().location().toString(),input.position("self"),null,null,null,BlueprintItemOverrides.reference(stack),signature(definition,program),key,potion);
@@ -303,7 +300,7 @@ public final class BlueprintDeferredRuntime {
         private Pending(CanvasDeferredStore.Catalog before,List<CanvasDeferredStore.Task> additions,ItemStack stack,Entity carrier){this.before=before;var trace=additions.isEmpty()?null:com.reality.neoforge.creator.rule.ExternalRuleService.captureChanges();this.additions=trace==null?additions:additions.stream().map(t->t.withChangeTrace(trace)).toList();this.stack=stack;this.carrier=carrier;}
         public boolean current(){return additions.isEmpty()||store!=null&&before.equals(store.catalog());}
         public Set<UUID> programs(){return additions.stream().map(CanvasDeferredStore.Task::program).collect(java.util.stream.Collectors.toUnmodifiableSet());}
-        public void commit(){if(additions.isEmpty())return;try{var all=new ArrayList<>(before.tasks());all.addAll(additions);store.replace(before,all);committed=true;reindex();var id=identity(stack);if(id!=null&&!stack.isEmpty())exactSources.putIfAbsent(id,new WeakReference<>(stack));observe(stack,carrier);}catch(java.io.IOException error){throw new IllegalStateException("延迟任务保存失败；本次输出撤销",error);}}
+        public void commit(){if(additions.isEmpty())return;try{var all=new ArrayList<>(before.tasks());all.addAll(additions);store.replace(before,all);committed=true;reindex();var id=DeferredItemSources.identity(stack);if(id!=null&&!stack.isEmpty())exactSources.putIfAbsent(id,new WeakReference<>(stack));observe(stack,carrier);}catch(java.io.IOException error){throw new IllegalStateException("延迟任务保存失败；本次输出撤销",error);}}
         public void rollback(){if(!committed)return;try{var added=new HashSet<UUID>();additions.forEach(t->added.add(t.id()));var current=store.catalog();store.replace(current,current.tasks().stream().filter(t->!added.contains(t.id())).toList());reindex();committed=false;}catch(java.io.IOException error){throw new IllegalStateException("对象延迟回滚失败，必须核对等待队列",error);}}
         /** Used inside a budget settlement: it may refund only after queue compensation.
          * A suppressed compensation error makes that settlement retain its EXECUTING lock. */
@@ -325,7 +322,7 @@ public final class BlueprintDeferredRuntime {
             var event=events.stream().filter(e->BlueprintFunctionRuntime.acceptsInput(p,e)).findFirst().orElse(null);if(event==null)continue;
             Integer priority=definition.budgets().containsKey(p.id())||!CanvasSequenceBudget.of(p).isEmpty()?paid.get(p.id()):p.triggerPriority(roles);if(priority==null)continue;
             if(store==null||input.runtimeLevel().getServer()!=server)throw new IllegalStateException("延迟队列不可用，未执行这次输出");
-            var instance=identity(stack);if(instance==null||stack.getCount()!=1)throw new IllegalStateException("延迟事件需要独立物品身份");
+            var instance=DeferredItemSources.identity(stack);if(instance==null||stack.getCount()!=1)throw new IllegalStateException("延迟事件需要独立物品身份");
             var target=input.runtimePotionTarget();if(CanvasEventProgram.potionEvent(event.eventType())&&target==null)throw new IllegalStateException("药剂等待缺少实际命中目标");
             if(waiting(input,p.id()))continue;
             if(pulse==null)pulse=event.deduplicationKey().map(k->UUID.nameUUIDFromBytes((event.eventType()+":"+k).getBytes(StandardCharsets.UTF_8))).orElseGet(UUID::randomUUID);
@@ -366,7 +363,7 @@ public final class BlueprintDeferredRuntime {
             if(carrier==null||carrier.isRemoved()){tracked.remove(entry.getKey());continue;}
             if(!(carrier.level() instanceof net.minecraft.server.level.ServerLevel level)||level.getServer()!=server||level.getEntity(carrier.getId())!=carrier)continue;
             var stack=carrier instanceof ItemEntity ground?ground.getItem():BlueprintPotionRuntime.payloadStack(carrier);
-            if(!stack.isEmpty()&&id.equals(identity(stack)))found.add(new Candidate(stack,carrier));
+            if(!stack.isEmpty()&&id.equals(DeferredItemSources.identity(stack)))found.add(new Candidate(stack,carrier));
             else tracked.remove(entry.getKey());
         }
         return List.copyOf(found);
@@ -400,7 +397,7 @@ public final class BlueprintDeferredRuntime {
         var before=store.catalog();var rows=new ArrayList<>(before.tasks());rows.removeIf(t->t.id().equals(task.id()));if(next!=null)rows.add(next);store.replace(before,rows);reindex();
     }
     public static void destroyed(ItemStack stack){
-        var id=identity(stack);if(id==null||!itemIds.contains(id)||store==null)return;
+        var id=DeferredItemSources.identity(stack);if(id==null||!itemIds.contains(id)||store==null)return;
         var scan=sources();var live=candidates(id,scan);var exact=exactSources.get(id);
         if(!scan.complete(id)){itemAmbiguity(id,true);return;}
         // Damage callbacks can arrive before the dying entity is marked removed. Exclude only

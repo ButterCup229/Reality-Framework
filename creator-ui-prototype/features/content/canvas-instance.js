@@ -1,8 +1,45 @@
   // A physical item, block or entity is edited in a disposable, isolated workspace. Nothing here calls
   // the world draft save API, publishes its template, or automatically retries a mutation.
   let cInstanceSession=null,cInstanceBusy=false;
+  let cParkedInstance=null,cKeepSidebar=false;
+  // The instance owns the canvas. The library stays on the saved world and its normal navigation.
+  function cInstanceSidebar(){
+    const button=$('instance-resume'),session=cInstanceSession||cParkedInstance?.session;
+    button.hidden=!session;
+    if(session){
+      button.textContent=(cInstanceSession?'当前实物 · ':'返回实物画板 · ')+(session.name||'选中的实物');
+      button.setAttribute('aria-pressed',String(!!cInstanceSession));
+    }
+    return !!cInstanceSession||cKeepSidebar;
+  }
+  function cParkInstance(){
+    const session=cInstanceSession;
+    if(!session||cInstanceBusy)return;
+    cParkedInstance={session,working:model,history,selected:new Set(cSelected),selectedEdge:cSelectedEdge,dirty:cInstanceDirty()};
+    model=session.original;history=session.history;cInstanceSession=null;cInstanceResetSelection();
+    cSelected=new Set(session.selected);cSelectedEdge=session.selectedEdge;
+    root.classList.remove('rf-instance-workspace','rf-instance-no-source');root.classList.add('rf-instance-parked');
+    // Keep the clicked sidebar element attached until its ordinary handler has run.
+    cKeepSidebar=true;
+    try{render();}finally{cKeepSidebar=false;}
+    parent.postMessage({type:'reality-instance-dirty',active:false,dirty:cParkedInstance.dirty},'*');
+  }
+  async function cResumeInstance(){
+    const parked=cParkedInstance;
+    if(!parked||cInstanceBusy)return;
+    cInstanceBusy=true;root.inert=true;
+    try{
+      if(!await persist(true)){announce('世界草稿尚未保存，请重试返回实物画板。');return;}
+      const session=parked.session;
+      Object.assign(session,{original:model,history,selected:new Set(cSelected),selectedEdge:cSelectedEdge});
+      model=parked.working;history=parked.history;cInstanceSession=session;cParkedInstance=null;
+      cInstanceResetSelection();cSelected=parked.selected;cSelectedEdge=parked.selectedEdge;cFitted.add(cBoard().id);
+      root.classList.remove('rf-instance-parked');root.classList.add('rf-instance-workspace');root.classList.toggle('rf-instance-no-source',!session.editable);
+      render();cInstanceSave();
+    }finally{cInstanceBusy=false;root.inert=false;}
+  }
   function cInstanceKind(receipt){return receipt?.kind??'block';}
-  function cInstanceApplyLabel(kind=cInstanceSession?.kind){return kind==='item'?'仅应用到这一件':kind==='entity'?'仅应用到这只生物':'仅应用到此方块';}
+  function cInstanceApplyLabel(kind=cInstanceSession?.kind){return kind==='item'?(cInstanceSession?.wholeStack&&cInstanceSession.count>1?'仅应用到这一叠':'仅应用到这一件'):kind==='entity'?'仅应用到这只生物':'仅应用到此方块';}
   function cInstanceInheritanceLabel(receipt=cInstanceSession){return typeof receipt?.inheritanceLabel==='string'&&receipt.inheritanceLabel.trim()?receipt.inheritanceLabel.trim():'当前模板';}
   function cInstanceDocument(){
     if(cInstanceSession?.kind==='item'){
@@ -94,8 +131,9 @@
     cInstanceSession.discardPrompt={operation,content};
     announce(operation==='close'?'此工作副本有未应用修改。可先导出；再次点击“结束实例编辑”将丢弃这份副本，模板草稿不受影响。':operation==='restore'?'恢复继承会放弃未应用修改，并让此实例使用'+cInstanceInheritanceLabel()+'。可先导出；再次点击“恢复继承'+cInstanceInheritanceLabel()+'”以确认。':'重新读取会放弃未应用修改。可先导出；再次点击“重新读取原实例”以确认。');return false;
   }
-  async function cInstanceRequest(operation,requestedKind){
+  async function cInstanceRequest(operation,requestedKind,selectedLocator){
     if(cInstanceBusy||cDeliveryBusy)return;
+    if(cParkedInstance){announce('先返回正在编辑的实物画板，再选择其他实例。');return;}
     if(loadBlocked||cMigrationError){announce('原数据未就绪，请先处理读取错误');return;}
     if(operation==='close'){cInstanceClose();return;}
     if(!['read','apply','restore'].includes(operation))return;
@@ -110,6 +148,7 @@
     try{
       if(!cInstanceSession&&!await persist(true))throw Error('原模板草稿尚未保存，未开始实例编辑');
       const body={operation,kind};
+      if(selectedLocator&&operation==='read'&&!cInstanceSession)body.locator=clone(selectedLocator);
       if(cInstanceSession){if(cInstanceSession.dimension!==undefined)body.dimension=cInstanceSession.dimension;body.locator=clone(cInstanceSession.locator);body.expectedRevision=cInstanceSession.revision;body.expectedHash=cInstanceSession.effectiveHash;if(kind==='item'&&cInstanceSession.authorBoardId)body.boardId=cInstanceSession.authorBoardId;}
       if(operation==='apply')body.document=cInstanceDocument();
       const id=crypto.randomUUID();
@@ -128,8 +167,7 @@
     const board=model.canvas.boards.find(b=>b.id===id);if(!board){announce('原实例画板缺失，未创建替代流程。');return;}
     model.canvas.boardId=id;model.view='canvas';model.objectId=board.ownerId;model.form=board.form;cSelected.clear();cSelectedEdge=null;cPending=null;cLastResult='';render();cInstanceSave();
   }
-  // Rendering the hidden library normally creates missing form boards. An instance only owns
-  // the exact boards in its receipt, so it must never use that implicit creation path.
+  // World library rows may materialize missing template forms. Never build those rows from an instance.
   const cInstanceNormalLibraryItems=cLibraryItems;
   cLibraryItems=function(){return cInstanceSession?'':cInstanceNormalLibraryItems();};
   const cInstanceNormalOwnerBoard=cOwnerBoard;
@@ -142,8 +180,8 @@
   cCanvasContext=function(){
     if(!cInstanceSession)return cInstanceNormalContext();
     const s=cInstanceSession,item=s.kind==='item',entity=s.kind==='entity',inheritance=cInstanceInheritanceLabel(),coordinates=[s.x,s.y,s.z].every(Number.isFinite)?` [${s.x}, ${s.y}, ${s.z}]`:'';
-    const title=item?'主手这一件 · '+esc(s.name||'未命名物品'):(entity?'生物':'方块')+' · '+esc(s.dimension)+coordinates;
-    const details=item?'读取不拆堆叠、不改原物品。应用时只独立修改这一件：堆叠大于 1 时分出一件，需要背包空位；保留自身数值、耐久和已有进度，不改其他同模板物品。读取后锁定原主手目标，换手、换槽或物品被替换后请结束编辑再重选。恢复继承不重置实际状态。有真实数值、计时、耐久或待执行效果时不强行合堆；仅因单件编辑分开的无状态物品，可恢复正常堆叠规则。':entity?'只修改这一只生物，不改其他同模板生物；保留生命、自身数值和已有进度。新增数值只登记定义，不自动给予。共享身体设置对观看这只生物的所有玩家一致。它走动后仍是同一目标；跨维度后须结束编辑、重新对准读取。':'只修改这个真实方块的配置，不复制或重置它的数值、箱内库存、耐久和已有进度。';
+    const title=item?(s.wholeStack&&s.count>1?'主手这一叠 · ':'主手这一件 · ')+esc(s.name||'未命名物品'):(entity?'生物':'方块')+' · '+esc(s.dimension)+coordinates;
+    const details=item&&s.wholeStack?'应用到 F8 选中的这一件或整叠物品。换槽、更换物品或数量改变后，需要重新选择。':item?'读取不拆堆叠、不改原物品。应用时只独立修改这一件：堆叠大于 1 时分出一件，需要背包空位；保留自身数值、耐久和已有进度，不改其他同模板物品。读取后锁定原主手目标，换手、换槽或物品被替换后请结束编辑再重选。恢复继承不重置实际状态。有真实数值、计时、耐久或待执行效果时不强行合堆；仅因单件编辑分开的无状态物品，可恢复正常堆叠规则。':entity?'只修改这一只生物，不改其他同模板生物；保留生命、自身数值和已有进度。新增数值只登记定义，不自动给予。共享身体设置对观看这只生物的所有玩家一致。它走动后仍是同一目标；跨维度后须结束编辑、重新对准读取。':'只修改这个真实方块的配置，不复制或重置它的数值、箱内库存、耐久和已有进度。';
     const tabs=item&&s.editable?`<div class="rf-form-tabs" aria-label="这一件物品的关联画板"><button data-c-instance-board="${esc(s.rootBoardId)}" aria-pressed="${cBoard().id===s.rootBoardId}">${model.canvas.boards.find(b=>b.id===s.rootBoardId)?.kind==='block'?'来源方块画板':'背包 / 手持'}</button>${s.groundBoardId?`<button data-c-instance-board="${esc(s.groundBoardId)}" aria-pressed="${cBoard().id===s.groundBoardId}">丢在地上</button>`:'<span>当前没有独立地面画板，丢出沿用原有表现。</span>'}</div>`:'';
     const inheritanceStatus=inheritance==='当前模板'?(s.mode==='override'?'独立配置 · 不随模板更新':'继承模板'):(s.mode==='override'?'独立配置 · 覆盖':'继承')+esc(inheritance);
     return `<div class="rf-c-context"><strong>单实例编辑 · ${title}</strong><span>${inheritanceStatus} · 修订 ${s.revision}${item?' · 上次读取 '+s.count+' 件':''}</span><button data-c-instance="apply" ${!s.editable||s.uncertain?'disabled':''}>${cInstanceApplyLabel(s.kind)}</button><button data-c-instance="restore" ${s.uncertain?'disabled':''}>恢复继承${esc(inheritance)}</button><button data-c-instance="read">重新读取原实例</button><button data-c-action="export">导出工作副本</button><button data-c-instance="close">结束实例编辑</button></div>${tabs}<p class="rf-help">${details}${inheritance==='放置时的物品配置'?' 继承来源是放置时保存的物品配置，不随公共模板更新。':''} 此工作副本不写回模板草稿，应用失败或冲突时保留；离开前可导出，不要直接刷新。${s.uncertain?'上次写入结果待确认，请先重新读取。':''}${!s.editable?esc(s.sourceNotice||'缺少对应版本的作者源，不借用当前模板重建；仍可恢复继承。'):''}${s.warning?' '+esc(s.warning):''}</p>`;
@@ -152,6 +190,8 @@
   // workflow cannot accidentally publish a single-instance scratch document.
   window.addEventListener('click',event=>{
     const button=event.target.closest?.('button');if(!button||!root.contains(button))return;
+    if(button.id==='rf-instance-resume'){event.stopImmediatePropagation();cResumeInstance();return;}
+    if(cInstanceSession&&button.closest('.rf-library')){if(cInstanceBusy){event.stopImmediatePropagation();return;}cParkInstance();return;}
     if(button.hasAttribute('data-c-instance')){event.stopImmediatePropagation();if(!button.disabled)cInstanceRequest(button.dataset.cInstance,button.dataset.cInstanceKind);return;}
     if(!cInstanceSession)return;
     if(['data-c-instance-board','data-c-open-board','data-c-board','data-c-object-form'].some(attribute=>button.hasAttribute(attribute))){
@@ -162,4 +202,5 @@
       event.stopImmediatePropagation();announce('当前是单实例工作副本；请先结束实例编辑再操作内容库或发布模板。');
     }
   },true);
-  window.addEventListener('beforeunload',event=>{if(cInstanceDirty()||cInstanceBusy){event.preventDefault();event.returnValue='';}});
+  window.addEventListener('contextmenu',event=>{if(cInstanceSession&&!cInstanceBusy&&event.target.closest?.('.rf-library'))cParkInstance();},true);
+  window.addEventListener('beforeunload',event=>{if(cInstanceDirty()||cParkedInstance?.dirty||cInstanceBusy){event.preventDefault();event.returnValue='';}});

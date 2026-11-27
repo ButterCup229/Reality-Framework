@@ -16,7 +16,7 @@ public final class RealityItemTooltipHandler {
         ItemStack stack = event.getItemStack();
         if (stack.isEmpty()) return;
 
-        com.reality.neoforge.client.render.item.ClientBlueprintView.resolve(stack).ifPresent(view->{
+        com.reality.neoforge.client.render.item.ClientBlueprintView.text(stack).ifPresent(view->{
             // Only replace our stored description, preserving enchantments and other mods' tooltip lines.
             var lore=stack.get(DataComponents.LORE);
             if(lore!=null)for(var line:lore.lines())event.getToolTip().removeIf(c->c.getString().equals(line.getString()));

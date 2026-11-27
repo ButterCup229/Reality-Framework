@@ -1,0 +1,8 @@
+{
+  "format": "reality.audio-preset",
+  "version": 1,
+  "name": "水下感",
+  "gain": 1,
+  "pitch": 0,
+  "effects": [{"type": "lowpass", "parameters": {"cutoffHz": 850}}]
+}

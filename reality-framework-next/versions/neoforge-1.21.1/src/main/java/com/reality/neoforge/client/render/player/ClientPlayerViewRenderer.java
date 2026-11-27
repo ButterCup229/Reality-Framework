@@ -59,8 +59,42 @@ public final class ClientPlayerViewRenderer {
     }
 
     public static Boolean glowOverride(Entity target) {
-        var entry = selection(target).get("glow");
+        var displays=selection(target);
+        var hide=displays.get("hide");
+        if(hide!=null&&hide.enabled())return false;
+        var entry = displays.get("glow");
         return entry == null ? null : entry.enabled();
+    }
+
+    public static boolean hidden(Entity target) {
+        var hide=selection(target).get("hide");
+        return hide!=null&&hide.enabled();
+    }
+
+    /** Particles and sounds also arrive between frames, while the render-only selection is empty. */
+    public static boolean hiddenFeedback(Entity target){
+        var mc=Minecraft.getInstance();
+        if(!(target instanceof Player)||target==mc.player||target.level()!=mc.level||mc.player==null)return false;
+        var entries=ClientPlayerViewCache.get(target);
+        if(entries.isEmpty())return false;
+        var hide=PlayerViewSelection.select(entries,e->e.kind().equals("hide")&&eligible(e,target,mc)).get("hide");
+        return hide!=null&&hide.enabled();
+    }
+    private static boolean eligible(Entry entry,Entity target,Minecraft mc){
+        if(entry.range().equals("view")&&(frameLevel!=mc.level||frameFrustum==null||!frameFrustum.isVisible(target.getBoundingBoxForCulling())))return false;
+        if(entry.range().equals("distance")&&target.distanceToSqr(mc.player)>entry.distance()*entry.distance())return false;
+        if(!entry.requireSight())return true;
+        var camera=mc.getCameraEntity()==null?mc.player:mc.getCameraEntity();
+        var position=frameLevel==mc.level&&cameraPosition!=null?cameraPosition:camera.getEyePosition();
+        return mc.level.clip(new ClipContext(position,target.getEyePosition(),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,camera)).getType()==HitResult.Type.MISS;
+    }
+    public static void feedback(com.reality.neoforge.network.entity.PlayerFeedbackPayload message){
+        var mc=Minecraft.getInstance();var level=mc.level;var listener=mc.getConnection();
+        if(level==null||listener==null||!message.dimension().equals(level.dimension().location()))return;
+        var source=level.getEntity(message.entityId());
+        if(source==null||!message.owner().equals(source.getUUID())||hiddenFeedback(source))return;
+        if(message.feedback() instanceof net.minecraft.network.protocol.game.ClientboundSoundPacket sound)listener.handleSoundEvent(sound);
+        else if(message.feedback() instanceof net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket particles)listener.handleParticleEvent(particles);
     }
 
     public static Integer colorOverride(Entity target) {

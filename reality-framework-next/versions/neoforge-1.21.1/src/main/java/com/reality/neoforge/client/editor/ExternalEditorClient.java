@@ -22,8 +22,10 @@ public final class ExternalEditorClient {
     private static EditorLoopbackServer browser;
     private static Object connection;
     private static boolean opening;
-    private static long session;
+    private static long session,openIntent;
+    private static java.util.function.Consumer<java.net.URI> launchUri=uri->Util.getPlatform().openUri(uri);
     private static Boolean previousPauseOnLostFocus;
+    private static com.google.gson.JsonObject nativeSelection;
     private static String status="创作内容在外部编辑器中编辑";
     public static String status(){return status;}
     public static boolean isOpen(){return browser!=null;}
@@ -35,6 +37,14 @@ public final class ExternalEditorClient {
                 if(session!=expectedSession||mc.getConnection()==null||mc.getConnection()!=expectedConnection||!ClientCreatorPermissionState.getInstance().isCreator())
                     throw new IllegalStateException("游戏已断开或创作权限已失效，请从游戏重新打开编辑器");
                 var operation = EditorOperation.fromGateway(method);
+                if (operation == EditorOperation.CURRENT_CONTEXT) {
+                    if (mc.level == null || mc.player == null) throw new IllegalStateException("尚未进入游戏世界");
+                    var context = new com.google.gson.JsonObject();
+                    context.addProperty("dimension", mc.level.dimension().location().toString());
+                    if(nativeSelection!=null)context.add("nativeSelection",nativeSelection.deepCopy());
+                    result.complete(context.toString());
+                    return;
+                }
                 if(operation == EditorOperation.SKIN_PREVIEW){result.complete(EditorSkinPreview.json(body));return;}
                 if(operation == EditorOperation.RENDER_PREVIEW){result.complete(EditorObjectPreview.json(body));return;}
                 if(operation == EditorOperation.YSM_MODELS){result.complete(com.reality.neoforge.compat.ysm.YsmModelCatalog.json());return;}
@@ -47,7 +57,7 @@ public final class ExternalEditorClient {
                 pending.put(id, new Pending(result, new EditorReply()));
                 // Register cleanup before sending: a send/encoding failure must not
                 // consume one of the four pending slots until the editor is closed.
-                result.orTimeout(22, TimeUnit.SECONDS).whenComplete((v, e) -> mc.execute(() -> pending.remove(id)));
+                result.orTimeout(22, TimeUnit.SECONDS).whenComplete((v,e)->mc.execute(()->pending.remove(id)));
                 for (int i = 0; i < parts.size(); i++)
                     PacketDistributor.sendToServer(new ExternalEditorRequestPayload(id, action, revision, i, parts.size(), parts.get(i)));
             }catch(Exception e){result.completeExceptionally(e);}
@@ -55,11 +65,35 @@ public final class ExternalEditorClient {
         return result;
     }
     public static void open(){open(true);}
-    public static java.net.URI sessionUri(){return browser==null?null:browser.uri();}
+    /** Select on the authenticated server before opening the browser, so a
+     * later cursor movement cannot silently change the object being edited. */
+    public static void openNative(String target){
+        openNative(target,true);
+    }
+    public static void openNative(String target,boolean launchBrowser){
+        var mc=Minecraft.getInstance();Object expected=mc.getConnection();long generation=session,intent=++openIntent;
+        var body=new com.google.gson.JsonObject();body.addProperty("revision",0);body.addProperty("kind","native");body.addProperty("operation","select");body.addProperty("target",target);
+        if(target.equals("held"))body.addProperty("openBoard",true);
+        request("PUT_INSTANCE",body.toString(),expected,generation).whenComplete((value,error)->mc.execute(()->{
+            if(session!=generation||intent!=openIntent||mc.getConnection()!=expected)return;
+            if(error!=null){status="实物绑定失败："+error.getMessage();if(mc.player!=null)mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal(status),false);return;}
+            nativeSelection=JsonParser.parseString(value).getAsJsonObject();showEditor(launchBrowser);
+        }));
+    }
+    public static java.net.URI sessionUri(){
+        if(browser==null)return null;
+        var base=browser.uri();
+        return base.resolve("/?entry="+openIntent+"#"+base.getRawFragment());
+    }
     public static void open(boolean launchBrowser) {
+        ++openIntent;
+        nativeSelection=null;
+        showEditor(launchBrowser);
+    }
+    private static void showEditor(boolean launchBrowser) {
         var mc=Minecraft.getInstance();
         if(mc.getConnection()==null||!ClientCreatorPermissionState.getInstance().isCreator()){status="当前服务器未授予创作权限";return;}
-        if(browser!=null){if(launchBrowser)Util.getPlatform().openUri(browser.uri());return;}
+        if(browser!=null){if(launchBrowser)launchUri.accept(sessionUri());return;}
         if(opening)return;
         opening=true;status="正在向服务器确认创作权限…";
         Object expected=mc.getConnection();
@@ -76,7 +110,7 @@ public final class ExternalEditorClient {
                 previousPauseOnLostFocus=mc.options.pauseOnLostFocus;
                 mc.options.pauseOnLostFocus=false;
                 status="编辑器已连接当前世界；保存的是草稿";
-                if(launchBrowser)Util.getPlatform().openUri(browser.uri());
+                if(launchBrowser)launchUri.accept(sessionUri());
             }catch(Exception e){status="无法打开："+e.getMessage();}
         }));
     }
@@ -95,6 +129,7 @@ public final class ExternalEditorClient {
         if(browser!=null&&(Minecraft.getInstance().getConnection()!=connection||!ClientCreatorPermissionState.getInstance().isCreator()))close();
     }
     public static void close() {
+        nativeSelection=null;
         session++;
         EditorSkinPreview.clear();
         EditorObjectPreview.clear();

@@ -1,9 +1,11 @@
   // These are mounted capabilities, not alternative names for the editor's cards.
-  Object.assign(cAbilities,{name:'名称与描述',book:'书籍'});
+  Object.assign(cAbilities,{name:'名称与描述',book:'书籍',stack:'堆叠数量'});
   Object.assign(cAbilities,{sneak_use:'Shift＋右键',attack_air:'空中左键',sneak_attack_air:'Shift＋空中左键'});
   Object.assign(cEvents,{sneak_use:'Shift＋右键',attack_air:'空中左键',sneak_attack_air:'Shift＋空中左键'});
   cMountPresets.push({title:'组合操作',items:[['sneak_use','Shift＋右键','蹲下时右键使用，不重复普通右键效果',['item']],['attack_air','空中左键','未指向方块或实体时，点击左键触发',['item']],['sneak_attack_air','Shift＋空中左键','蹲下且未指向目标时点击左键触发',['item']]]});
-  cPassiveAbilities.push('name','book');
+  cPassiveAbilities.push('name','book','stack');
+  cFunctionFields.stack=[['maxStackSize','每格最大数量',64]];
+  cMountPresets.unshift({title:'物品存放',items:[['stack','堆叠数量','设置每格上限；有独立数据的物品仍需单件保存',['item']]]});
   cFunctionFields.name=[['displayName','游戏中显示的名称','新内容'],['description','游戏中显示的描述','']];
   cFunctionFields.book=[['editable','允许普通玩家编辑这件书籍',false]];
   cMountPresets.unshift({title:'文字与阅读',items:[
@@ -12,6 +14,7 @@
   ]});
   const cBookPages=new Map();
   function cObjectContentEditor(n){
+    if(n.ability==='stack')return '<p>默认每格 64 个，可输入正整数，不设额外上限（游戏数量用 32 位整数保存）。由入口对象决定，所有形态共用；独立数值、耐久、装备及可编辑书籍只支持 1。降低上限不删除已有物品，原有超量堆叠可手动拆分。</p>';
     if(n.ability==='name')return '<p>画板上的卡片名称只用于说明用途。这里的文字只显示在游戏中；没有名称卡时沿用内容默认名称。描述支持换行。</p>';
     if(n.ability!=='book')return '';
     const pages=n.pages||[''],page=Math.min(cBookPages.get(n.id)||0,pages.length-1);

@@ -23,6 +23,14 @@ import java.util.*;
 /** Item-local state travels with the stack; no inventory-slot or render-driven execution. */
 public final class BlueprintFunctionRuntime {
     private static final String TIMERS="reality:canvas_timers", SPENT="reality:durability_spent";
+    private record ConditionalItem(ItemBlueprint definition,ItemBlueprint.Form form,java.lang.ref.WeakReference<net.minecraft.world.entity.Entity> carrier,UUID player,com.reality.core.creator.trigger.CanvasConditionalClocks clocks){}
+    private static final Map<ItemStack,ConditionalItem> CONDITIONAL=new WeakHashMap<>();
+    private static ConditionalItem conditional(ItemStack stack,net.minecraft.world.entity.Entity carrier,ServerPlayer player,ItemBlueprint definition,ItemBlueprint.Form form,FormPlan plan){
+        var r=CONDITIONAL.get(stack);UUID who=player==null?null:player.getUUID();
+        if(r==null||r.definition()!=definition||r.form()!=form||r.carrier().get()!=carrier||!Objects.equals(r.player(),who)){
+            r=new ConditionalItem(definition,form,new java.lang.ref.WeakReference<>(carrier),who,new com.reality.core.creator.trigger.CanvasConditionalClocks(plan.timers().stream().map(Timer::program).toList()));CONDITIONAL.put(stack,r);
+        }return r;
+    }
     private record Timer(CanvasEventProgram program,CanvasEventSource source,String key,String signature) {}
     private record FormPlan(List<Timer> timers,List<StudioDataInput> references,List<BlueprintRangeRuntime.Range> ranges,boolean changes,List<CanvasEventProgram> sustained) {}
     private record Plan(ItemBlueprint definition,Map<ItemBlueprint.Form,FormPlan> forms) {}
@@ -45,7 +53,7 @@ public final class BlueprintFunctionRuntime {
         plan=new Plan(item,Map.copyOf(forms));
         PLANS.put(key,plan);if(PLANS.size()>128)PLANS.remove(PLANS.keySet().iterator().next());return plan;
     }
-    public static void clear(){PLANS.clear();SELECTIONS.clear();ATTACKS.clear();WARNINGS.clear();BlueprintEventTransaction.clear();BlueprintCombinationRuntime.clear();BlueprintRangeRuntime.clear();BlueprintChangeRuntime.clear();BlueprintItemSustained.clear();timerSnapshots=0;}
+    public static void clear(){CONDITIONAL.clear();PLANS.clear();SELECTIONS.clear();ATTACKS.clear();WARNINGS.clear();BlueprintEventTransaction.clear();BlueprintCombinationRuntime.clear();BlueprintRangeRuntime.clear();BlueprintChangeRuntime.clear();BlueprintItemSustained.clear();timerSnapshots=0;}
     public static long timerSnapshots(){return timerSnapshots;}
     /** Only the physical item's own due-clock list can authorize an interval input. Actions in
      * the same combination remain real independent inputs; they do not need a due clock token. */
@@ -137,8 +145,16 @@ public final class BlueprintFunctionRuntime {
                         .withAttribute("external_range_programs",entry.getValue().programs()).build());
             }
         }
+        var conditional=conditional(stack,carrier,player,definition,form,plan);boolean sampleConditions=conditional.clocks().begin(now);
         for(var timer:plan.timers()){
-            var program=timer.program();String key=timer.key();var row=saved.getCompound(key);String signature=timer.signature();
+            var program=timer.program();
+            if(conditional.clocks().contains(program.id())){
+                if(!sampleConditions)continue;
+                if(input==null){input=new BlueprintContext(stack,level,player,plan.references()).withPosition("self",carrier).withForm(form);timerSnapshots++;selected=SELECTIONS.resolve(definition,input,form).stateId();}
+                if(conditional.clocks().sample(program.id(),player==null?null:player.getUUID(),null,selected,input)&&program.acceptsTime(level.getDayTime())){if(due==null)due=new HashSet<>();due.add(program.id());dueSources.add(timer.source().id());}
+                continue;
+            }
+            String key=timer.key();var row=saved.getCompound(key);String signature=timer.signature();
             boolean fresh=!signature.equals(row.getString("configuration"))||!row.contains("start")||now<row.getLong("start");
             long start=fresh?now:row.getLong("start"),elapsed=now-start,count=fresh?0:row.getLong("count");Long last=fresh||!row.contains("last")?null:row.getLong("last");
             Long lastDay=fresh||!row.contains("day")?null:row.getLong("day");boolean fire=program.clockInputDue(timer.source(),elapsed,level.getDayTime(),count,last,lastDay);
@@ -152,6 +168,7 @@ public final class BlueprintFunctionRuntime {
             if(fresh||fire){var next=new CompoundTag();next.putString("configuration",signature);next.putLong("start",start);next.putLong("count",fire?count+1:count);if(fire)next.putLong("last",elapsed);else if(last!=null)next.putLong("last",last);if(fire&&timer.source().clock().timerMode().equals("daily"))next.putLong("day",Math.floorDiv(level.getDayTime(),24000));else if(lastDay!=null)next.putLong("day",lastDay);if(changes==null)changes=new HashMap<>();changes.put(key,next);}
             if(fire&&program.acceptsTime(level.getDayTime())){if(due==null)due=new HashSet<>();due.add(program.id());dueSources.add(timer.source().id());}
         }
+        if(sampleConditions)conditional.clocks().finish();
         if(changes!=null){var updates=changes;CustomData.update(DataComponents.CUSTOM_DATA,stack,data->{var timers=data.getCompound(TIMERS);updates.forEach(timers::put);data.put(TIMERS,timers);});}
         if(due!=null){
             input.withEventSources(dueSources);

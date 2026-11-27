@@ -13,6 +13,8 @@ let state={privateContent:{studio:seed},modelContent:{}},revision=0;
 (async()=>{let browser,page;const errors=[],server=http.createServer(async(req,res)=>{
  if(req.url==='/'){res.setHeader('Content-Type','text/html;charset=utf-8');res.end(fs.readFileSync(path.join(__dirname,'../reality-framework-next/versions/neoforge-1.21.1/src/main/resources/assets/reality/editor/index.html')));return;}
  assert.equal(req.headers.authorization,'Bearer input-test');
+ if(req.url==='/api/context'&&req.method==='GET'){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({dimension:'minecraft:overworld'}));}
+ if(req.url==='/api/skin-preview'&&req.method==='PUT'){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({available:false,models:[],players:[]}));}
  if(req.url==='/api/rules'&&req.method==='GET'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({revision:0,rules:[]}));return;}
  assert.equal(req.url,'/api/state','no live game mutations');
  if(req.method==='PUT'){let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);assert.equal(body.revision,revision);state=body.state;revision++;}

@@ -16,13 +16,16 @@ import java.util.*;
 /** World-only authored configuration. Native entity values, health and event progress stay
  * entity-owned; the same UUID carries its override across dimensions and chunk unloads. */
 public final class EntityInstanceOverrideStore {
-    public static final int FORMAT=17, MAX_RECORDS = 4096, MAX_RECORD_BYTES = 256_000, MAX_TOTAL_BYTES = 16_000_000;
+    public static final int FORMAT=20, MAX_RECORDS = 4096, MAX_RECORD_BYTES = 256_000, MAX_TOTAL_BYTES = 16_000_000;
     public record Locator(UUID instance, UUID template) {
         public Locator { Objects.requireNonNull(instance); Objects.requireNonNull(template); }
     }
     /** Inheritance is a retained revision, not record deletion; stale editors cannot exploit ABA. */
     public record Entry(int format, Locator locator, long revision, EntityBlueprint definition) {
         public Entry {
+            if(format<20&&(com.reality.common.creator.schema.AnimationLayoutSchema.entity(definition)))throw new IllegalArgumentException("动画或物品影响范围需要新版存储格式");
+            if(format<19&&com.reality.common.creator.schema.AudioEffectsSchema.entity(definition))throw new IllegalArgumentException("语音音效需要版本 19");
+            if(format<18&&com.reality.common.creator.schema.TimedAttributeSchema.entity(definition))throw new IllegalArgumentException("限时属性需要版本 18");
             if(format<17&&PlayerRecipientsSchema.entity(definition))throw new IllegalArgumentException("效果玩家名单需要生物实例版本 17");
             if(format<16&&definition!=null&&(definition.hasSharedAbilities()||GameplayPresentationSchema.has(definition)))throw new IllegalArgumentException("共享生物属性、AI 或新版视听／状态显示实例需要版本 16");
             if(format<14&&ModelAssetSchema.has(definition))throw new IllegalArgumentException("生物模型实例需要版本 14");

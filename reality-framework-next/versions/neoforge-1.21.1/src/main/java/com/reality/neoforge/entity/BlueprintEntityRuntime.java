@@ -128,6 +128,8 @@ public final class BlueprintEntityRuntime {
         for(var node:definition.canvas().nodes())if(node.object()){
             var key=ResourceLocation.parse(node.appearance());if(!BuiltInRegistries.ENTITY_TYPE.containsKey(key)||!(BuiltInRegistries.ENTITY_TYPE.get(key).create(level) instanceof LivingEntity))throw new IllegalArgumentException("外观需要已注册生物："+key);
             var p=definition.properties().get(node.id());var visual=p.visual();
+            if(p.interaction()!=null)for(var offer:p.interaction().offers())for(String id:List.of(offer.cost(),offer.result()))
+                if(!BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse(id)))throw new IllegalArgumentException("交易物品未注册："+id);
             if(!Float.isFinite((float)visual.scale()))throw new IllegalArgumentException("外观尺寸超过原版渲染精度，未自动缩小");
             if(!BuiltInRegistries.VILLAGER_TYPE.containsKey(ResourceLocation.parse(visual.biome()))||!BuiltInRegistries.VILLAGER_PROFESSION.containsKey(ResourceLocation.parse(visual.profession())))throw new IllegalArgumentException("村民地域或职业不存在");
             for(var gear:visual.equipment().values())if(!BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse(gear)))throw new IllegalArgumentException("外观装备不存在："+gear);

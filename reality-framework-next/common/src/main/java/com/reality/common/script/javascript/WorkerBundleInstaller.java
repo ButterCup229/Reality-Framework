@@ -35,12 +35,34 @@ public final class WorkerBundleInstaller {
                 }
             }
             WorkerDistribution.load(staging,trustedManifestHash);
-            try{Files.move(staging,installed,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException ignored){Files.move(staging,installed);}
+            publish(staging, installed);
             return WorkerDistribution.load(installed,trustedManifestHash);
         } finally {
             // Only this invocation's newly created staging directory is disposable, never an installed runtime.
             if(staging.getParent().equals(root)&&staging.getFileName().toString().startsWith(".install-")&&Files.exists(staging,LinkOption.NOFOLLOW_LINKS)){
                 try(var paths=Files.walk(staging)){for(Path path:paths.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(path);}
+            }
+        }
+    }
+    // Sessions may publish the same immutable archive. Windows scanners can also
+    // briefly hold a newly verified jar. The caller verifies the winning directory.
+    private static void publish(Path staging, Path installed) throws IOException {
+        for (int attempt = 0;; attempt++) {
+            try {
+                try { Files.move(staging, installed, StandardCopyOption.ATOMIC_MOVE); }
+                catch (AtomicMoveNotSupportedException e) { Files.move(staging, installed); }
+                return;
+            } catch (FileSystemException busy) {
+                if (Files.exists(installed, LinkOption.NOFOLLOW_LINKS)) {
+                    verifyDirectory(installed);
+                    return;
+                }
+                if (!(busy instanceof AccessDeniedException) || attempt >= 5) throw busy;
+                try { Thread.sleep(25L << attempt); }
+                catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new InterruptedIOException("Interrupted while installing script helper");
+                }
             }
         }
     }

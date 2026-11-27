@@ -16,7 +16,8 @@ public final class PipelineMetrics {
         CACHE_READ, CACHE_WRITE, BLOB_ENCODE, BLOB_DECODE, CONTENT_HASH, LAYER_COMPILE,
         CLIENT_COMPOSE, STATE_RESOLVE, STRUCTURE_APPLY, LIGHT_PROCESS, REFRESH_DISPATCH,
         CACHE_WORKER_WAIT, CACHE_WORKER_TASK, MODEL_COMPILE, SODIUM_UPLOAD,
-        PEEK_CAPTURE, PEEK_CLONE, PEEK_WORKER_WAIT, PEEK_MODEL_BUILD, PEEK_UPLOAD, PEEK_DRAW
+        PEEK_CAPTURE, PEEK_CLONE, PEEK_WORKER_WAIT, PEEK_MODEL_BUILD, PEEK_UPLOAD, PEEK_DRAW,
+        STRUCTURE_DIFF, HEIGHTMAP_UPDATE, SKY_SOURCE_UPDATE, LIGHT_PROPAGATION
     }
     public enum Role { CLIENT_MAIN, SERVER_MAIN, CACHE_WORKER, SERVER_WORKER, RENDER_WORKER, OTHER }
     public record Row(Stage stage, Role role, long calls, long wallNanos, long maxWallNanos,
@@ -99,7 +100,7 @@ public final class PipelineMetrics {
         String name=Thread.currentThread().getName();
         if(name.equals("Render thread"))return Role.CLIENT_MAIN;
         if(name.equals("Server thread"))return Role.SERVER_MAIN;
-        if(name.equals("Reality-building-cache-disk")||name.startsWith("Reality-building-compose-"))return Role.CACHE_WORKER;
+        if(name.equals("Reality-building-cache-disk")||name.equals("Reality-building-cache-decode")||name.startsWith("Reality-building-compose-"))return Role.CACHE_WORKER;
         if(name.equals("Reality-building-cache-encode"))return Role.SERVER_WORKER;
         if(name.startsWith("Worker-")||name.startsWith("rend_chk_")||name.startsWith("Chunk Render Task Executor #")||name.equals("Section Renderer"))return Role.RENDER_WORKER;
         return Role.OTHER;

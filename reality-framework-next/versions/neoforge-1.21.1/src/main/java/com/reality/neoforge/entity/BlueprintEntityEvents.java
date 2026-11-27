@@ -89,10 +89,14 @@ public final class BlueprintEntityEvents{
     /** Called only after the complete native interaction cancellation vote. */
     public static void interact(LivingEntity entity,ServerPlayer actor){
         if(!valid(entity)||!entity.isAlive()||actor.isSpectator())return;
-        var definition=BlueprintEntityRuntime.definition(entity);if(definition==null||definition.events().stream().noneMatch(e->e.program().accepts(EventType.ON_INTERACT)))return;
+        var definition=BlueprintEntityRuntime.definition(entity);if(definition==null)return;
+        boolean hasEvent=definition.events().stream().anyMatch(e->e.program().accepts(EventType.ON_INTERACT));
+        if(!hasEvent&&definition.properties().values().stream().noneMatch(p->p.interaction()!=null))return;
         long now=entity.level().getGameTime();var clicks=CLICKS.get(entity);if(clicks==null||clicks.tick()!=now){clicks=new Clicks(now,new HashSet<>());CLICKS.put(entity,clicks);}
         // One click may send precise, generic and both-hand fallback packets.
-        if(!clicks.players().add(actor.getUUID()))return;fire(entity,EventType.ON_INTERACT,actor,null);
+        if(!clicks.players().add(actor.getUUID()))return;
+        NpcInteractionRuntime.open(entity,actor);
+        if(hasEvent)fire(entity,EventType.ON_INTERACT,actor,null);
     }
     public static void died(LivingEntity entity,DamageSource source){if(!valid(entity)||!DEATHS.add(entity))return;fire(entity,EventType.ON_DEATH,source.getEntity() instanceof ServerPlayer p?p:null,null);BlueprintDeferredRuntime.destroyedEntity(entity);}
     @SubscribeEvent public static void damaged(LivingDamageEvent.Post event){
@@ -212,6 +216,7 @@ public final class BlueprintEntityEvents{
                         var view=BlueprintEntityRuntime.view(entity,target);UUID owner=target==null&&r.definition().canvas().references().stream().anyMatch(ref->ref.source()==VariableDomain.PLAYER)?null:view==null?null:view.selected().stateId();
                         captures++;return new Input(null,target,owner,r.budgets().freeze(new BlueprintEntityEventContext(entity,null,target,r.references()),r.references(),null,target),null);
                     });
+                    if(changes==null&&r.timers().conditional.contains(event.program().id())&&(!r.timers().conditional.sample(event.program().id(),key.participant(),targetId,snapshot.owner(),snapshot.context())||!event.program().acceptsTime(entity.level().getDayTime())))continue;
                     inputs.putIfAbsent(key,new Input(null,target,snapshot.owner(),snapshot.context(),participant));selected.computeIfAbsent(key,k->new ArrayList<>()).add(event);
                 }
             }

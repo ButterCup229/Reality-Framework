@@ -26,6 +26,8 @@ final class CanvasEventEvaluator {
         return null;
     }
 
+    // 这里只输出效果／脚本提案，次数消耗也随提案提交，不在遍历时直接扣除。
+    // 一次事件共用随机上下文；延迟续跑从已接受的触发之后继续，不能重新判定已冻结的前缀。
     static Evaluation evaluatePlan(CanvasEventProgram program, StudioDataInput.Context context, Integer resumePriority) {
         context=CanvasRandomContext.event(context);
         var nodes = program.nodes();
@@ -62,7 +64,7 @@ final class CanvasEventEvaluator {
                 var effect = node.effect();
                 result.add(new Effect(effect.operation(), effect.target(), effect.variable(), effect.value(),
                         priority, effect.grantSource(), effect.sourceId(), effect.role(), effect.status(),
-                        effect.nativeStatus(), effect.timing(), effect.worldAction(), effect.displayAction(), effect.behaviorAction(), effect.mediaAction()==null?null:effect.mediaAction().resolved(context),effect.recipients()));
+                        effect.nativeStatus(), effect.timing(), effect.worldAction(), effect.displayAction(), effect.behaviorAction(), effect.mediaAction()==null?null:effect.mediaAction().resolved(context),effect.recipients(),effect.attributeDuration(),effect.inventoryAction(),effect.rotation()));
                 continue;
             }
             Boolean verdict = test(program, i, node, context);

@@ -21,7 +21,7 @@ const RFTriggerMounts=(()=>{
   // Pure transition: rendering never advances history, starts timers, or consumes an event.
   function activeWindow(m){return m?.window?.enabled?m.window:m?.timer?.enabled&&m.timer.mode==='window'?{startTick:m.timer.windowStart,endTick:m.timer.windowEnd}:null;}
   function acceptsTime(m,worldDayTime){const w=activeWindow(m);if(!w)return true;if(!Number.isSafeInteger(worldDayTime))throw Error('时间窗需要实际世界时间，不能使用经过 tick 代替');const clock=((worldDayTime%24000)+24000)%24000;return w.startTick<=w.endTick?clock>=w.startTick&&clock<=w.endTick:clock>=w.startTick||clock<=w.endTick;}
-  function step(m,{event,baseEvent,baseAccepted=true,inside=null,now,worldDayTime,spatialCombination=false,periodicCombination=false,globalSinglePeriodic=false,objectSinglePeriodic=false,objectActionInterval=false,reactiveWindow=false,intervalTicks=20,inheritedClock=false},previous={}){
+  function step(m,{event,baseEvent,baseAccepted=true,inside=null,now,worldDayTime,spatialCombination=false,periodicCombination=false,globalSinglePeriodic=false,objectSinglePeriodic=false,objectActionInterval=false,reactiveWindow=false,intervalTicks=20,inheritedClock=false,conditionalClockDue=null},previous={}){
     if(m?.budget?.enabled)throw Error('计时储量需要独立储量结算，不能作为普通周期脉冲模拟');
     validateEvent(baseEvent,m,{spatialCombination,periodicCombination,globalSinglePeriodic,objectSinglePeriodic,reactiveWindow});const r=m?.range?.enabled?m.range:null,t=m?.timer?.enabled?m.timer:null;
     const singlePeriodic=baseEvent==='tick'&&(globalSinglePeriodic&&m?.window?.enabled||objectSinglePeriodic&&(m?.window?.enabled||t?.mode==='delay'));
@@ -33,7 +33,7 @@ const RFTriggerMounts=(()=>{
     const changed=!!r&&next.time===now-1&&inside!==null&&typeof next.inside==='boolean'&&inside!==next.inside;
     const sampling=event==='tick'||event===baseEvent;
     let source=mode==='enter'?sampling&&baseAccepted&&changed&&inside===true:mode==='leave'?sampling&&baseAccepted&&changed&&inside===false:event===baseEvent&&baseAccepted;
-    if(singlePeriodic&&!inheritedClock)source=source&&now>0&&now%(t?.mode==='interval'?wait:intervalTicks)===0;
+    if(singlePeriodic&&!inheritedClock)source=source&&(conditionalClockDue??(now>0&&now%(t?.mode==='interval'?wait:intervalTicks)===0));
     if(r&&mode==='inside')source=source&&inside===true;
     if(r){if(inside===null){delete next.inside;}else next.inside=inside;}
     // A lost position cannot manufacture a leave event, nor complete a delayed spatial effect.
@@ -44,7 +44,7 @@ const RFTriggerMounts=(()=>{
     let fire=false;
     if(!t)fire=source;
     else if(t.mode==='window')fire=source;
-    else if(t.mode==='interval')fire=source&&now>0&&now%wait===0;
+    else if(t.mode==='interval')fire=source&&(conditionalClockDue??(now>0&&now%wait===0));
     else {
       const allowedInside=mode==='events'?(next.acceptedInside??inside):mode!=='leave';
       if(next.due!==undefined&&r&&inside!==allowedInside&&t.exit==='cancel')delete next.due;

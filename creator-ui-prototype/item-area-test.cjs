@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict');
+const area=require('./features/triggers/item-area.cjs');
+const source={id:'source',type:'object',kind:'item'};
+const trigger={id:'trigger',type:'trigger',event:'tick',itemArea:{radius:8,scope:'global',building:'',card:''}};
+const board={form:'held',nodes:[source,trigger]};
+area.validateBoard(board);
+for(const radius of [0,-1,NaN,Infinity,null])assert.throws(()=>area.validate({...trigger.itemArea,radius}));
+area.validate({...trigger.itemArea,radius:.5});
+assert.throws(()=>area.validate({...trigger.itemArea,scope:'building'}));
+area.validate({...trigger.itemArea,scope:'building',building:'35ade539-2cd0-4708-88af-c8f9dba23ebe',card:'base'});
+assert.throws(()=>area.validateBoard({...board,nodes:[source,{...trigger,event:'eat'}]}));
+const read=()=>0;let position={x:8,y:0,z:0,dimension:'minecraft:overworld',loaded:true};
+read.position=role=>role==='self'?{x:0,y:0,z:0,dimension:'minecraft:overworld',loaded:true}:position;
+assert.equal(area.preview(trigger.itemArea,read),true);
+position={...position,x:8.01};assert.equal(area.preview(trigger.itemArea,read),false);
+position={...position,x:0,dimension:'minecraft:the_nether'};assert.equal(area.preview(trigger.itemArea,read),false);
+assert.equal(area.preview({...trigger.itemArea,scope:'view'},read),false);
+console.log('item-area-test passed');

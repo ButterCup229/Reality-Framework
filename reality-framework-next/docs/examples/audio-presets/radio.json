@@ -1,0 +1,12 @@
+{
+  "format": "reality.audio-preset",
+  "version": 1,
+  "name": "无线电",
+  "gain": 1,
+  "pitch": 0,
+  "effects": [
+    {"type": "highpass", "parameters": {"cutoffHz": 500}},
+    {"type": "lowpass", "parameters": {"cutoffHz": 2800}},
+    {"type": "distortion", "parameters": {"drive": 2, "mix": 0.2}}
+  ]
+}

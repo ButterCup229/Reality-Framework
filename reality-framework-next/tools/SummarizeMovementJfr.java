@@ -5,10 +5,15 @@ import java.util.*;
 /** Streaming read-only GC/allocation evidence; sampled weights are estimates, not retained sizes. */
 class SummarizeMovementJfr {
     public static void main(String[] args)throws Exception {
+        long from=args.length>1?Long.parseLong(args[1]):Long.MIN_VALUE;
+        long to=args.length>2?Long.parseLong(args[2]):Long.MAX_VALUE;
+        if(from>=to)throw new IllegalArgumentException("Expected increasing epoch-millisecond interval");
         var allocations=new HashMap<String,Long>();var classes=new HashMap<String,Long>();var seenThreads=new HashSet<Long>();
         try(var file=new RecordingFile(Path.of(args[0]))){
             while(file.hasMoreEvents()){
                 var event=file.readEvent();String name=event.getEventType().getName();
+                long stamp=event.getStartTime().toEpochMilli();
+                if(stamp<from||stamp>=to)continue;
                 if(name.equals("jdk.GarbageCollection"))System.out.println("GC "+event.getStartTime()+" id="+event.getInt("gcId")+" "+event.getString("name")+" cause="+event.getString("cause")+" durationMs="+event.getDuration().toMillis()+" pauseMs="+event.getDuration("sumOfPauses").toMillis());
                 if(name.equals("jdk.GCHeapSummary"))System.out.println("HEAP id="+event.getInt("gcId")+" "+event.getString("when")+" usedMiB="+event.getLong("heapUsed")/1048576);
                 if(name.equals("jdk.SystemGC"))System.out.println("SYSTEM_GC "+event);

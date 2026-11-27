@@ -51,3 +51,18 @@ authors="${mod_authors}"
     versionRange="[0.8.13+mc1.21.1]"
     ordering="AFTER"
     side="CLIENT"
+
+# Only advanced code cards need these mods. Check their API versions when a card uses them.
+[[dependencies.${mod_id}]]
+    modId="kubejs"
+    type="optional"
+    versionRange="[0,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="rhino"
+    type="optional"
+    versionRange="[0,)"
+    ordering="NONE"
+    side="BOTH"

@@ -1,0 +1,33 @@
+{
+  "format": "reality.audio-preset",
+  "version": 2,
+  "name": "深水闷声",
+  "effects": [
+    {
+      "type": "lowpass2",
+      "parameters": {
+        "frequencyHz": 700,
+        "q": 0.7071067811865476,
+        "stages": 2
+      }
+    },
+    {
+      "type": "low_shelf",
+      "parameters": {
+        "frequencyHz": 180,
+        "gainDb": 4,
+        "slope": 1
+      }
+    },
+    {
+      "type": "chorus",
+      "parameters": {
+        "delayMs": 20,
+        "depthMs": 1,
+        "feedback": 0.1,
+        "mix": 0.12,
+        "rateHz": 0.25
+      }
+    }
+  ]
+}

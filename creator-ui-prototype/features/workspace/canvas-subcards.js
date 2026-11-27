@@ -57,7 +57,7 @@
     cCommit(()=>{cBoard().nodes.push(...nodes);cBoard().edges.push(...edges);owner.childrenCollapsed=false;cSelected=new Set([nodes[0].id]);cSelectedEdge=null;});announce('已粘贴对象子卡，保持挂载');return true;
   }
   function cObjectOwner(n){return n?.type==='object'?n:n?.type==='function'?cBoard().nodes.find(x=>x.id===n.parentId&&x.type==='object'):null;}
-  function cAppearanceOwner(n){return n?.type==='function'&&['model','texture'].includes(n.ability)?cObjectOwner(n):n;}
+  function cAppearanceOwner(n){return n?.type==='function'&&['appearance','model','texture'].includes(n.ability)?cObjectOwner(n):n;}
   function cHasSkinCard(n){return n?.kind==='player'&&n.skinCard!==false;}
   function cSkinCard(n){return `<button type="button" class="rf-c-effect-summary rf-c-subcard-summary ${cSkinEditing===n.id?'selected':''}" style="${cSubcardStyle()}" data-c-skin-select="${n.id}"><span>皮肤</span><small>${esc(cPlayerSkinSummary(n)||'沿用玩家外观')}</small></button>`;}
   function cSubcardRow({title,value='',style,select,remove='',expanded=false,fields='',order='',key=''}){

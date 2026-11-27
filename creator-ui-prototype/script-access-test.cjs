@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict');
+const {access}=require('./features/scripts/script-engine.cjs');
+const old={actor:{read:['player.sanity'],write:[]}};
+assert.deepEqual(access('actor.get("player.sanity");',old),old);
+const copy=access('// old code',old);copy.actor.read.length=0;assert.equal(old.actor.read.length,1);
+assert.deepEqual(access('// @reality-access {}\n42;',old),{});
+assert.deepEqual(access('// @reality-access {"actor":{"nativeStatuses":["minecraft:slowness"]}}\nactor.status("minecraft:slowness",1,200);'),{actor:{nativeStatuses:['minecraft:slowness']}});
+for(const text of ['null','[]','{"bad":{}}','{"actor":null}','{"actor":{"all":[]}}','{"actor":{"read":["x","x"]}}','{"actor":{"read":[1]}}','{'])assert.throws(()=>access('// @reality-access '+text,old));
+assert.deepEqual(old,{actor:{read:['player.sanity'],write:[]}});
+console.log('SCRIPT_ACCESS_PASS legacy grants, explicit replacement, native status, malformed declarations');

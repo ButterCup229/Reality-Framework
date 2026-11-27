@@ -13,7 +13,7 @@ import static com.reality.common.creator.authoring.ExternalCanvasCompiler.*;
 final class ExternalScreenEffects {
     static void board(JsonObject board){
         var nodes=board.getAsJsonArray("nodes");var edges=board.getAsJsonArray("edges");var map=new HashMap<String,JsonObject>();nodes.forEach(raw->map.put(text(raw.getAsJsonObject(),"id",""),raw.getAsJsonObject()));
-        for(var raw:List.copyOf(nodes.asList())){var n=raw.getAsJsonObject();if(!text(n,"type","").equals("effect")||!Set.of("screen","voice").contains(text(n,"effect","")))continue;n.addProperty("_screenBoard",text(board,"id",""));boolean voice=text(n,"effect","").equals("voice");if(text(n,voice?"voiceMode":"screenMode","condition").equals("timed")||voice&&text(n,"mediaMode","replace").equals("stop"))continue;
+        for(var raw:List.copyOf(nodes.asList())){var n=raw.getAsJsonObject();if(!text(n,"type","").equals("effect")||!Set.of("screen","voice","game_sound").contains(text(n,"effect","")))continue;n.addProperty("_screenBoard",text(board,"id",""));boolean voice=Set.of("voice","game_sound").contains(text(n,"effect",""));if(text(n,voice?"voiceMode":"screenMode","condition").equals("timed")||voice&&text(n,"mediaMode","replace").equals("stop"))continue;
             String id=text(n,"id","");if(edges.asList().stream().noneMatch(e->text(e.getAsJsonObject(),"to","").equals(id)))continue;var seen=new HashSet<String>();var pending=new ArrayDeque<String>();pending.add(id);boolean gated=false;
             while(!pending.isEmpty()){String key=pending.remove();if(!seen.add(key))continue;var at=map.get(key);if(at==null)continue;
                 if(text(at,"type","").equals("function"))throw new IllegalArgumentException("持续视听效果接动作功能后请使用触发后计时");
@@ -30,9 +30,10 @@ final class ExternalScreenEffects {
         String mode=text(n,"screenMode","condition"),kind=text(n,"screenType","vignette"),driver=text(n,"screenDriver","fixed");
         if(!Set.of("condition","timed").contains(mode)||!Set.of("fixed","value").contains(driver))throw new IllegalArgumentException("屏幕效果持续或强度方式无效");
         StudioDataInput input=driver.equals("value")?screenInput(n,definitions,used):null;
-        String color=text(n,"screenColor","#000000");if(!color.matches("#[0-9a-fA-F]{6}"))throw new IllegalArgumentException("屏幕效果颜色无效");
-        var screen=new CanvasScreenEffect(kind,mode.equals("condition"),number(n,"screenIntensity",.35),input,number(n,"screenInputFrom",0),number(n,"screenInputTo",100),number(n,"screenStrengthFrom",0),number(n,"screenStrengthTo",1),Integer.parseInt(color.substring(1),16),number(n,"screenEdge",20),text(n,"screenMotion","none"),number(n,"screenPeriod",4),number(n,"screenAmplitude",.2),number(n,"screenFadeIn",.4),number(n,"screenFadeOut",.8));
-        return new CanvasMediaAction(kind.equals("image")?"image":"screen",text(n,"mediaResource",""),text(n,"mediaHash",""),"replace","screen-"+identity("screen:"+text(n,"_screenBoard","")+":"+text(n,"id","")),0,false,number(n,"mediaX",0),number(n,"mediaY",0),number(n,"mediaWidth",100),number(n,"mediaHeight",100),1,text(n,"mediaFit","cover"),screen.sustained()?1.5:number(n,"screenDuration",5),screen);
+        boolean filter=kind.equals("filter");
+        String color=filter?text(n,"screenFilterColor","#ffffff"):text(n,"screenColor","#000000");if(!color.matches("#[0-9a-fA-F]{6}"))throw new IllegalArgumentException("屏幕效果颜色无效");
+        var screen=new CanvasScreenEffect(kind,mode.equals("condition"),number(n,"screenIntensity",.35),input,number(n,"screenInputFrom",0),number(n,"screenInputTo",100),number(n,"screenStrengthFrom",0),number(n,"screenStrengthTo",1),Integer.parseInt(color.substring(1),16),number(n,"screenEdge",20),text(n,"screenMotion","none"),number(n,"screenPeriod",4),number(n,"screenAmplitude",.2),number(n,"screenFadeIn",.4),number(n,"screenFadeOut",.8),filter?number(n,"screenSaturation",0):null);
+        return new CanvasMediaAction(kind.equals("image")?"image":"screen",kind.equals("image")?text(n,"mediaResource",""):"",kind.equals("image")?text(n,"mediaHash",""):"","replace","screen-"+identity("screen:"+text(n,"_screenBoard","")+":"+text(n,"id","")),0,false,number(n,"mediaX",0),number(n,"mediaY",0),number(n,"mediaWidth",100),number(n,"mediaHeight",100),1,text(n,"mediaFit","cover"),screen.sustained()?1.5:number(n,"screenDuration",5),screen);
     }
     private static StudioDataInput screenInput(JsonObject n,Map<String,VariableDefinition> definitions,Set<VariableDefinition> used){
         String source=text(n,"screenSource","actor"),ref=text(n,"screenRef","");

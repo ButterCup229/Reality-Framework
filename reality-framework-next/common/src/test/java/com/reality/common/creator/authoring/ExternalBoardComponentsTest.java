@@ -56,4 +56,29 @@ class ExternalBoardComponentsTest {
         for(String entry:List.of("p","i")){String id=ExternalBoardComponents.select(state,BOARD,entry).boardId();var row=new JsonObject();row.addProperty("id",entry.equals("p")?"external:"+ExternalRulePublication.identity(id):"content:"+UUID.nameUUIDFromBytes(("reality:external-content:"+id).getBytes(java.nio.charset.StandardCharsets.UTF_8)));rows.add(row);}
         ExternalRulePublication.attachBoardIds(catalog,state);for(int index=0;index<2;index++){assertEquals(BOARD,rows.get(index).getAsJsonObject().get("boardId").getAsString());assertEquals(index==0?"p":"i",rows.get(index).getAsJsonObject().get("entryId").getAsString());}
     }
+
+    @Test void selectedStateCanBeEditedWithoutMutatingOtherBoardsOrDraftMetadata() {
+        var state = document();
+        var otherBoard = board(state).deepCopy();
+        otherBoard.addProperty("id", "other");
+        ExternalBoardComponents.boards(state).add(otherBoard);
+        state.add("metadata", JsonParser.parseString("{\"labels\":[1]}"));
+        var before = state.deepCopy();
+
+        var selected = ExternalBoardComponents.select(state, BOARD, "i").state();
+        selected.getAsJsonObject("metadata").getAsJsonArray("labels").add(2);
+        var studio = selected.getAsJsonObject("privateContent").getAsJsonObject("studio");
+        studio.getAsJsonArray("variables").get(0).getAsJsonObject().addProperty("initial", 5);
+        board(selected).getAsJsonArray("nodes").get(0).getAsJsonObject().addProperty("name", "renamed");
+        ExternalBoardComponents.boards(selected).get(1).getAsJsonObject().getAsJsonArray("nodes").remove(0);
+        assertEquals(before, state);
+    }
+
+    @Test void selectingOneRuleStillValidatesLinksOnTheOtherRule() {
+        var state = document();
+        board(state).getAsJsonArray("edges").add(JsonParser.parseString("{\"from\":\"i\",\"to\":\"missing\"}"));
+        var error = assertThrowsExactly(IllegalArgumentException.class,
+                () -> ExternalBoardComponents.select(state, BOARD, "p"));
+        assertEquals("连线或挂载指向不存在的卡片", error.getMessage());
+    }
 }

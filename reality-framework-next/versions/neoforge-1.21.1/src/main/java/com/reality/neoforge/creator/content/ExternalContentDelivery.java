@@ -37,6 +37,7 @@ public final class ExternalContentDelivery {
         return apply(player,state,boardId,false);
     }
     /** Generation uses the applied snapshot, never silently applies a newer editor draft. */
+    // 生成读取已应用快照，不能顺便提交网页未应用的改动；先确认能接收，再创建实际背包结果。
     public static JsonObject giveApplied(ServerPlayer player,String boardId){
         if(!player.hasPermissions(2)||!CreatorWorkbenchService.contentApplied(boardId))throw new IllegalStateException("请先应用到游戏，再生成实物");
         var item=CreatorWorkbenchService.storedItem(boardId).orElse(null);var entity=CreatorWorkbenchService.storedEntity(boardId).orElse(null);
@@ -96,6 +97,7 @@ public final class ExternalContentDelivery {
         if(product.entity()!=null)CreatorWorkbenchService.validateExternalEntity(player,product.entity(),product.definitions());
         return new Prepared(prepared,assetPlan,assetReferences,product,key);
     }
+    // 异步准备并不延长权限有效期，提交仍在服务端线程复核；仅发布模板不需要也不应创建实物。
     private static JsonObject commit(ServerPlayer player,JsonObject state,String boardId,boolean give,Prepared plan){
         if(!player.hasPermissions(2))throw new IllegalStateException("创作权限已撤销，未保存或生成");
         var prepared=plan.assets();var assetPlan=plan.assetPlan();var assetReferences=plan.references();var product=plan.product();var key=plan.appearance();

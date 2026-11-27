@@ -11,12 +11,90 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BlockVisualRefreshServiceTest {
+    @Test void completedBuildingWorkDoesNotAcquireASecondCountQuota() {
+        var service=BlockVisualRefreshService.getInstance();service.clear();
+        var result=new java.util.ArrayList<SectionPos>();
+        for(int i=0;i<300;i++)service.enqueueAdmittedBuilding(SectionPos.of(i,4,0));
+        service.processTickScheduled(16,1_000_000,null,s->true,s->true,s->false,s->false,result::add,()->0L);
+        assertEquals(300,result.size());assertEquals(0,service.getQueueSize());
+        assertEquals(300,service.scheduleDiagnostics().maxTickProcessed());
+        service.clear();
+    }
+    @Test void unlimitedOrdinaryWorkCrossesInspectionWindowsButKeepsOneTimeBudget() {
+        var service=BlockVisualRefreshService.getInstance();service.clear();
+        var result=new java.util.ArrayList<SectionPos>();
+        for(int i=0;i<300;i++)service.enqueueSection(SectionPos.of(i,4,0));
+        service.processTickScheduled(0,1_000_000,null,s->true,s->true,s->false,s->false,result::add,()->0L);
+        assertEquals(300,result.size());service.clear();result.clear();
+        for(int i=0;i<300;i++)service.enqueueAdmittedBuilding(SectionPos.of(i,4,0));
+        var time=new java.util.concurrent.atomic.AtomicLong();
+        service.processTickScheduled(0,10,null,s->true,s->true,s->false,s->false,s->{result.add(s);time.addAndGet(6);},time::get);
+        assertEquals(2,result.size());assertEquals(298,service.getQueueSize());service.clear();
+    }
+    @Test void admittedFirstMeshWaiterKeepsItsFinalInvalidationWithoutBusyLoop() {
+        var service=BlockVisualRefreshService.getInstance();service.clear();
+        var result=new java.util.ArrayList<SectionPos>();var section=SectionPos.of(1,4,0);
+        service.enqueueAdmittedBuilding(section);
+        service.processTickScheduled(0,100,null,s->true,s->false,s->false,s->false,result::add,()->0L);
+        assertEquals(java.util.List.of(section),result);assertEquals(1,service.getQueueSize());
+        service.processTickScheduled(0,100,null,s->true,s->true,s->false,s->false,result::add,()->0L);
+        assertEquals(java.util.List.of(section,section),result);assertEquals(0,service.getQueueSize());service.clear();
+    }
 
     private final BlockVisualRefreshService service = BlockVisualRefreshService.getInstance();
 
     @BeforeEach
     void setUp() {
         service.clear();
+    }
+
+    @Test void readyEmptyNotificationsShareTimeButDoNotUseExtraNonAirSlots(){
+        for(int i=0;i<25;i++)service.enqueueSection(SectionPos.of(i,4,0));
+        var out=new java.util.ArrayList<SectionPos>();
+        service.processScheduled(2,2,100,null,s->true,s->true,s->s.x()>=5,out::add,()->0L);
+        assertEquals(22,out.size());
+        assertEquals(2,out.stream().filter(s->s.x()<5).count());
+        assertEquals(20,out.stream().filter(s->s.x()>=5).count());
+        assertEquals(3,service.getQueueSize());
+    }
+
+    @Test void emptyLaneRetainsUnfinishedFirstBuildAndHonorsSharedTime(){
+        var waiting=SectionPos.of(0,4,0);var ready=SectionPos.of(1,4,0);var later=SectionPos.of(2,4,0);
+        service.enqueueSection(waiting);service.enqueueSection(ready);service.enqueueSection(later);
+        var out=new java.util.ArrayList<SectionPos>();var time=new java.util.concurrent.atomic.AtomicLong();
+        service.processScheduled(1,1,100,null,s->true,s->!s.equals(waiting),s->true,
+                s->{out.add(s);time.addAndGet(60);},time::get);
+        assertEquals(List.of(waiting,ready),out,"kick once, then one ready empty; shared deadline stops the rest");
+        assertEquals(2,service.getQueueSize(),"unfinished first mesh and remaining ready target retained");
+        out.clear();
+        service.processScheduled(1,1,100,null,s->true,s->true,s->true,out::add,()->0L);
+        assertTrue(out.contains(waiting),"a late first mesh still gets its final invalidation");
+        assertTrue(out.contains(later));assertEquals(0,service.getQueueSize());
+    }
+
+    @Test void completedFirstMeshRegainsVisiblePriorityBeforeOffscreenBacklog(){
+        var foreground=SectionPos.of(20,4,0);service.enqueueSection(foreground);
+        service.processReady(1,s->true,s->false,s->{});
+        var oldest=SectionPos.of(1,4,0);
+        for(int i=1;i<10;i++)service.enqueueSection(SectionPos.of(i,4,0));
+        // Rotate the initially waiting target behind unrelated work, just as a first-mesh retry does.
+        service.processReady(1,s->true,s->false,s->{});
+        var out=new java.util.ArrayList<SectionPos>();
+        service.processScheduled(2,1,100,new SectionRefreshOrder.View(8,72,8,foreground::equals),
+                s->true,s->true,out::add,()->0L);
+        assertEquals(List.of(oldest,foreground),out);
+    }
+
+    @Test void movingCameraFindsNearbyTargetBeyondLargeBacklogWithoutDroppingFairness(){
+        var oldest=SectionPos.of(100,4,0);
+        for(int i=100;i<5100;i++)service.enqueueSection(SectionPos.of(i,4,0));
+        var near=SectionPos.of(0,4,0);service.enqueueSection(near);
+        var out=new java.util.ArrayList<SectionPos>();var checks=new java.util.concurrent.atomic.AtomicInteger();
+        service.processScheduled(2,1,100,new SectionRefreshOrder.View(8,72,8,s->{checks.incrementAndGet();return false;}),
+                s->true,s->true,out::add,()->0L);
+        assertEquals(List.of(oldest,near),out);
+        assertTrue(checks.get()<=SectionRefreshOrder.LOOK_AHEAD);
+        assertEquals(4999,service.getQueueSize(),"unselected targets stay queued");
     }
 
     @Test void applyingSectionCoalescesAcrossTicksAndCompletionReleasesAoHalo() {
@@ -215,6 +293,21 @@ class BlockVisualRefreshServiceTest {
         }, time::get);
         assertEquals(List.of(SectionPos.of(1, 4, 0), SectionPos.of(11, 4, 0)), result);
         assertEquals(SectionPos.of(2, 4, 0), service.drainBudget(1).getFirst());
+    }
+
+    @Test void repeatedNotificationsAcrossCoordinateCacheCollisionsKeepFifoAndCanBeRequeued() {
+        var first = SectionPos.of(-1, -3, 5);
+        var second = SectionPos.of(3, 1, -3);
+        service.beginBuildingBatch();
+        try {
+            for (int i=0; i<256; i++) {
+                assertTrue(service.captureBuildingDirty(first.x(), first.y(), first.z()));
+                assertTrue(service.captureBuildingDirty(second.x(), second.y(), second.z()));
+            }
+            assertEquals(List.of(first, second), service.drainBudget(8));
+            assertTrue(service.captureBuildingDirty(second.x(), second.y(), second.z()));
+            assertEquals(List.of(second), service.drainBudget(8));
+        } finally {service.endBuildingBatch();}
     }
 
     @Test void dispatchIsNotRecapturedEvenInsideAnOngoingBuildingBatch() {

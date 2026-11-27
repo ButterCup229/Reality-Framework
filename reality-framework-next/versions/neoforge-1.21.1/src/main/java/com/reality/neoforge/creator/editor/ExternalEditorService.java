@@ -32,6 +32,7 @@ public final class ExternalEditorService {
     private static final Gson JSON = new Gson();
     private static MinecraftServer server;
     private static ExternalEditorDraftStore store;
+    // 索引同时绑定 store 实例和 revision；不同世界恰好具有相同 revision 时也不能复用上一世界索引。
     private static ExternalEditorDraftStore indexedStore;
     private static long indexedRevision=-1;
     private static Map<UUID,String> contentBoards=Map.of();
@@ -61,7 +62,7 @@ public final class ExternalEditorService {
     private static final Map<String,PendingPublication> publishing=new HashMap<>();
     public static void start(MinecraftServer current, Path data) {
         stop(); server=current;
-        BuildingSceneService.start(current,data);
+        BuildingSceneService.startAsync(current,data);
         TriggerQuotaService.start(current,data);
         try { store=new ExternalEditorDraftStore(data); }
         catch(Exception e){RealityMod.LOGGER.error("External editor draft unavailable; original file preserved",e);}
@@ -69,6 +70,7 @@ public final class ExternalEditorService {
         catch(Exception e){RealityMod.LOGGER.error("External editor backups unavailable; original files preserved",e);}
     }
     public static void stop(){
+        com.reality.neoforge.creator.content.NativeObjectBindings.clear();
         TriggerQuotaService.stop();
         BuildingSceneService.stop();
         server=null;store=null;backups=null;
@@ -139,10 +141,17 @@ public final class ExternalEditorService {
                 if(complete.isPresent()){
                     var body=JsonParser.parseString(new String(complete.get(),StandardCharsets.UTF_8)).getAsJsonObject();
                     String kind=body.has("kind")?body.get("kind").getAsString():"block";
+                    if(kind.equals("native")&&"select".equals(com.reality.common.creator.graph.DraftFields.text(body,"operation",""))&&"held".equals(com.reality.common.creator.graph.DraftFields.text(body,"target",""))&&body.has("openBoard")&&body.get("openBoard").getAsBoolean()){
+                        reply(player,p.id(),true,ExternalItemInstanceEditor.openHeld(player).toString());return;
+                    }
+                    if(kind.equals("native")){reply(player,p.id(),true,com.reality.neoforge.creator.content.NativeObjectBindings.execute(player,body).toString());return;}
                     if(kind.equals("building")){
                         String operation=body.get("operation").getAsString();
-                        if(!Set.of("read","locate","stop","original","resume","preview_stop","delete","withdraw","enable").contains(operation)&&store.revision()!=p.revision())throw new IllegalStateException("草稿已变化，先等待自动保存完成");
-                        var owner=server;BuildingSceneService.executeAsync(player,body,store.snapshot().state()).whenComplete((result,error)->{
+                        boolean needsDraft = !Set.of("read","locate","stop","original","resume","preview_stop","delete","withdraw","enable","restore").contains(operation);
+                        if(needsDraft && store.revision()!=p.revision())throw new IllegalStateException("草稿已变化，先等待自动保存完成");
+                        // Polls and in-game controls read the building store. Copy an authoring snapshot only for commands that consume it.
+                        var draft = needsDraft ? store.snapshot().state() : null;
+                        var owner=server;BuildingSceneService.executeAsync(player,body,draft).whenComplete((result,error)->{
                             if(server!=owner||player.getServer()!=owner||player.hasDisconnected())return;
                             reply(player,p.id(),error==null,error==null?result.toString():Objects.toString(error.getMessage(),"建筑操作失败，请重新读取记录确认"));
                         });return;
@@ -203,13 +212,15 @@ public final class ExternalEditorService {
                 {
                     if(publishing.size()>=16)throw new IllegalStateException("正在检查的内容较多，请稍后发布");
                     var acceptedServer=server;var acceptedStore=store;
+                    long acceptedControls=CreatorWorkbenchService.ruleStatus(server).get("revision").getAsLong();
+                    boolean boardEnabled=com.reality.neoforge.creator.rule.BoardRuleControls.running(server,snapshot.state(),authoredBoard);
                     var requestState=new PendingPublication(requestBoard,p.action(),operation,p.revision(),new LinkedHashSet<>(List.of(p.id())));publishing.put(key,requestState);
-                    java.util.function.BooleanSupplier draftCurrent=()->server==acceptedServer&&store==acceptedStore&&store.revision()==p.revision();
-                    var future=rule?ExternalRuleService.uploadAsync(player,authoredState,board,draftCurrent)
+                    java.util.function.BooleanSupplier draftCurrent=()->server==acceptedServer&&store==acceptedStore&&store.revision()==p.revision()&&CreatorWorkbenchService.ruleStatus(server).get("revision").getAsLong()==acceptedControls;
+                    var future=rule?ExternalRuleService.uploadAsync(player,authoredState,board,draftCurrent,boardEnabled)
                         :ExternalContentDelivery.publishAsync(player,authoredState,board,false,draftCurrent).thenApply(receipt->{
                             var item=CreatorWorkbenchService.storedItem(board).orElse(null);var entity=CreatorWorkbenchService.storedEntity(board).orElse(null);
-                            try{CreatorWorkbenchService.appliedContent(player,board,item!=null?"item":"entity",item!=null?item.name():entity.name(),operation.equals("reload"));}catch(java.io.IOException error){throw new IllegalStateException("模板已保存，但应用状态未确认，请读取状态核对",error);}
-                            receipt.addProperty("message",operation.equals("reload")?"已 Reload：运行版本已更新，开启状态不变，实物和自身数据保留":"已应用到游戏；当前默认关闭，可随时热启动。生成使用已应用版本，不会带入新的草稿修改");return receipt;
+                            try{CreatorWorkbenchService.appliedContent(player,board,item!=null?"item":"entity",item!=null?item.name():entity.name(),operation.equals("reload"),boardEnabled);}catch(java.io.IOException error){throw new IllegalStateException("模板已保存，但应用状态未确认，请读取状态核对",error);}
+                            receipt.addProperty("message",operation.equals("reload")?"已 Reload：运行版本已更新，沿用画板开启状态，实物和自身数据保留":"已应用到游戏；"+(boardEnabled?"沿用画板开启状态。":"当前画板关闭，可随时热启动。")+"生成使用已应用版本，不会带入新的草稿修改");return receipt;
                         });
                     future.whenComplete((result,error)->{
                             Runnable finish=()->{
@@ -228,7 +239,8 @@ public final class ExternalEditorService {
                 if(p.part()!=0||p.total()!=1)throw new IllegalArgumentException("规则开关请求无效");
                 if(p.action()==ExternalEditorRequestPayload.Action.SET_RULE_ENABLED){
                     var body=JsonParser.parseString(new String(p.body(),StandardCharsets.UTF_8)).getAsJsonObject();
-                    CreatorWorkbenchService.setRuleEnabled(server,body.get("id").getAsString(),body.get("enabled").getAsBoolean(),p.revision());
+                    if(body.has("boardId"))com.reality.neoforge.creator.rule.BoardRuleControls.setEnabled(server,store.snapshot().state(),body.get("boardId").getAsString(),body.get("enabled").getAsBoolean(),p.revision());
+                    else CreatorWorkbenchService.setRuleEnabled(server,body.get("id").getAsString(),body.get("enabled").getAsBoolean(),p.revision());
                 }
                 var catalog=CreatorWorkbenchService.ruleStatus(server);
                 com.reality.common.creator.rule.ExternalRulePublication.attachBoardIds(catalog,store.snapshot().state());

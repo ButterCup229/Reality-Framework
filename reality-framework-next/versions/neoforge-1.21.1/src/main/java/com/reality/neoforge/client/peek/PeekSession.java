@@ -27,8 +27,6 @@ import java.util.Map;
 @EventBusSubscriber(modid = RealityMod.MOD_ID, value = Dist.CLIENT)
 public final class PeekSession {
     static boolean enabled, hand, demo, timepiece;
-    private static boolean previouslyOpen;
-    private static boolean autoMountSuppressed;
     static String dimension;
     static Vec3 center, right, normal;
     static final Map<VariableReference, Double> overrides = new LinkedHashMap<>();
@@ -76,7 +74,6 @@ public final class PeekSession {
         if (!allowed()) return 0;
         var mc = Minecraft.getInstance();
         timepiece = false; hand = handheld; demo = demonstration; enabled = true;
-        autoMountSuppressed=false;
         dimension = mc.level.dimension().location().toString();
         normal = Vec3.atLowerCornerOf(mc.player.getDirection().getNormal());
         right = new Vec3(-normal.z, 0, normal.x);
@@ -90,7 +87,7 @@ public final class PeekSession {
     static boolean visible() {
         var mc = Minecraft.getInstance();
         if (!enabled) return false;
-        if(PublishedPeek.hasSource())return PublishedPeek.active()&&mc.level!=null&&mc.player!=null&&mc.level.dimension().location().toString().equals(dimension)&&(!hand||mc.options.getCameraType().isFirstPerson());
+        if(PublishedPeek.hasSource())return PublishedPeek.active()&&mc.level!=null&&mc.player!=null&&mc.level.dimension().location().toString().equals(dimension)&&(!hand||mc.options.getCameraType().isFirstPerson())&&(!timepiece||hasOpenTimepiece());
         if (mc.level == null || mc.player == null || !mc.hasSingleplayerServer() || !mc.player.isCreative()
                 || !mc.level.dimension().location().toString().equals(dimension)) { reset(); return false; }
         if (timepiece) return mc.options.getCameraType().isFirstPerson() && hasOpenTimepiece();
@@ -107,7 +104,6 @@ public final class PeekSession {
     static int startTimepiece(boolean demonstration) {
         if (!allowed()) return 0;
         hand = true; timepiece = true; demo = demonstration; enabled = true;
-        autoMountSuppressed=false;
         dimension = Minecraft.getInstance().level.dimension().location().toString();
         PeekRenderer.invalidate();
         message(demo ? "展开怀表显示窥视演示：草地/泥土为金块，石头为钻石块，生物为羊。"
@@ -116,16 +112,6 @@ public final class PeekSession {
     }
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         PublishedPeek.tick();
-        var mc = Minecraft.getInstance();
-        boolean open = hasOpenTimepiece();
-        if (!PublishedPeek.active() && !autoMountSuppressed && open && !previouslyOpen && mc.hasSingleplayerServer() && mc.player.isCreative()) {
-            if (!enabled) startTimepiece(false);
-            else if (!timepiece) {
-                // Preserve the existing preview's overrides and demonstration choice when mounting it.
-                hand = true; timepiece = true; PeekRenderer.invalidate();
-            }
-        }
-        previouslyOpen = open;
     }
     public static boolean timepieceVisible() { return timepiece && visible(); }
     static PreviewEvaluationContext context() {
@@ -138,9 +124,9 @@ public final class PeekSession {
         });
         return new PreviewEvaluationContext(base.build(), overrides);
     }
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { PublishedPeek.clear();reset(); previouslyOpen = false; autoMountSuppressed=false; }
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { PublishedPeek.disconnect();reset(); }
     static void resetPublished(){enabled=false;overrides.clear();PeekRenderer.clear();}
-    public static void reset() { enabled = false; autoMountSuppressed=true; overrides.clear(); PeekRenderer.clear(); }
+    public static void reset() { enabled = false; overrides.clear(); PeekRenderer.clear(); }
     static void message(String text) {
         var player = Minecraft.getInstance().player;
         if (player != null) player.displayClientMessage(Component.literal(text), false);

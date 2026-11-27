@@ -1,7 +1,7 @@
 package com.reality.common.creator.rule;
 
+import com.reality.common.storage.SafeFileWriter;
 import com.reality.common.creator.trigger.CanvasChangeOrigins;
-
 import com.reality.common.path.DefaultRealityPathService;
 import com.reality.core.creator.rule.ExternalRule;
 import java.io.IOException;
@@ -141,15 +141,9 @@ public final class ExternalRuleDelayStore {
         finally{try{Files.deleteIfExists(temporary);}catch(IOException cleanup){if(failure!=null)failure.addSuppressed(cleanup);else throw cleanup;}}
     }
     private void replace(Path temporary)throws IOException{
-        for(int attempt=0;;attempt++)try{replacement.move(temporary,file);return;}
-        catch(AccessDeniedException denied){
-            if(attempt>=3||!Files.isRegularFile(temporary,LinkOption.NOFOLLOW_LINKS))throw denied;
-            if(Thread.currentThread().isInterrupted())throw interrupted(denied);
-            java.util.concurrent.locks.LockSupport.parkNanos(java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(2L<<attempt));
-            if(Thread.currentThread().isInterrupted())throw interrupted(denied);
-        }
+        SafeFileWriter.retryAccessDenied(temporary, "单事件延迟保存重试已中断", () -> replacement.move(temporary, file));
     }
-    private static java.io.InterruptedIOException interrupted(AccessDeniedException cause){var error=new java.io.InterruptedIOException("单事件延迟保存重试已中断");error.initCause(cause);return error;}
+
     private void safe(Path target)throws IOException{
         com.reality.common.path.SafePathAncestors.validateRealAncestors(target);new DefaultRealityPathService().validatePathSafety(target,root,null);
         if(Files.exists(root,LinkOption.NOFOLLOW_LINKS)&&!Files.isDirectory(root,LinkOption.NOFOLLOW_LINKS))throw new IOException("单事件规则等待目录不安全");

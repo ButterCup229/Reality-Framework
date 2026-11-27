@@ -27,6 +27,7 @@ public final class PeekSubscriptions {
     private static long ticks;
     private static final class Lease {
         final UUID session;PeekRequestPayload query;PeekProjectionPayload previous;long revision,expires,next;
+        Object buildingSignature;long buildingGeneration;
         Lease(UUID session,PeekRequestPayload query){this.session=session;this.query=query;expires=ticks+60;}
     }
     private PeekSubscriptions(){}
@@ -73,8 +74,30 @@ public final class PeekSubscriptions {
             var delta=PeekDeltaPayload.between(lease.session,lease.revision+1,lease.revision,lease.previous,next);
             // Record the baseline only after enqueue succeeds. Empty deltas are a small
             // authorization heartbeat and keep the client's expiry independent of rendering.
-            try{PacketDistributor.sendToPlayer(player,delta);lease.revision++;lease.previous=next;}
+            try{PacketDistributor.sendToPlayer(player,delta);lease.revision++;lease.previous=next;
+                if(player.connection.hasChannel(PeekBuildingSections.Reply.TYPE))buildingView(player,lease,next.profile());}
             catch(RuntimeException failure){lease.previous=null;leases.remove(key);}
         }
+    }
+    private static com.reality.neoforge.creator.building.BuildingSceneService.PeekView buildingView(ServerPlayer player,Lease lease,com.reality.core.creator.media.CanvasPeek profile){
+        var view=profile==null?null:com.reality.neoforge.creator.building.BuildingSceneService.peekView(player,profile);
+        Object signature=view==null?"closed":List.of(player.level().dimension(),profile,view.signature());
+        if(!signature.equals(lease.buildingSignature)){
+            lease.buildingSignature=signature;lease.buildingGeneration++;
+            PacketDistributor.sendToPlayer(player,new PeekBuildingSections.Reply(lease.session,0,lease.buildingGeneration,view!=null&&view.differs(),List.of()));
+        }
+        return view;
+    }
+    public static void buildings(ServerPlayer player,PeekBuildingSections.Request request){
+        var lease=leases.get(player.getUUID());
+        if(lease==null||!lease.session.equals(request.session())||lease.expires<ticks||player.hasDisconnected()||!player.connection.hasChannel(PeekBuildingSections.Reply.TYPE))return;
+        var source=PeekProjectionService.source(player,lease.query);var view=buildingView(player,lease,source==null?null:source.profile());
+        if(view==null||!view.differs())return;
+        var rows=new ArrayList<PeekBuildingSections.Row>();
+        for(long key:new LinkedHashSet<>(request.sections())){
+            var section=net.minecraft.core.SectionPos.of(key);
+            rows.add(new PeekBuildingSections.Row(key,view.difference(section)));
+        }
+        PacketDistributor.sendToPlayer(player,new PeekBuildingSections.Reply(lease.session,request.sequence(),lease.buildingGeneration,true,rows));
     }
 }

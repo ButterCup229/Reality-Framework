@@ -28,6 +28,23 @@ class ClientDraftEventRulesCacheTest {
     }
 
     @Test
+    void publishedSnapshotSurvivesCallerMutationAndNextPublication() {
+        var rule = new EventActionRule(
+                "rule1", "event1", EventType.ON_KILL_ENTITY,
+                null, TargetSelectorDefinition.currentPlayer(),
+                List.of(new ActionDefinition(ActionType.ADD_VARIABLE, "reality:sanity", 10.0, null)),
+                null, true, 0
+        );
+        var source = new java.util.ArrayList<>(List.of(rule));
+        cache.setDraft(1, 10, "first", source);
+        var retained = cache.getRules();
+        source.clear();
+        cache.clear();
+        assertEquals(List.of(rule), retained);
+        assertTrue(cache.getRules().isEmpty());
+    }
+
+    @Test
     @DisplayName("setDraft updates cache fields and notifies listener")
     void testSetDraftAndNotify() {
         AtomicBoolean notified = new AtomicBoolean(false);

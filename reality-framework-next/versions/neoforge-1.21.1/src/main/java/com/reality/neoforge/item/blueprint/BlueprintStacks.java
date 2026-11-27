@@ -10,6 +10,7 @@ import java.util.UUID;
 
 /** Shared definitions stack normally; per-piece state is created only by an explicit editing action. */
 public final class BlueprintStacks {
+    private static final String STACK_LIMIT="reality:stack_limit";
     private static final java.util.Map<Player,Long> WARNINGS=new java.util.WeakHashMap<>();
     private BlueprintStacks() {}
     /** A published per-piece capability must never silently turn 64 old items into one holder.
@@ -58,7 +59,7 @@ public final class BlueprintStacks {
         if(data.getBoolean("reality:individual")||stack.has(DataComponents.MAX_DAMAGE))return true;
         // Unknown custom data is preserved conservatively, never discarded to force a merge.
         for(String key:data.getAllKeys()) {
-            if(key.equals(BlueprintItem.BLUEPRINT_KEY)||key.equals("reality:holder_id"))continue;
+            if(key.equals(BlueprintItem.BLUEPRINT_KEY)||key.equals("reality:holder_id")||key.equals(STACK_LIMIT))continue;
             if(key.equals("reality:variables")&&data.contains(key,Tag.TAG_COMPOUND)&&data.getCompound(key).isEmpty())continue;
             return true;
         }
@@ -69,8 +70,27 @@ public final class BlueprintStacks {
         var current=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).getUnsafe();
         if(current.contains("reality:holder_id")||current.contains("reality:variables"))CustomData.update(DataComponents.CUSTOM_DATA,stack,data->{data.remove("reality:holder_id");data.remove("reality:variables");});
         // Earlier builds only ever set 1 as a generic-carrier restriction. No inventory counts are changed.
-        if(stack.getOrDefault(DataComponents.MAX_STACK_SIZE,64)==1)stack.set(DataComponents.MAX_STACK_SIZE,64);
+        int limit=current.contains(STACK_LIMIT,Tag.TAG_INT)?current.getInt(STACK_LIMIT):64;
+        if(limit<1)return;
+        if(stack.getOrDefault(DataComponents.MAX_STACK_SIZE,64)!=Math.min(99,limit))stack.set(DataComponents.MAX_STACK_SIZE,Math.min(99,limit));
     }
+    /** Does not truncate counts when an author lowers the limit; existing overfull stacks can be split. */
+    public static void configureLimit(ItemStack stack,com.reality.core.creator.content.ItemBlueprint definition) {
+        if(individual(stack)||definition.requiresIndividual())return;
+        int limit=definition.capabilities().stackLimit();
+        var current=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).getUnsafe();
+        if(limit==64){if(current.contains(STACK_LIMIT))CustomData.update(DataComponents.CUSTOM_DATA,stack,data->data.remove(STACK_LIMIT));}
+        else if(!current.contains(STACK_LIMIT,Tag.TAG_INT)||current.getInt(STACK_LIMIT)!=limit)CustomData.update(DataComponents.CUSTOM_DATA,stack,data->data.putInt(STACK_LIMIT,limit));
+        if(stack.getOrDefault(DataComponents.MAX_STACK_SIZE,64)!=Math.min(99,limit))stack.set(DataComponents.MAX_STACK_SIZE,Math.min(99,limit));
+    }
+    public static int configuredLimit(ItemStack stack) {
+        if(!(stack.getItem() instanceof BlueprintItem))return stack.getOrDefault(DataComponents.MAX_STACK_SIZE,64);
+        if(individual(stack))return 1;
+        var data=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).getUnsafe();
+        int value=data.contains(STACK_LIMIT,Tag.TAG_INT)?data.getInt(STACK_LIMIT):stack.getOrDefault(DataComponents.MAX_STACK_SIZE,64);
+        return value>0?value:64;
+    }
+    public static boolean extended(ItemStack stack){return stack.getItem() instanceof BlueprintItem && (configuredLimit(stack)>99 || stack.getCount()>99);}
     public static void makeIndividual(ItemStack stack) {
         if(BlueprintItem.id(stack).isEmpty()||stack.getCount()!=1)throw new IllegalArgumentException("请先分出单件再设置独立数值");
         CustomData.update(DataComponents.CUSTOM_DATA,stack,data->{

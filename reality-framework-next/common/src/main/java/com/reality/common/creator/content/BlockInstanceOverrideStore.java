@@ -17,14 +17,17 @@ import java.util.*;
 /** World-authoritative configuration only. Physical values, inventory and progress stay chunk-owned.
  * All bounded records are loaded once; resolving an active block never opens a JSON file. */
 public final class BlockInstanceOverrideStore {
-    public static final int FORMAT=16,MAX_RECORDS=4096,MAX_RECORD_BYTES=256_000,MAX_TOTAL_BYTES=16_000_000;
+    public static final int FORMAT=19,MAX_RECORDS=4096,MAX_RECORD_BYTES=256_000,MAX_TOTAL_BYTES=16_000_000;
     public record Locator(UUID instance,String dimension,long position,UUID item,UUID flow){
         public Locator{Objects.requireNonNull(instance);Objects.requireNonNull(item);Objects.requireNonNull(flow);
             if(dimension==null||!dimension.matches("[a-z0-9_.-]+:[a-z0-9_./-]+"))throw new IllegalArgumentException("实例维度无效");}
     }
     /** A null definition is an inheritance tombstone. Retaining its revision prevents ABA edits. */
     public record Entry(int format,Locator locator,long revision,BlockBlueprint definition){
-        public Entry{if(format<16&&PlayerRecipientsSchema.block(definition))throw new IllegalArgumentException("效果玩家名单需要方块实例版本 16");
+        public Entry{
+            if(format<19&&(com.reality.common.creator.schema.AnimationLayoutSchema.block(definition)))throw new IllegalArgumentException("动画或物品影响范围需要新版存储格式");
+            if(format<18&&com.reality.common.creator.schema.AudioEffectsSchema.block(definition))throw new IllegalArgumentException("语音音效需要版本 18");
+            if(format<17&&com.reality.common.creator.schema.TimedAttributeSchema.block(definition))throw new IllegalArgumentException("限时属性需要版本 17");if(format<16&&PlayerRecipientsSchema.block(definition))throw new IllegalArgumentException("效果玩家名单需要方块实例版本 16");
             if(format<14&&(ModelAssetSchema.has(definition)||PeekProfileSchema.has(definition)))throw new IllegalArgumentException("方块模型／窥视覆盖实例需要版本 14");if(format<1||format>FORMAT||format<2&&TimeConditionSchema.expanded(definition)||format<3&&TimeConditionSchema.singlePeriodic(definition)||format<4&&TimeConditionSchema.reactive(definition) || format < 5 && TimeConditionSchema.budget(definition)||format<6&&TimeConditionSchema.periodicDelay(definition)||format<7&&TimeConditionSchema.budgetDisplay(definition)||format<8&&TimeConditionSchema.objectBudgetDelay(definition)||format<9&&TimeConditionSchema.actionInterval(definition)||format<10&&TimeConditionSchema.objectPeriodicAny(definition)||format<11&&TimeConditionSchema.objectPeriodicAccumulation(definition))throw new IllegalArgumentException("实例覆盖版本不支持");Objects.requireNonNull(locator);
             if(format<12&&TimeConditionSchema.functionTime(definition))throw new IllegalArgumentException("功能出口时间要求需要实例版本 12");
             if(format<13&&com.reality.core.creator.script.CanvasPhysicalScripts.scripted(definition))throw new IllegalArgumentException("方块代码需要实例版本 13");

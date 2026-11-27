@@ -27,9 +27,10 @@ public abstract class NativeUseEventsMixin {
         var result=original.call(stack,level,user,hand);
         if(!authored&&!level.isClientSide()&&user instanceof ServerPlayer player&&result.getResult().consumesAction()){
             String key="native-use:"+player.getStringUUID()+":"+(++reality$inputSerial);
-            ExternalRuleService.nativePlayerEvent(EventType.ON_USE_AIR,player,key);
-            // Food/drinks finish through LivingEntityUseItemEvent, not at start.
-            if(!player.isUsingItem())ExternalRuleService.nativePlayerEvent(EventType.ON_USE_COMPLETE,player,key);
+            var types=player.isUsingItem()?java.util.List.of(EventType.ON_USE_AIR):java.util.List.of(EventType.ON_USE_AIR,EventType.ON_USE_COMPLETE);
+            if(!com.reality.neoforge.item.blueprint.BlueprintItemOverrides.reference(stack).isEmpty())
+                com.reality.neoforge.item.blueprint.BlueprintFunctionRuntime.events(level,player,stack,types,key);
+            else for(var type:types)ExternalRuleService.nativePlayerEvent(type,player,key);
         }return result;
     }
     @WrapMethod(method="useItemOn")

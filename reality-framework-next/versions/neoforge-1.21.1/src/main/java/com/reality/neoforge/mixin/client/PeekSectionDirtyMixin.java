@@ -27,9 +27,10 @@ public abstract class PeekSectionDirtyMixin {
     private void reality$peekAreaChanged(int x1,int y1,int z1,int x2,int y2,int z2,CallbackInfo ci){
         if(reality$sodium)reality$peekArea(x1,y1,z1,x2,y2,z2);
     }
-    @Inject(method="setSectionDirtyWithNeighbors(III)V",at=@At("HEAD"))
+    @Inject(method="setSectionDirtyWithNeighbors(III)V",at=@At("HEAD"),cancellable=true)
     private void reality$peekLightChanged(int x,int y,int z,CallbackInfo ci){
         if(reality$sodium&&PeekRenderer.tracksTerrain())for(int dx=-1;dx<=1;dx++)for(int dy=-1;dy<=1;dy++)for(int dz=-1;dz<=1;dz++)PeekRenderer.sectionDirty(x+dx,y+dy,z+dz);
+        if(com.reality.neoforge.client.refresh.BlockVisualRefreshService.getInstance().captureBuildingLight(x,y,z))ci.cancel();
     }
     @Unique private static void reality$peekArea(int x1,int y1,int z1,int x2,int y2,int z2){
         if(!PeekRenderer.tracksTerrain())return;

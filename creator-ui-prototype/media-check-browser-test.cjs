@@ -64,10 +64,12 @@ let state={privateContent:{studio:seed},modelContent:{}},revision=0,uploaded=0;c
   await page.waitForFunction(()=>document.querySelector('#codex-visualization'),null,{timeout:1000});
   for(let i=0;i<150&&!current().nodes.find(n=>n.id==='video').mediaHash;i++)await page.waitForTimeout(200);
   let video=current().nodes.find(n=>n.id==='video');assert.ok(video.mediaHash,'conversion and autosave completed');assert.equal(uploaded,1);assert.ok(video.mediaSeconds>=1.19&&video.mediaSeconds<1.4);
-  await inspector.locator('[data-c-field="mediaMode"]').selectOption('overlay');await inspector.locator('[data-c-field="mediaOpacity"]').fill('0.45');await inspector.locator('[data-c-field="mediaOpacity"]').press('Tab');await page.waitForTimeout(600);
+  const openMediaPanel=async id=>{const panel=inspector.locator(`[data-c-media-panel="${id}"]`);if(!await panel.evaluate(n=>n.open))await panel.locator(':scope > summary').click();};
+  const openMediaLayout=()=>openMediaPanel('layout');
+  await inspector.locator('[data-c-field="mediaMode"]').selectOption('overlay');await openMediaLayout();await inspector.locator('[data-c-field="mediaOpacity"]').fill('0.45');await inspector.locator('[data-c-field="mediaOpacity"]').press('Tab');await page.waitForTimeout(600);
   video=current().nodes.find(n=>n.id==='video');assert.equal(video.mediaMode,'overlay');assert.equal(video.mediaOpacity,.45);const hash=video.mediaHash;
   await inspector.locator('[data-c-media-preview="video"]').click();await page.locator('dialog[open]').waitFor();await page.waitForTimeout(350);assert.ok(await page.locator('dialog[open] canvas').evaluate(c=>c.width===320&&c.height===180));await page.locator('dialog[open] button').click();
-  const download=page.waitForEvent('download');await inspector.locator('[data-c-media-export="video"]').click();const pack=await download;assert.ok(pack.suggestedFilename().endsWith('.rfmedia'));await pack.saveAs(path.join(evidence,'converted.rfmedia'));
+  await openMediaPanel('asset-tools');const [pack]=await Promise.all([page.waitForEvent('download'),inspector.locator('[data-c-media-export="video"]').click()]);assert.ok(pack.suggestedFilename().endsWith('.rfmedia'));await pack.saveAs(path.join(evidence,'converted.rfmedia'));
   await page.reload();await ui.locator('[data-c-node="video"] [data-c-effect-select="video"]').click();assert.equal(await inspector.locator('[data-c-field="mediaOpacity"]').inputValue(),'0.45');assert.equal(current().nodes.find(n=>n.id==='video').mediaHash,hash);
   await page.screenshot({path:path.join(evidence,'video-editor.png'),fullPage:true});
   const viewport=await ui.locator('#rf-canvas-stage').boundingBox();await page.mouse.click(viewport.x+viewport.width-40,viewport.y+viewport.height-40,{button:'right'});
@@ -76,7 +78,7 @@ let state={privateContent:{studio:seed},modelContent:{}},revision=0,uploaded=0;c
   await inspector.locator('[data-c-draft-select]').click();await inspector.locator('[data-c-draft-kind]').selectOption('effect:audio');
   await inspector.locator('[data-c-effect-add]').click();await inspector.locator('[data-c-draft-kind]').selectOption('effect:video');await page.waitForTimeout(650);
   assert.equal(current().nodes.filter(n=>n.id===media.id||n.effectHostId===media.id).length,2);
-  assert.deepEqual(await inspector.locator('[data-c-field="effect"] option').evaluateAll(options=>options.map(o=>o.value)),['audio','bgm','video','image','media_control','voice','screen']);
+  assert.deepEqual(await inspector.locator('[data-c-media-type] option').evaluateAll(options=>options.map(o=>o.value)),['audio','bgm','video','image','media_control','voice','screen']);
   await page.screenshot({path:path.join(evidence,'audiovisual-card.png'),fullPage:true});
   const removedChild=await inspector.locator('[data-c-effect-remove]').last().getAttribute('data-c-effect-remove');
   await settleAfterFullPageCapture(inspector.locator('[data-c-effect-remove="'+removedChild+'"]'));
@@ -98,10 +100,11 @@ let state={privateContent:{studio:seed},modelContent:{}},revision=0,uploaded=0;c
   const imageChooser=page.waitForEvent('filechooser');await inspector.locator('[data-c-media-import]').click();await(await imageChooser).setFiles({name:'overlay.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
   for(let i=0;i<100&&!current().nodes.find(n=>n.id===media.id)?.mediaHash;i++)await page.waitForTimeout(100);
   const picture=current().nodes.find(n=>n.id===media.id);assert.equal(picture.effect,'image');assert.ok(picture.mediaHash);assert.equal(uploaded,2);
+  await openMediaLayout();
   for(const [key,value]of [['mediaX','10'],['mediaY','20'],['mediaWidth','30'],['mediaHeight','40'],['mediaDuration','2.5']]){await inspector.locator('[data-c-field="'+key+'"]').fill(value);await inspector.locator('[data-c-field="'+key+'"]').press('Tab');}
   await page.waitForTimeout(600);await page.reload();await ui.locator('[data-c-node="'+media.id+'"] [data-c-effect-select="'+media.id+'"]').click();assert.equal(await inspector.locator('[data-c-field="mediaWidth"]').inputValue(),'30');assert.equal(await inspector.locator('[data-c-field="mediaDuration"]').inputValue(),'2.5');
-  await inspector.locator('[data-c-media-fullscreen]').click();assert.equal(await inspector.locator('[data-c-field="mediaWidth"]').inputValue(),'100');assert.equal(await inspector.locator('[data-c-field="mediaX"]').inputValue(),'0');
-  const imageDownload=page.waitForEvent('download');await inspector.locator('[data-c-media-export]').click();await(await imageDownload).saveAs(path.join(evidence,'converted-image.rfmedia'));
+  await openMediaLayout();await inspector.locator('[data-c-media-fullscreen]').click();assert.equal(await inspector.locator('[data-c-field="mediaWidth"]').inputValue(),'100');assert.equal(await inspector.locator('[data-c-field="mediaX"]').inputValue(),'0');
+  await openMediaPanel('asset-tools');const [imageDownload]=await Promise.all([page.waitForEvent('download'),inspector.locator('[data-c-media-export]').click()]);await imageDownload.saveAs(path.join(evidence,'converted-image.rfmedia'));
   await page.screenshot({path:path.join(evidence,'image-fullscreen.png'),fullPage:true});
   const expansion={id:'expansion',name:'游戏能力测试',kind:'player',scope:'event',enabled:true,camera:{x:10,y:10,zoom:.7},nodes:[
     make('player','object',{kind:'player',entry:true,props:{},values:{},slots:[],x:20,y:20}),

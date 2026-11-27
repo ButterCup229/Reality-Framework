@@ -24,6 +24,8 @@ tasks.register('verifyPinnedDependencies') {
     }
 }
 dependencies {
+    compileOnly files('dependencies/mods/rhino-2101.2.7-build.85.jar')
+    testRuntimeOnly files('dependencies/mods/rhino-2101.2.7-build.85.jar')
     implementation files(guestJars.collect { file(it.file) }).builtBy(tasks.named('verifyPinnedDependencies'))
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -42,7 +44,7 @@ tasks.register('runtimeDistribution', Sync) {
     from('THIRD_PARTY_NOTICES.md')
     from('dependencies.lock.json')
     from(lock.entries.findAll { it.kind == 'pom' }.collect { file(it.file) }) { into 'licenses/poms' }
-    lock.entries.findAll { it.kind == 'jar' }.each { entry ->
+    lock.entries.findAll { it.kind == 'jar' && it.scope != 'external' }.each { entry ->
         from({ zipTree(file(entry.file)) }) {
             include '**/LICENSE*', '**/NOTICE*', '**/COPYING*', '**/COPYRIGHT*', '**/license*', '**/notice*'
             into "licenses/embedded/${file(entry.file).name}"
@@ -51,7 +53,7 @@ tasks.register('runtimeDistribution', Sync) {
     doLast {
         File output = destinationDir
         def files = new File(output, 'lib').listFiles().findAll { it.name.endsWith('.jar') }.sort { it.name }
-        def manifest = [format:1, protocol:2, apiVersion:'reality-js-1', sourceVersion:1, engineVersion:'24.1.2',
+        def manifest = [format:1, protocol:2, apiVersion:'reality-js-1', sourceVersion:1, engineVersion:'kubejs-rhino-2101',
                         mainClass:'com.reality.scriptworker.WorkerMain', jars:files.collect { [path:"lib/${it.name}", sha256:sha256(it)] }]
         File manifestFile = new File(output, 'runtime-manifest.json')
         manifestFile.setText(JsonOutput.prettyPrint(JsonOutput.toJson(manifest)) + '\n', 'UTF-8')

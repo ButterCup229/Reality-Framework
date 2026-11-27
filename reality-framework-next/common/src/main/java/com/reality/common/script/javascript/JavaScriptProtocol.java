@@ -45,6 +45,12 @@ final class JavaScriptProtocol {
             var action = element.getAsJsonObject(); var role = JavaScriptRole.fromWire(text(action.get("target"), 16));
             if(invocation.unavailable().contains(role))throw new IllegalArgumentException("UNAVAILABLE_ROLE_OUTPUT");
             String operationName = text(action.get("effect"), 16);
+            if (operationName.equals("rotation")) {
+                exact(action, "target", "effect", "yaw", "pitch");
+                actions.add(new JavaScriptAction(role, JavaScriptAction.Operation.ROTATION, "",
+                        number(action.get("yaw")), "", 0, number(action.get("pitch"))));
+                continue;
+            }
             var operation = switch (operationName) {
                 case "add" -> JavaScriptAction.Operation.ADD; case "set" -> JavaScriptAction.Operation.SET;
                 case "grant" -> JavaScriptAction.Operation.GRANT; case "status" -> JavaScriptAction.Operation.STATUS;

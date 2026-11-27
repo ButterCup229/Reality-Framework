@@ -13,13 +13,18 @@ import java.io.IOException;
  * fractional action interval or accept a string as a new numeric field. */
 final class CanvasEventProgramCodec implements TypeAdapterFactory {
     @Override public <T> TypeAdapter<T> create(Gson gson,TypeToken<T> type){
-        if(type.getRawType()!=CanvasEventProgram.class&&type.getRawType()!=CanvasDeferredStore.Task.class)return null;
+        if(type.getRawType()!=CanvasEventProgram.class&&type.getRawType()!=CanvasDeferredStore.Task.class&&type.getRawType()!=CanvasEventProgram.Effect.class)return null;
         var delegate=gson.getDelegateAdapter(this,type);
         return new TypeAdapter<>() {
             @Override public void write(JsonWriter out,T value)throws IOException{delegate.write(out,value);}
             @Override public T read(JsonReader in)throws IOException{
                 var json=JsonParser.parseReader(in);
                 if(json.isJsonObject()){
+                    var duration=json.getAsJsonObject().get("attributeDuration");
+                    if(duration!=null&&!duration.isJsonNull()){
+                        if(!duration.isJsonPrimitive()||!duration.getAsJsonPrimitive().isNumber())throw new JsonParseException("属性时间须为整数 tick");
+                        try{duration.getAsBigDecimal().intValueExact();}catch(ArithmeticException error){throw new JsonParseException("属性时间须为精确整数 tick",error);}
+                    }
                     var waitStage=json.getAsJsonObject().get("sequenceStage");
                     if(waitStage!=null&&!waitStage.isJsonNull()){
                         if(!waitStage.isJsonPrimitive()||!waitStage.getAsJsonPrimitive().isNumber())throw new JsonParseException("步骤等待索引须为整数");

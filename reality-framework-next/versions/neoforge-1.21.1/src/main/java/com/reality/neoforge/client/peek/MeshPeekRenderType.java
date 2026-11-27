@@ -13,6 +13,6 @@ final class MeshPeekRenderType extends RenderType {
             var shader=PeekShaders.mesh;var main=Minecraft.getInstance().getMainRenderTarget();
             shader.setSampler("PeekScene",PeekRenderer.surfaceTexture());shader.safeGetUniform("Viewport").set((float)main.width,(float)main.height);return shader;
         })).setTextureState(new TextureStateShard(TextureAtlas.LOCATION_BLOCKS,false,false))
-        .setCullState(NO_CULL).setTransparencyState(NO_TRANSPARENCY).setLayeringState(POLYGON_OFFSET_LAYERING)
-        .setWriteMaskState(COLOR_DEPTH_WRITE).createCompositeState(false));
+        .setCullState(NO_CULL).setTransparencyState(TRANSLUCENT_TRANSPARENCY).setLayeringState(POLYGON_OFFSET_LAYERING)
+        .setWriteMaskState(COLOR_WRITE).createCompositeState(false));
 }

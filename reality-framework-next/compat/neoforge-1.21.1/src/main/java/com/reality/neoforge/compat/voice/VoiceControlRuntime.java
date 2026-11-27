@@ -40,7 +40,7 @@ public final class VoiceControlRuntime {
         var online=new HashSet<UUID>();
         for (var p:server.getPlayerList().getPlayers()) {
             var id=p.getUUID();online.add(id);var policy=policy(id);
-            var value=new ClientVoiceState.State(policy.send(),policy.receive(),policy.inputGain(),policy.outputGain(),policy.inputPitch(),policy.outputPitch());
+            var value=new ClientVoiceState.State(policy.send(),policy.receive(),policy.inputGain(),policy.outputGain(),policy.inputPitch(),policy.outputPitch(),policy.inputEffects(),policy.outputEffects());
             // No unsolicited packets to unaffected players on servers without this optional mod.
             if (!value.equals(sent.getOrDefault(id,ClientVoiceState.DEFAULT))) send(p,value);
         }

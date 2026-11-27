@@ -61,7 +61,7 @@ public final class BlueprintItemOverrides {
     public static Set<VisualAssetReference> visualAssets(){return assets;}
     public static Set<String> worldReferences(){return worldKeys;}
     public static Set<VisualAssetReference> references(ItemBlueprint item){
-        var result=new HashSet<VisualAssetReference>();var flows=new ArrayList<CanvasItemProgram>();
+        var result=new HashSet<VisualAssetReference>(item.eventVisualAssets());var flows=new ArrayList<CanvasItemProgram>();
         if(item.canvas()!=null)flows.add(item.canvas());if(item.ground()!=null)flows.add(item.ground());
         item.placements().values().forEach(b->flows.add(b.canvas()));
         flows.forEach(flow->flow.nodes().forEach(node->{if(node.visualAsset()!=null)result.add(node.visualAsset());}));
@@ -93,6 +93,13 @@ public final class BlueprintItemOverrides {
         }
     }
     public static void syncAll(){if(server!=null)for(var player:server.getPlayerList().getPlayers())sync(player);}
+    /** An F8 edit belongs to this stack, including its full count. Native
+     * components such as a backpack's inventory or a watch's pose stay intact. */
+    public static void applyStackReference(ItemStack stack,String ref) {
+        CustomData.update(DataComponents.CUSTOM_DATA,stack,data->{
+            if(ref.isEmpty())data.remove(REFERENCE);else data.putString(REFERENCE,ref);
+        });
+    }
     /** Called only after all validation and durable immutable saves. Existing values, damage,
      * timers and holder UUID stay attached to the same live stack object. */
     public static void applyReference(ItemStack stack,String ref,ItemBlueprint accepted){

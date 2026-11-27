@@ -57,8 +57,11 @@ record PeekSceneSnapshot(Map<ResourceLocation, BlockState> types, Map<BlockPos, 
         return Set.copyOf(positions);
     }
     BlockState visual(BlockPos pos, BlockState real) {
+        var building=PeekBuildingCache.at(pos);
+        if(building!=null&&!(building.getBlock() instanceof com.reality.neoforge.item.blueprint.BlueprintBlock))return building;
         var explicit=positions.get(pos);
         if(explicit!=null)return explicit;
+        if(building!=null)return building;
         // getOrDefault eagerly evaluated the fallback even for explicit building cells.
         return types.isEmpty()?real:types.getOrDefault(BuiltInRegistries.BLOCK.getKey(real.getBlock()),real);
     }

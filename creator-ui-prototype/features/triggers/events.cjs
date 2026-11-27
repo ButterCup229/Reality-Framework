@@ -75,7 +75,7 @@ function periodicCombinationContext(b,n){
     return kind==='entity'&&players==='target'&&events.every(e=>['attack','tick','enter_range','leave_range','change'].includes(e))?kind:null;
   }
 
-function combinationTickDue(n,now){const ticks=n.ticks??20;return Number.isSafeInteger(ticks)&&ticks>0&&ticks<=2147483647&&Number.isSafeInteger(now)&&now>0&&now%ticks===0;}
+function combinationTickDue(n,now){if(typeof n._conditionalClockDue==='boolean')return n._conditionalClockDue;const ticks=n.ticks??20;return Number.isSafeInteger(ticks)&&ticks>0&&ticks<=2147483647&&Number.isSafeInteger(now)&&now>0&&now%ticks===0;}
 
 function combinationTickSampled(b,n){const kind=periodicCombinationContext(b,n);return (['item','ground'].includes(kind)?b.itemPeriodicSimulationTick:['block','entity'].includes(kind)?b.objectPeriodicSimulationTick:b.periodicSimulationTick)===(b.timerElapsed??0);}
 
@@ -91,7 +91,7 @@ function periodicCombinationError(b){
     const periodic=(b?.nodes||[]).filter(n=>n.type==='trigger'&&Array.isArray(n.events)&&n.events.includes('tick')&&!(n.events.length===1&&functionOutletContext(b,n)?.source.ability==='tick'));if(!periodic.length)return null;
     if(b.form==='ground'&&periodic.some(n=>n.events.some(e=>!['tick','enter_range','leave_range','change'].includes(e))))return '地面流程只收集自身／世界的自动事件，不能借用手持动作或玩家';
     if(periodic.some(n=>!periodicCombinationContext(b,n)))return '周期组合需要直接的对象 / 检查 / 范围路径，或唯一玩家 / 世界根主卡；任一周期须选择范围玩家或不选择玩家，累计组合可选择其实际参与玩家。功能出口或不匹配的玩家归属未执行';
-    if(periodic.some(n=>periodicCombinationContext(b,n)==='item'&&n.events.some(e=>['day','join','leave_server','enter','leave','die'].includes(e))))return '手持物品周期组合仅收集本物品动作和本地周期；每天、上线 / 离线、维度进出及生物死亡仍使用各自对象流程';
+    if(periodic.some(n=>periodicCombinationContext(b,n)==='item'&&n.events.some(e=>['day','join','leave_server','enter','leave','die','death_intercepted'].includes(e))))return '手持物品周期组合仅收集本物品动作和本地周期；每天、上线 / 离线、维度进出及生物死亡仍使用各自对象流程';
     if(periodic.some(n=>periodicCombinationContext(b,n)==='item'&&!potionFlow(b,n)&&periodicUsesRoles(b,n,['target'])))return '手持物品周期组合没有固定的瞬时命中目标（target）；前后检查、效果及范围不能读取或修改目标，也不能以目标为球心。请改用当前持有人 / 本物品 / 世界，或保留独立动作流程；草稿未改动';
     for(const n of periodic){const kind=periodicCombinationContext(b,n);if(!['block','entity'].includes(kind))continue;
       if(n.events.some(e=>!(kind==='block'?['interact','break','tick','enter_range','leave_range','change']:['interact','hurt','die','attack','tick','enter_range','leave_range','change']).includes(e)))return '方块／生物的周期组合只能加入此对象的真实动作、范围跨越、数值变化与周期到点';
@@ -143,7 +143,7 @@ function stagedCombinationStep(n,c,event,now,token,previous,inputKey){
     return {fire:false,next:{signature:old.signature,mask:ordered?result.next.cursor:result.next.mask,cursor:gate,start:result.next.start,time:result.next.time,token:result.next.token}};
   }
 
-const combinationEvents=['key_press','key_release','jump','sneak_start','sneak_end','sprint_start','sprint_end','eat','attack','use','use_air','sneak_use','attack_air','sneak_attack_air','drop','pickup','hurt','equip','unequip','equipment_tick','block_hit','interact','place','break','day','join','leave_server','enter','leave','die','tick','enter_range','leave_range','potion_drink','potion_hit','potion_pulse','change','world_load','weather_change'];
+const combinationEvents=['key_press','key_release','jump','sneak_start','sneak_end','sprint_start','sprint_end','eat','attack','use','use_air','sneak_use','attack_air','sneak_attack_air','drop','pickup','hurt','equip','unequip','equipment_tick','block_hit','interact','place','break','day','join','leave_server','enter','leave','die','death_intercepted','tick','enter_range','leave_range','potion_drink','potion_hit','potion_pulse','change','world_load','weather_change'];
   return {validInputKey,inputKeyMatches,combinationConfig,globalCombination,directPeriodicContext,functionOutletContext,functionOutletError,functionEvent,potionFlow,periodicCombinationContext,combinationTickDue,combinationTickSampled,periodicUsesRoles,periodicCombinationError,combinationStep,normalizeStaged,sequenceInput,stagedCandidate,stagedCombinationStep,combinationEvents};
 };
 if(typeof module!=='undefined'&&module.exports)module.exports=RFGraphEvents;

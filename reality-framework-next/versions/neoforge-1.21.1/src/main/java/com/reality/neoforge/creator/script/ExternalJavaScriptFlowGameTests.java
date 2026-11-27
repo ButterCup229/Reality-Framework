@@ -62,6 +62,89 @@ public final class ExternalJavaScriptFlowGameTests {
         void done(String marker){RealityMod.LOGGER.info(marker);close();h.succeed();}
         public void close(){if(closed)return;closed=true;if(active==this)active=null;try{offline.run();}finally{try{a.discard();b.discard();}finally{CreatorWorkbenchService.start(h.getLevel().getServer(),original);}}}
     }
+    @AfterBatch(batch="js_flow_rotation")
+    public static void cleanupRotation(net.minecraft.server.level.ServerLevel level){if(active!=null)active.close();}
+
+    /** Run with -PcompatNoKubeJs in the same isolated rule fixture used by the script-enabled suite. */
+    @GameTestHolder("reality_js_optional_qa") @PrefixGameTestTemplate(false)
+    public static final class WithoutEngine {
+        @GameTest(template="empty",batch="js_optional",timeoutTicks=2000)
+        public static void ordinary_rule_survives_unavailable_script(GameTestHelper helper) throws Exception {
+            var mods = net.neoforged.fml.ModList.get();
+            check(!mods.isLoaded("kubejs") && !mods.isLoaded("rhino"), "test needs both optional mods absent");
+            var f = new Fixture(helper);
+            var scripted = document("actor.setRotation(180, 0);", false);
+            var ordinary = scripted.deepCopy();
+            node(ordinary, "trigger").remove("events");
+            board(ordinary).getAsJsonArray("nodes").asList().removeIf(n -> n.getAsJsonObject().get("id").getAsString().equals("code"));
+            board(ordinary).getAsJsonArray("edges").asList().removeIf(e -> e.getAsJsonObject().get("to").getAsString().equals("code"));
+            f.step(() -> f.await(f.publish(ordinary), () -> {
+                f.reset();
+                f.dispatch("use_air", f.a);
+                check(f.score(f.a) == 11, "ordinary trigger and numeric effect must execute without KubeJS");
+                var attempted = f.publish(scripted);
+                f.until(attempted::isDone, () -> {
+                    try {
+                        attempted.join();
+                        throw new GameTestAssertException("scripted replacement unexpectedly published");
+                    } catch (CompletionException expected) {
+                        var reason = expected.getCause().getMessage();
+                        check(reason.contains("KubeJS") && reason.contains("Rhino"), "missing optional mods must be named: " + reason);
+                    }
+                    f.dispatch("use_air", f.a);
+                    check(f.score(f.a) == 12 && f.pending() == 0, "previously published rule must remain active");
+                    check(!java.nio.file.Files.exists(f.data.resolve("javascript-runtime")), "absent mods must not install the helper");
+                    f.done("JS_OPTIONAL_ABSENT_PASS ordinary publication and effects, missing-script feedback, old rule retained, zero extraction");
+                });
+            }));
+        }
+    }
+
+    @GameTest(template="empty",batch="js_flow_rotation",timeoutTicks=200000)
+    public static void variable_change_rotates_each_actor_once(GameTestHelper h)throws Exception {
+        var f = new Fixture(h);
+        var d = document("actor.setRotation(180, 0);", false);
+        var trigger = node(d, "trigger");
+        trigger.remove("events");
+        trigger.addProperty("event", "change");
+        trigger.addProperty("watchMode", "selected");
+        trigger.add("watches", JsonParser.parseString("[{\"source\":\"actor\",\"ref\":\"jsflow:score\"}]"));
+        trigger.add("mounts", JsonParser.parseString("{\"once\":{\"enabled\":true,\"scope\":\"player\",\"minimum\":0,\"capacity\":1,\"initial\":1,\"reset\":\"keep\"}}"));
+        node(d,"code").remove("permissions");
+        var board = board(d);
+        board.getAsJsonArray("nodes").asList().removeIf(n -> Set.of("static","check").contains(n.getAsJsonObject().get("id").getAsString()));
+        board.add("edges",JsonParser.parseString("[{\"from\":\"root\",\"to\":\"trigger\",\"port\":\"next\"},{\"from\":\"trigger\",\"to\":\"code\",\"port\":\"next\"}]"));
+        f.step(()->f.await(f.publish(d),()->{
+            var packets = new int[2];
+            for (var player : List.of(f.a, f.b)) {
+                int slot = player == f.a ? 0 : 1;
+                player.connection = new net.minecraft.server.network.ServerGamePacketListenerImpl(player.getServer(),
+                        new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND), player,
+                        net.minecraft.server.network.CommonListenerCookie.createInitial(player.getGameProfile(), false)) {
+                    @Override public boolean hasChannel(net.minecraft.resources.ResourceLocation id) { return false; }
+                    @Override public void send(net.minecraft.network.protocol.Packet<?> packet) {
+                        if (packet instanceof net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket) packets[slot]++;
+                    }
+                };
+            }
+            f.a.setYRot(35); f.a.setXRot(25); f.b.setYRot(65);
+            var pos = f.a.position();
+            f.mod.getHolderBridge().ofPlayer(f.a).set(SCORE,11);
+            f.later(60,()->check(packets[0]>0,
+                    "first turn missing: "+ExternalJavaScriptRuntime.status(f.a.getServer())+", actual yaw "+f.a.getYRot()));
+            f.until(()->Math.abs(f.a.getYRot())==180 && f.pending()==0,()->{
+                check(f.a.getXRot()==0 && f.a.position().equals(pos) && f.b.getYRot()==65,"turn stays in place and only affects A");
+                f.a.setYRot(45);
+                f.mod.getHolderBridge().ofPlayer(f.a).set(SCORE,12);
+                f.mod.getHolderBridge().ofPlayer(f.b).set(SCORE,13);
+                f.until(()->Math.abs(f.b.getYRot())==180 && f.pending()==0,()->{
+                    check(packets[0]==1 && packets[1]==1 && f.a.getYRot()==45,"A's once quota remains spent while B has an independent turn");
+                    f.done("JS_ROTATION_PASS change -> per-player once -> actor.setRotation without access declaration");
+                });
+            });
+        }));
+    }
+
     @GameTest(template="empty",batch="js_flow_atomic",timeoutTicks=200000)
     public static void combinations_delays_failures_and_reload_share_one_transaction(GameTestHelper h)throws Exception{
         var f=new Fixture(h);String valid="actor.add('jsflow:score', 2); world.add('jsflow:world', 3);";

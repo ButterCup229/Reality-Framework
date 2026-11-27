@@ -1,0 +1,17 @@
+{
+  "format": "reality.audio-preset",
+  "version": 2,
+  "name": "大厅",
+  "effects": [
+    {
+      "type": "reverb",
+      "parameters": {
+        "dampingHz": 6000,
+        "decaySeconds": 2.8,
+        "mix": 0.3,
+        "preDelayMs": 25,
+        "roomSize": 0.85
+      }
+    }
+  ]
+}

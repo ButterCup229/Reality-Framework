@@ -1,11 +1,11 @@
 package com.reality.neoforge.place;
 
+import com.reality.neoforge.rule.NeoForgeRuleLifecycleManager;
 import com.reality.common.place.PlaceSettlementService;
 import com.reality.core.action.settlement.PlaceSettlementResult;
 import com.reality.core.rule.context.ConditionEvaluationContext;
 import com.reality.core.rule.model.RuleDefinition;
 import com.reality.core.rule.model.TargetDescriptor;
-import com.reality.neoforge.RealityMod;
 import com.reality.neoforge.context.EvaluationContextHelper;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -16,9 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
-
 import java.util.Collection;
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -54,7 +52,7 @@ public class NeoForgePlaceHandler {
         // 2. Resolve target and active rules
         ResourceLocation placedBlockId = BuiltInRegistries.BLOCK.getKey(event.getPlacedBlock().getBlock());
         TargetDescriptor target = new com.reality.neoforge.target.NeoForgeTargetAdapter().fromBlock(player.serverLevel(),event.getPos(),event.getPlacedBlock());
-        Collection<RuleDefinition> rules = getActiveRules();
+        Collection<RuleDefinition> rules = NeoForgeRuleLifecycleManager.activeRules();
 
         // 3. Settle place
         PlaceSettlementResult result = placeSettlementService.settlePlace(
@@ -80,13 +78,4 @@ public class NeoForgePlaceHandler {
         }
     }
 
-    private Collection<RuleDefinition> getActiveRules() {
-        if (RealityMod.getInstance() != null && RealityMod.getInstance().getRuleLifecycleManager() != null) {
-            var publishServiceOpt = RealityMod.getInstance().getRuleLifecycleManager().getPublishService();
-            if (publishServiceOpt.isPresent() && publishServiceOpt.get().getPublishedRuleSet() != null) {
-                return publishServiceOpt.get().getPublishedRuleSet().rules();
-            }
-        }
-        return List.of();
-    }
 }

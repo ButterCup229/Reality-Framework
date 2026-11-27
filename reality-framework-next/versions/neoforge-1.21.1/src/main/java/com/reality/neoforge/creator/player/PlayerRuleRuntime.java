@@ -19,6 +19,8 @@ public final class PlayerRuleRuntime {
         PlayerBehaviorTimedEvents.start(server, data);
     }
 
+    // 服务端规则协调器从这里统一结束显示、行为和媒体生命周期，防止规则停用后残留玩家覆盖。
+    // 跨功能调用应经过此入口，不直接调用内部事件类拼出另一套清理顺序。
     public static void stop() {
         PlayerDisplayEvents.stop();
         PlayerMediaEvents.stop();
@@ -32,6 +34,13 @@ public final class PlayerRuleRuntime {
         PlayerDisplayEvents.refresh(rules);
         PlayerMediaEvents.refresh(rules);
         PlayerBehaviorTimedEvents.refresh(rules);
+    }
+    /** Recheck content generations on the server thread after apply/stop/withdraw.
+     * Inventory changes still go through the existing safe menu/consumption boundary. */
+    public static void refreshContentEffects(MinecraftServer server) {
+        PlayerBehaviorTimedEvents.refreshSources();
+        PlayerDisplayEvents.refreshSources();
+        for(var player:server.getPlayerList().getPlayers())PlayerInventoryRules.update(player);
     }
     public static void refreshObjects(List<ExternalRule> rules) { PlayerObjectRuntime.refresh(rules); }
     public static void refreshBehaviors(List<CanvasPlayerBehavior> behaviors) { PlayerBehaviorEvents.refresh(behaviors); }

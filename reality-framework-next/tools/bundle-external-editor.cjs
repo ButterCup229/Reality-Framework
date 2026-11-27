@@ -37,15 +37,29 @@ html=html.slice(0,start)+`  const token=location.hash.slice(1)||sessionStorage.g
   window.realityObjectPreviewGateway=async(body,signal)=>{const response=await fetch('/api/render-preview',{method:'PUT',signal,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});if(!response.ok)throw Error(await response.text());return response.json();};
   window.realityYsmCatalogGateway=async()=>{const response=await fetch('/api/ysm-models',{headers:{Authorization:'Bearer '+token}});if(!response.ok)throw Error(await response.text());return response.json();};
   let databaseRulesBusy=false;
+  let contextRead=null;
+  window.addEventListener('message',async event=>{
+    const data=event.data;
+    if(event.source!==frame.contentWindow||data?.type!=='reality-current-context'||typeof data.id!=='string')return;
+    const respond=(ok,context,message)=>frame.contentWindow.postMessage({type:'reality-current-context-result',id:data.id,ok,context,message},'*');
+    try{
+      if(!contextRead)contextRead=(async()=>{
+        const response=await fetch('/api/context',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000)});
+        if(!response.ok)throw Error(await response.text());
+        return response.json();
+      })().finally(()=>{contextRead=null;});
+      respond(true,await contextRead,'已读取当前维度');
+    }catch(error){respond(false,null,'无法读取当前维度，请手动填写。'+error.message);}
+  });
   window.addEventListener('message',async event=>{
     const data=event.data;if(event.source!==frame.contentWindow||data?.type!=='reality-database-rules'||typeof data.id!=='string')return;
     const respond=(ok,message,catalog)=>frame.contentWindow.postMessage({type:'reality-database-rules-result',id:data.id,ok,message,catalog},'*');
     if(databaseRulesBusy){respond(false,'正在处理规则开关，请刷新确认。');return;}
     const change=data.change;
-    if(change!=null&&(typeof change.id!=='string'||typeof change.enabled!=='boolean'||!Number.isSafeInteger(change.revision))){respond(false,'规则开关请求无效。');return;}
+    if(change!=null&&((typeof change.id==='string')===(typeof change.boardId==='string')||typeof change.enabled!=='boolean'||!Number.isSafeInteger(change.revision))){respond(false,'规则开关请求无效。');return;}
     databaseRulesBusy=true;const controller=new AbortController();const deadline=setTimeout(()=>controller.abort(),28000);
     try{
-      const response=await fetch('/api/rules',{method:change?'PUT':'GET',signal:controller.signal,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:change?JSON.stringify({id:change.id,enabled:change.enabled,revision:change.revision}):undefined});
+      const response=await fetch('/api/rules',{method:change?'PUT':'GET',signal:controller.signal,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:change?JSON.stringify({...(change.boardId!=null?{boardId:change.boardId}:{id:change.id}),enabled:change.enabled,revision:change.revision}):undefined});
       if(!response.ok)throw Error(await response.text());
       const catalog=await response.json();respond(true,change?'游戏运行状态已更新。':'已读取当前世界的实际规则状态。',catalog);
     }catch(error){respond(false,'未确认：'+error.message+'。请刷新确认实际状态，未自动重复提交。');}
@@ -120,14 +134,14 @@ html=html.slice(0,deliveryStart)+`  let giving=false,buildingBusy=false;
     const data=event.data;if(event.source!==frame.contentWindow||data?.type!=='reality-building-request'||typeof data.id!=='string')return;
     const body=data.body;
     const respond=(ok,message,receipt)=>frame.contentWindow.postMessage({type:'reality-building-result',id:data.id,ok,message,receipt,sceneId:body?.sceneId,cardId:body?.cardId,locateSide:body?.locateSide},'*');
-    if(!body||!['read','locate','record','stop','capture','publish','withdraw','enable','original','resume','clone','preview','preview_stop','delete'].includes(body.operation)){respond(false,'未知建筑操作');return;}
+    if(!body||!['read','locate','record','stop','capture','publish','reload','withdraw','enable','original','resume','clone','preview','preview_stop','delete','restore'].includes(body.operation)){respond(false,'未知建筑操作');return;}
     if(instanceActive||buildingBusy||instanceBusy||giving){respond(false,'请先结束实例编辑或等待上一项操作完成');return;}
     buildingBusy=true;const controller=new AbortController(),deadline=setTimeout(()=>controller.abort(),28000);
     try{
       // Reserve the same queue as autosave: a later layout save must not overtake
       // this request and invalidate its editor revision while it is in flight.
       const operation=saveTail.then(async()=>{
-        if(saveError&&!['read','withdraw','enable','original','resume','stop','preview_stop'].includes(body.operation))throw saveError;if(controller.signal.aborted)throw Error('建筑连接超时');
+        if(saveError&&!['read','withdraw','enable','original','resume','stop','preview_stop','restore'].includes(body.operation))throw saveError;if(controller.signal.aborted)throw Error('建筑连接超时');
         const response=await fetch('/api/instance',{method:'PUT',signal:controller.signal,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({...body,kind:'building',revision})});
         if(!response.ok)throw Error(await response.text());return response.json();
       });
@@ -141,7 +155,7 @@ html=html.slice(0,deliveryStart)+`  let giving=false,buildingBusy=false;
     if(data?.type==='reality-instance-dirty'){instanceDirty=data.dirty===true;if(typeof data.active==='boolean')instanceActive=data.active;return;}
     if(data?.type!=='reality-instance-request'||typeof data.id!=='string'||!data.body||!['read','apply','restore'].includes(data.body.operation))return;
     const respond=(ok,message,receipt,uncertain=false)=>frame.contentWindow.postMessage({type:'reality-instance-result',id:data.id,ok,message,receipt,uncertain},'*');
-    const kind=data.body.kind??'block';if(!['block','entity','item'].includes(kind)){respond(false,'不支持此类实例编辑；请选择主手物品、方块或生物');return;}
+    const kind=data.body.kind??'block';if(!['block','entity','item','native'].includes(kind)){respond(false,'不支持此类实例编辑；请选择主手物品、方块或生物');return;}
     if(instanceBusy||giving||buildingBusy){respond(false,'正在处理另一项请求，请等待回执');return;}
     instanceBusy=true;const controller=new AbortController();const deadline=setTimeout(()=>controller.abort(),28000);
     try{

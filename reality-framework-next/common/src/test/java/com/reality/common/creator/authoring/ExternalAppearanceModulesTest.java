@@ -12,6 +12,15 @@ import static com.reality.common.creator.authoring.ExternalAssetCompilerTest.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ExternalAppearanceModulesTest {
+    @Test void unifiedCardMatchesLegacyPairWithoutChangingTheDocument()throws Exception{
+        var legacy=GltfModelCompilerTest.document();
+        mount(legacy,"model","{\"inventory\":\"mesh\",\"held\":\"\"}");
+        mount(legacy,"texture","{\"inventory\":\"image\",\"ground\":\"\"}");
+        var unified=GltfModelCompilerTest.document();
+        mount(unified,"appearance","{\"modelInventory\":\"mesh\",\"modelHeld\":\"\",\"textureInventory\":\"image\",\"textureGround\":\"\"}");
+        String before=unified.toString();
+        assertEquals(compile(legacy),compile(unified));assertEquals(before,unified.toString());
+    }
     @Test void modelAndTextureComposeWithoutAnAdditionalActivationSwitch()throws Exception{
         var d=GltfModelCompilerTest.document();root(d).getAsJsonObject("props").remove("modelAsset");
         mount(d,"model","{\"inventory\":\"mesh\",\"rotationY\":30}");mount(d,"texture","{\"inventory\":\"image\"}");

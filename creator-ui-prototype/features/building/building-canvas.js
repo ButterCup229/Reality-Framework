@@ -19,15 +19,15 @@ function bRefreshSelection(){
  for(const el of root.querySelectorAll('[data-b-node]'))el.classList.toggle('selected',bUI.selected.has(el.dataset.bNode));
  for(const el of root.querySelectorAll('[data-b-child]'))el.classList.toggle('selected',bUI.selected.has(el.dataset.bSelect)&&bUI.child===el.dataset.bChild);
 }
-function bCard(id,title,subtitle,body,children=''){
- const s=bScene(),position=RFBuildingModel.card(s,id),selected=bUI.selected.has(id),folded=position.collapsed,check=s.flow.checks.some(c=>c.id===id);
- return '<article class="rf-c-node rf-c-child-group rf-b-card '+(check?'rf-b-check ':'')+(selected?'selected':'')+'" data-b-node="'+id+'" style="left:'+position.x+'px;top:'+position.y+'px"><button type="button" class="rf-c-node-head" data-b-select="'+id+'"><small>'+esc(subtitle)+'</small><strong>'+esc(title)+'</strong></button><button type="button" class="rf-c-child-fold" data-b-fold="'+id+'" aria-label="'+(folded?'展开':'折叠')+esc(title)+'" aria-expanded="'+!folded+'">'+(folded?'▸':'▾')+'</button>'+(folded?'':'<div class="rf-c-node-body">'+body+'</div>'+(children?'<section class="rf-c-mount-slot">'+children+'</section>':''))+'<div class="rf-b-card-foot">'+(check?'检查当前数值':id===RFBuildingModel.entry(s)?'起始建筑 · 未命中条件时使用':'连接检查卡后按条件显示')+'</div>'+('<button class="rf-b-port rf-b-in" data-b-port="in" data-b-owner="'+id+'" aria-label="连接输入"></button>')+('<button class="rf-b-port rf-b-out" data-b-port="out" data-b-owner="'+id+'" aria-label="连接输出"></button>')+'</article>';
+function bCard(id,title,subtitle,body,children,check,entry){
+ const s=bScene(),position=RFBuildingModel.card(s,id),selected=bUI.selected.has(id),folded=position.collapsed;
+ return '<article class="rf-c-node rf-c-child-group rf-b-card '+(check?'rf-b-check ':'')+(selected?'selected':'')+'" data-b-node="'+id+'" style="left:'+position.x+'px;top:'+position.y+'px"><button type="button" class="rf-c-node-head" data-b-select="'+id+'"><small>'+esc(subtitle)+'</small><strong>'+esc(title)+'</strong></button><button type="button" class="rf-c-child-fold" data-b-fold="'+id+'" aria-label="'+(folded?'展开':'折叠')+esc(title)+'" aria-expanded="'+!folded+'">'+(folded?'▸':'▾')+'</button>'+(folded?'':'<div class="rf-c-node-body">'+body+'</div>'+(children?'<section class="rf-c-mount-slot">'+children+'</section>':''))+'<div class="rf-b-card-foot">'+(check?'检查当前数值':id===entry?'起始建筑 · 未命中条件时使用':'连接检查卡后按条件显示')+'</div>'+('<button class="rf-b-port rf-b-in" data-b-port="in" data-b-owner="'+id+'" aria-label="连接输入"></button>')+('<button class="rf-b-port rf-b-out" data-b-port="out" data-b-owner="'+id+'" aria-label="连接输出"></button>')+'</article>';
 }
 function bChildCard(owner,key,title,value,index=0){return '<button type="button" class="rf-c-effect-summary rf-c-subcard-summary" style="'+cSubcardStyle(index)+'" data-b-select="'+owner+'" data-b-child="'+key+'"><span>'+esc(title)+'</span><small>'+esc(value)+'</small></button>';}
 function bDraw(){
- const s=bScene();if(!s||!$('b-nodes'))return;const row=bRow(s.id);
- const building=(id,title)=>{const box=RFBuildingModel.box(s,id),coords=side=>['x','y','z'].map(a=>box[side][a]).join(', ');return bCard(id,title,'建筑卡','<span>'+esc(s.dimension)+'</span><small>'+'自动保存草稿'+(s.pendingCopy?' · 内容待复制':'')+'</small>',bChildCard(id,'range','范围子卡','A '+coords('min')+' · B '+coords('max')));};
- $('b-nodes').innerHTML=(s.rootRemoved?'':building('root',s.name))+s.flow.checks.map(c=>bCard(c.id,c.name,'检查卡','优先级 '+c.priority+' · '+(c.mode==='all'?'全部满足':'任一满足')+(c.playerId?'<small>玩家：'+esc(c.playerId)+'</small>':!c.conditions.length?'<small>空检查卡 · 不生效</small>':''),c.conditions.map((v,i)=>bChildCard(c.id,String(i),'检查子卡 '+(i+1),bConditionText(v),i+1)).join(''))).join('')+s.phases.map(p=>building(p.id,p.name)).join('');
+ const s=bScene();if(!s||!$('b-nodes'))return;const entry=RFBuildingModel.entry(s);
+ const building=(id,card)=>{const box=card.box||s.box,coords=side=>['x','y','z'].map(a=>box[side][a]).join(', ');return bCard(id,card.name,'建筑卡','<span>'+esc(s.dimension)+'</span><small>游玩进入：'+(RFBuildingModel.interactionMode(card)==='edit'?'编辑':'查看')+'</small><small>'+'自动保存草稿'+(s.pendingCopy?' · 内容待复制':'')+'</small>',bChildCard(id,'range','范围子卡','A '+coords('min')+' · B '+coords('max')),false,entry);};
+ $('b-nodes').innerHTML=(s.rootRemoved?'':building('root',s))+s.flow.checks.map(c=>bCard(c.id,c.name,'检查卡','优先级 '+c.priority+' · '+(c.mode==='all'?'全部满足':'任一满足')+(c.playerId?'<small>玩家：'+esc(c.playerId)+'</small>':!c.conditions.length?'<small>空检查卡 · 不生效</small>':''),c.conditions.map((v,i)=>bChildCard(c.id,String(i),'检查子卡 '+(i+1),bConditionText(v),i+1)).join(''),true,entry)).join('')+s.phases.map(p=>building(p.id,p)).join('');
  bCamera();bRefreshSelection();requestAnimationFrame(bWires);
 }
 function bCamera(){
@@ -35,12 +35,26 @@ function bCamera(){
  el.style.transform='translate('+c.x+'px,'+c.y+'px) scale('+c.zoom+')';
  if($('b-zoom'))$('b-zoom').textContent=Math.round(c.zoom*100)+'%';
 }
-function bAnchor(id,port){const p=RFBuildingModel.card(bScene(),id),el=root.querySelector('[data-b-node="'+id+'"]');return {x:p.x+(port==='out'?(el?.offsetWidth||224):0),y:p.y+36};}
 function bCurve(a,b){const bend=Math.max(40,Math.abs(b.x-a.x)*.45);return 'M '+a.x+' '+a.y+' C '+(a.x+bend)+' '+a.y+','+(b.x-bend)+' '+b.y+','+b.x+' '+b.y;}
 function bWires(){
  const canvas=$('b-wires'),s=bScene();if(!canvas||!s)return;
- canvas.innerHTML=s.flow.links.map(e=>{const a=bAnchor(e.from,'out'),b=bAnchor(e.to,'in'),path=bCurve(a,b),selected=e.id===bUI.edge;return '<path class="'+(selected?'selected':'')+'" d="'+path+'"/><path class="rf-b-wire-hit" data-b-edge="'+e.id+'" d="'+path+'"/>'+(selected?'<circle class="rf-b-wire-end" data-b-edge-end="'+e.id+'" data-b-end="from" cx="'+a.x+'" cy="'+a.y+'" r="6"/><circle class="rf-b-wire-end" data-b-edge-end="'+e.id+'" data-b-end="to" cx="'+b.x+'" cy="'+b.y+'" r="6"/>':'');}).join('');
- const d=bUI.drag;if(d?.type==='wire'&&d.point){const a=d.fixedPort==='out'?bAnchor(d.fixed,'out'):d.point,b=d.fixedPort==='out'?d.point:bAnchor(d.fixed,'in');canvas.innerHTML+='<path class="rf-b-wire-preview" d="'+bCurve(a,b)+'"/>';}
+ const d=bUI.drag,preview=d?.type==='wire'&&d.point;
+ if(!s.flow.links.length&&!preview){canvas.innerHTML='';return;}
+ // The DOM and camera can change between draws; measure each linked card once in this draw.
+ const elements=new Map([...root.querySelectorAll('[data-b-node]')].map(el=>[el.dataset.bNode,el]));
+ const anchors=new Map();
+ function anchor(id,port){
+  let ends=anchors.get(id);
+  if(!ends){
+   const pos=RFBuildingModel.card(s,id),y=pos.y+36;
+   ends={in:{x:pos.x,y},out:{x:pos.x+(elements.get(id)?.offsetWidth||224),y}};
+   anchors.set(id,ends);
+  }
+  return ends[port];
+ }
+ let markup=s.flow.links.map(e=>{const a=anchor(e.from,'out'),b=anchor(e.to,'in'),path=bCurve(a,b),selected=e.id===bUI.edge;return '<path class="'+(selected?'selected':'')+'" d="'+path+'"/><path class="rf-b-wire-hit" data-b-edge="'+e.id+'" d="'+path+'"/>'+(selected?'<circle class="rf-b-wire-end" data-b-edge-end="'+e.id+'" data-b-end="from" cx="'+a.x+'" cy="'+a.y+'" r="6"/><circle class="rf-b-wire-end" data-b-edge-end="'+e.id+'" data-b-end="to" cx="'+b.x+'" cy="'+b.y+'" r="6"/>':'');}).join('');
+ if(preview){const a=d.fixedPort==='out'?anchor(d.fixed,'out'):d.point,b=d.fixedPort==='out'?d.point:anchor(d.fixed,'in');markup+='<path class="rf-b-wire-preview" d="'+bCurve(a,b)+'"/>';}
+ canvas.innerHTML=markup;
 }
 function bConnect(from,to,replaceId=null){
  const s=bScene();if(!s)return;
@@ -97,7 +111,7 @@ function bCopy(){
  else if(check&&bUI.child!==null&&check.conditions[Number(bUI.child)])data={kind:'conditions',conditions:[clone(check.conditions[Number(bUI.child)])]};
  else{
   if(bLive.catalog===null&&!bLive.standalone){announce('请先读取游戏记录，再复制建筑内容');return null;}
-  data={kind:'nodes',scene:clone(s),nodes:[...bUI.selected],source:{sceneId:s.id,revision:bRow(s.id)?.revision||0}};
+  data={kind:'nodes',scene:clone(RFBuildingModel.clipboardScene(s,bUI.selected)),nodes:[...bUI.selected],source:{sceneId:s.id,revision:bRow(s.id)?.revision||0}};
  }
  bUI.clip={format:'reality-building-cards',version:2,...data};announce('已复制；粘贴时同时复制已保存建筑内容');return bUI.clip;
 }
@@ -105,19 +119,23 @@ function bPaste(data=bUI.clip,point=null){
  if(!data||data.format!=='reality-building-cards'||data.version!==2)return;
  try{
   if(JSON.stringify(data).length>250000)throw Error('复制内容过大');
-  const next=clone(model),current=bScene();let target=next.buildingScenes?.find(s=>s.id===current?.id),selected=[],child=null;
+  const next={...model,buildingScenes:[...(model.buildingScenes||[])]},current=bScene();
+  let target=current,selected=[],child=null;
   if(target?.pendingCopy)throw Error('请先完成当前内容复制');
+  if(target && data.kind!=='building'){
+   target=clone(current);next.buildingScenes[next.buildingScenes.indexOf(current)]=target;
+  }
   const cleanCondition=c=>({source:c.source,variable:c.variable,op:c.op,value:c.value});
   let copies=[];
   if(['building','nodes'].includes(data.kind)){
    const source=data.scene;RFBuildingModel.validate({...model,buildingScenes:[source]});const ids=new Set(data.nodes),map=new Map();
    if(data.kind==='building'){
-    target={id:uid(),name:(source.name+' 副本').slice(0,100),dimension:source.dimension,box:clone(source.box),priority:source.priority,empty:source.empty===true,rootRemoved:source.rootRemoved===true,phases:[],flow:{checks:[],links:[]}};
-    (next.buildingScenes??=[]).push(target);next.buildingSceneId=target.id;next.view='buildings';next.canvas.folderAssignments['building:'+target.id]=next.canvas.folderAssignments['building:'+source.id]||'';if(!source.rootRemoved){map.set('root','root');selected=['root'];}
+    target={id:uid(),name:(source.name+' 副本').slice(0,100),dimension:source.dimension,box:clone(source.box),priority:source.priority,empty:source.empty===true,interactionMode:RFBuildingModel.interactionMode(source),inventoryMode:RFBuildingModel.inventoryMode(source),rootRemoved:source.rootRemoved===true,phases:[],flow:{checks:[],links:[]}};
+    (next.buildingScenes??=[]).push(target);next.buildingSceneId=target.id;next.view='buildings';next.canvas={...model.canvas,folderAssignments:{...model.canvas.folderAssignments,['building:'+target.id]:model.canvas.folderAssignments['building:'+source.id]||''}};if(!source.rootRemoved){map.set('root','root');selected=['root'];}
     if(data.source.revision&&!source.rootRemoved)copies.push({...data.source,from:'base',to:'base'});
    }else if(!target)throw Error('请先选择一个建筑画板');
    if(source.dimension!==target.dimension)throw Error('建筑内容复制需在同一维度绑定原坐标');
-   if(data.kind==='nodes'&&ids.has('root')&&!source.rootRemoved){const id=uid();map.set('root',id);target.phases.push({id,name:source.name,priority:10,mode:'all',conditions:[],box:clone(source.box),empty:source.empty===true});if(data.source.revision)copies.push({...data.source,from:'base',to:id});}
+   if(data.kind==='nodes'&&ids.has('root')&&!source.rootRemoved){const id=uid();map.set('root',id);target.phases.push({id,name:source.name,priority:source.priority,mode:'all',conditions:[],box:clone(source.box),empty:source.empty===true,interactionMode:RFBuildingModel.interactionMode(source),inventoryMode:RFBuildingModel.inventoryMode(source)});if(data.source.revision)copies.push({...data.source,from:'base',to:id});}
    for(const c of source.flow.checks)if(ids.has(c.id)){const id=uid();map.set(c.id,id);target.flow.checks.push({...clone(c),id,conditions:c.conditions.map(cleanCondition)});}
    for(const p of source.phases)if(ids.has(p.id)){const id=uid();map.set(p.id,id);target.phases.push({...clone(p),id,box:clone(p.box||source.box)});if(data.source.revision)copies.push({...data.source,from:p.id,to:id});}
    for(const e of source.flow.links)if(map.has(e.from)&&map.has(e.to))target.flow.links.push({id:uid(),from:map.get(e.from),to:map.get(e.to)});
@@ -150,7 +168,7 @@ function bCanvasMenu(target,x,y){
 }
 
 function bCommitFocus(){
-  const el=document.activeElement;if(!el?.matches('input,textarea')||!el.closest('#rf-inspector-content'))return true;
+  const el=document.activeElement;if(!el?.matches('input,textarea')||!el.closest('#rf-b-inspector,#rf-b-toolbar'))return true;
   el.blur();if(!el.validity.valid){el.focus();return false;}return true;
 }
 root.addEventListener('pointerdown',event=>{

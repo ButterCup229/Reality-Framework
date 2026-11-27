@@ -20,10 +20,15 @@ import java.util.*;
 /** Immutable, world-only copy-on-write definitions. A hash is never a mutable holder slot.
  * No pruning is safe here: unloaded inventories and containers may still reference any snapshot. */
 public final class ItemDefinitionSnapshotStore {
-    public static final int FORMAT=22, MAX_ENTRIES = 512, MAX_RECORDS = MAX_ENTRIES,
+    public static final int FORMAT=26, MAX_ENTRIES = 512, MAX_RECORDS = MAX_ENTRIES,
             MAX_RECORD_BYTES = 192_000, MAX_TOTAL_BYTES = 4 * 1024 * 1024;
     public record Entry(int format, String hash, UUID template, ItemBlueprint definition) {
         public Entry {
+            if(format<26&&!definition.areas().isEmpty())throw new IllegalArgumentException("物品影响范围需要快照版本 26");
+            if(format<24&&com.reality.common.creator.schema.ItemPlayerEffectsSchema.item(definition))throw new IllegalArgumentException("物品玩家效果需要快照版本 24");
+            if(format<26&&(com.reality.common.creator.schema.AnimationLayoutSchema.item(definition)))throw new IllegalArgumentException("动画或物品影响范围需要新版存储格式");
+            if(format<25&&com.reality.common.creator.schema.AudioEffectsSchema.item(definition))throw new IllegalArgumentException("语音音效需要版本 25");
+            if(format<23&&com.reality.common.creator.schema.TimedAttributeSchema.item(definition))throw new IllegalArgumentException("限时属性需要版本 23");
             if(format<22&&PlayerRecipientsSchema.item(definition))throw new IllegalArgumentException("效果玩家名单需要快照版本 22");
             if(format<21&&GameplayPresentationSchema.has(definition))throw new IllegalArgumentException("游戏视听与状态展示需要快照版本 21");
             if(format<20&&(ModelAssetSchema.has(definition)||PeekProfileSchema.has(definition)))throw new IllegalArgumentException("模型／窥视覆盖快照需要版本 20");

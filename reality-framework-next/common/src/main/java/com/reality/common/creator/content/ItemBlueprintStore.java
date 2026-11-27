@@ -20,12 +20,18 @@ import java.util.function.Consumer;
 
 /** New typed ITEM definitions; legacy item JSON is neither rewritten nor guessed into this schema. */
 public final class ItemBlueprintStore {
-    public static final int FORMAT=49;
+    public static final int FORMAT=54;
 
     public record Catalog(int format, List<ItemBlueprint> items) {
         public Catalog {
+            if(format<52&&items.stream().anyMatch(com.reality.common.creator.schema.ItemPlayerEffectsSchema::item))throw new IllegalArgumentException("物品玩家行为需要物品库版本 52");
+            if(format<54&&(items.stream().anyMatch(com.reality.common.creator.schema.AnimationLayoutSchema::item)))throw new IllegalArgumentException("动画或物品影响范围需要新版存储格式");
+            if(format<53&&items.stream().anyMatch(com.reality.common.creator.schema.AudioEffectsSchema::item))throw new IllegalArgumentException("语音音效需要版本 53");
+            if(format<51&&items.stream().anyMatch(com.reality.common.creator.schema.TimedAttributeSchema::item))throw new IllegalArgumentException("限时属性需要新版目录格式");
             if (format < 1 || format > FORMAT) throw new IllegalArgumentException("物品库版本不支持，保留原文件");
             items = List.copyOf(items);
+            if(format<54&&items.stream().anyMatch(i->!i.areas().isEmpty()))throw new IllegalArgumentException("物品影响范围需要物品库版本 54");
+            if(format<50&&items.stream().anyMatch(i->i.capabilities().maxStackSize()!=null || visualFlows(i).stream().flatMap(c->c.nodes().stream()).anyMatch(n->n.capabilities().maxStackSize()!=null)))throw new IllegalArgumentException("自定义堆叠数量需要物品库版本 50");
             if(format<49&&items.stream().anyMatch(PlayerRecipientsSchema::item))throw new IllegalArgumentException("效果玩家名单需要物品库版本 49");
             if(format<48&&items.stream().flatMap(i->i.events().stream()).anyMatch(com.reality.core.creator.trigger.CanvasInputKeys::usesPlayerInput))throw new IllegalArgumentException("玩家按键与动作触发需要物品库版本 48");
             if(format<47&&items.stream().anyMatch(GameplayPresentationSchema::has))throw new IllegalArgumentException("游戏视听与状态展示需要物品库版本 47");
@@ -82,8 +88,7 @@ public final class ItemBlueprintStore {
     }
     /** Content budget by hash; atlas sprites and standalone entity textures may have separate GPU representations. */
     private static void validateVisualAssetBudget(List<ItemBlueprint> items) {
-        com.reality.common.creator.assets.VisualAssetBudget.validateVisualAssetReferences(items.stream().flatMap(i->visualFlows(i).stream()).flatMap(c->c.nodes().stream())
-                .flatMap(n->n.assets().stream()).toList());
+        com.reality.common.creator.assets.VisualAssetBudget.validateVisualAssetReferences(items.stream().flatMap(i->java.util.stream.Stream.concat(i.eventVisualAssets().stream(),visualFlows(i).stream().flatMap(c->c.nodes().stream()).flatMap(n->n.assets().stream()))).toList());
     }
     private final Path root, file;
     private Map<UUID,ItemBlueprint> index=Map.of();

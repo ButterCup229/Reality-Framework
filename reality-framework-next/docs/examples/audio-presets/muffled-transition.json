@@ -1,0 +1,7 @@
+{
+  "format": "reality.audio-preset", "version": 3, "name": "三秒逐渐变闷",
+  "effects": [
+    {"type": "lowpass2", "parameters": {"frequencyHz": 10000},
+      "automation": {"frequencyHz": [{"seconds": 0, "value": 10000}, {"seconds": 3, "value": 700}]}}
+  ]
+}

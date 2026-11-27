@@ -1,0 +1,233 @@
+{
+  "id": "6fe58b05-e42c-4e6e-8a82-5a847ed6f3dd",
+  "name": "飞船",
+  "dimension": "ad_astra:earth_orbit",
+  "box": {
+    "min": {
+      "x": 147,
+      "y": 135,
+      "z": 68
+    },
+    "max": {
+      "x": 147,
+      "y": 135,
+      "z": 68
+    }
+  },
+  "priority": -2000,
+  "phases": [
+    {
+      "id": "52af6bc5-aa50-4555-bbe6-ef2f5c73c9df",
+      "name": "重生1",
+      "priority": 10,
+      "mode": "all",
+      "conditions": [],
+      "box": {
+        "min": {
+          "x": -31,
+          "y": 80,
+          "z": -8
+        },
+        "max": {
+          "x": 147,
+          "y": 135,
+          "z": 68
+        }
+      },
+      "empty": true
+    },
+    {
+      "id": "92585f46-29b4-4392-b287-64eb2ce28f8d",
+      "name": "重生2",
+      "priority": 10,
+      "mode": "all",
+      "conditions": [],
+      "box": {
+        "min": {
+          "x": -31,
+          "y": 80,
+          "z": -8
+        },
+        "max": {
+          "x": 147,
+          "y": 135,
+          "z": 68
+        }
+      },
+      "empty": true
+    },
+    {
+      "id": "498dfd7f-df3e-4581-bf31-3d8054c14871",
+      "name": "重生3",
+      "priority": 10,
+      "mode": "all",
+      "conditions": [],
+      "box": {
+        "min": {
+          "x": -31,
+          "y": 80,
+          "z": -8
+        },
+        "max": {
+          "x": 147,
+          "y": 135,
+          "z": 68
+        }
+      },
+      "empty": true
+    },
+    {
+      "id": "13b3b4e6-eab9-482e-9d45-256151f83ace",
+      "name": "亚空间",
+      "priority": 10,
+      "mode": "all",
+      "conditions": [],
+      "box": {
+        "min": {
+          "x": -282,
+          "y": 4,
+          "z": -267
+        },
+        "max": {
+          "x": 375,
+          "y": 246,
+          "z": 319
+        }
+      },
+      "empty": true
+    },
+    {
+      "id": "a8efc4ce-5fa8-460b-b6bd-93defb4d6359",
+      "name": "亚空间",
+      "priority": 10,
+      "mode": "all",
+      "conditions": [],
+      "box": {
+        "min": {
+          "x": -31,
+          "y": 80,
+          "z": -8
+        },
+        "max": {
+          "x": 147,
+          "y": 135,
+          "z": 68
+        }
+      },
+      "empty": true
+    }
+  ],
+  "flow": {
+    "checks": [
+      {
+        "id": "733baba1-f2eb-4d4e-a376-1a2a5298a925",
+        "name": "检查 1",
+        "priority": 10,
+        "mode": "all",
+        "conditions": [
+          {
+            "source": "world",
+            "variable": "world.5446ed94-b7a0-4ce0-8bc6-83a54e2de4b4",
+            "op": ">=",
+            "value": 1.0
+          }
+        ],
+        "playerId": ""
+      },
+      {
+        "id": "5e2178ac-6eb4-4b22-b4e2-ede9817f4141",
+        "name": "检查 2",
+        "priority": 10,
+        "mode": "all",
+        "conditions": [
+          {
+            "source": "world",
+            "variable": "world.5446ed94-b7a0-4ce0-8bc6-83a54e2de4b4",
+            "op": ">=",
+            "value": 2.0
+          }
+        ],
+        "playerId": ""
+      },
+      {
+        "id": "ba35a6f9-0003-4438-9d6c-7854e93d276a",
+        "name": "检查 3",
+        "priority": 10,
+        "mode": "all",
+        "conditions": [
+          {
+            "source": "player",
+            "variable": "player.7458b76a-366a-4020-9f26-8029e11a25c3",
+            "op": ">=",
+            "value": 1.0
+          }
+        ],
+        "playerId": ""
+      },
+      {
+        "id": "c534520d-9295-4252-b35d-4656d70c07e9",
+        "name": "检查 4",
+        "priority": 10,
+        "mode": "all",
+        "conditions": [
+          {
+            "source": "world",
+            "variable": "world.5446ed94-b7a0-4ce0-8bc6-83a54e2de4b4",
+            "op": ">=",
+            "value": 3.0
+          }
+        ],
+        "playerId": ""
+      }
+    ],
+    "links": [
+      {
+        "id": "64068d3a-e016-431d-bb83-0ef7e3d2b158",
+        "from": "root",
+        "to": "733baba1-f2eb-4d4e-a376-1a2a5298a925"
+      },
+      {
+        "id": "1e0077bb-5e90-43e9-8dea-f33cf5f89179",
+        "from": "733baba1-f2eb-4d4e-a376-1a2a5298a925",
+        "to": "52af6bc5-aa50-4555-bbe6-ef2f5c73c9df"
+      },
+      {
+        "id": "7553a67a-8412-4f60-a3c4-476e16308eca",
+        "from": "root",
+        "to": "5e2178ac-6eb4-4b22-b4e2-ede9817f4141"
+      },
+      {
+        "id": "a722f534-a921-462a-989a-f149fd89f961",
+        "from": "root",
+        "to": "c534520d-9295-4252-b35d-4656d70c07e9"
+      },
+      {
+        "id": "d0797623-c9cc-4734-9879-37dc7b5cd75a",
+        "from": "root",
+        "to": "ba35a6f9-0003-4438-9d6c-7854e93d276a"
+      },
+      {
+        "id": "025b6eec-144a-4e13-9bb0-e1de983ce1eb",
+        "from": "5e2178ac-6eb4-4b22-b4e2-ede9817f4141",
+        "to": "92585f46-29b4-4392-b287-64eb2ce28f8d"
+      },
+      {
+        "id": "c28f64c5-4343-4438-9359-796bb8839d70",
+        "from": "c534520d-9295-4252-b35d-4656d70c07e9",
+        "to": "498dfd7f-df3e-4581-bf31-3d8054c14871"
+      },
+      {
+        "id": "3ca56231-f612-4c11-b999-2cf13e4f9fdf",
+        "from": "ba35a6f9-0003-4438-9d6c-7854e93d276a",
+        "to": "13b3b4e6-eab9-482e-9d45-256151f83ace"
+      },
+      {
+        "id": "bfbf4045-0b11-4f5a-a472-e5b9a7b003eb",
+        "from": "ba35a6f9-0003-4438-9d6c-7854e93d276a",
+        "to": "a8efc4ce-5fa8-460b-b6bd-93defb4d6359"
+      }
+    ]
+  },
+  "empty": true,
+  "rootRemoved": false
+}

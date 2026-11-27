@@ -111,6 +111,14 @@ public final class ContentDefinitionValidation {
             if(event.changeWatch()!=null)inputRefs.addAll(event.changeWatch().references());
             inputRefs.addAll(event.references());
             for(var n:event.nodes())if(n.effect()!=null){
+                // These variables are read later by display/interaction, not from the food event's target.
+                // Validate their definitions without making eating require a target player.
+                if(n.effect().displayAction()!=null&&n.effect().displayAction().display().kind().equals("value"))
+                    validatePlayerOutputVariable(n.effect().displayAction().display().variable(),definitions);
+                if(n.effect().displayAction()!=null)for(var ref:n.effect().displayAction().display().visibilityReferences())
+                    validatePlayerOutputVariable(ref.key(),definitions);
+                if(n.effect().behaviorAction()!=null)for(var ref:n.effect().behaviorAction().targets().references())
+                    validatePlayerOutputVariable(ref.key(),definitions);
                 if(n.effect().nativeStatus()!=null){
                     var type=com.reality.neoforge.holder.NativeStatusEffects.validate(n.effect().nativeStatus());
                     if(event.event()==EventType.CONDITION_SUSTAINED&&type.value().isInstantenous())throw new IllegalArgumentException("瞬时药水不能作为物品持续状态，请使用实际事件");
@@ -135,6 +143,11 @@ public final class ContentDefinitionValidation {
                 if(def.domain()!=input.source()&&!(input.source()==VariableDomain.PLAYER&&def.domain()==VariableDomain.LEGACY))throw new IllegalArgumentException("状态数值来源与分区不符");
             }
         }
+    }
+    private static void validatePlayerOutputVariable(String key,java.util.function.Function<VariableId,Optional<VariableDefinition>> definitions){
+        var definition=definitions.apply(VariableId.parse(key)).orElseThrow(()->new IllegalArgumentException("玩家效果引用的数值不存在："+key));
+        if(definition.domain()!=VariableDomain.PLAYER&&definition.domain()!=VariableDomain.LEGACY)
+            throw new IllegalArgumentException("玩家效果数值分区不符："+key);
     }
     private static void validateAppearance(String appearance) {
         var id=net.minecraft.resources.ResourceLocation.tryParse(appearance);

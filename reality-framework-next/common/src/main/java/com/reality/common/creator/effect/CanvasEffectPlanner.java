@@ -3,6 +3,7 @@ package com.reality.common.creator.effect;
 import com.reality.common.creator.content.ObjectStageTarget;
 import com.reality.common.creator.media.PlayerMediaTarget;
 import com.reality.common.creator.player.PlayerBehaviorTarget;
+import com.reality.common.creator.player.PlayerInventoryTarget;
 import com.reality.common.creator.player.PlayerDisplayTarget;
 import com.reality.common.creator.trigger.CanvasBudgetTarget;
 import com.reality.common.creator.trigger.TriggerQuotaTarget;
@@ -48,6 +49,8 @@ final class CanvasEffectPlanner {
     private final HashMap<Key,VariableHolder> displayHolders = new HashMap<>();
     private final LinkedHashMap<Key,List<CanvasEventProgram.Effect>> behaviors = new LinkedHashMap<>();
     private final HashMap<Key,VariableHolder> behaviorHolders = new HashMap<>();
+    private final LinkedHashMap<Key,List<CanvasEventProgram.Effect>> inventories = new LinkedHashMap<>();
+    private final HashMap<Key,VariableHolder> inventoryHolders = new HashMap<>();
 
     CanvasEffectPlanner(Holders holders, Function<VariableId, Optional<VariableDefinition>> definitions) {
         this.holders = holders;
@@ -66,8 +69,10 @@ final class CanvasEffectPlanner {
         planWorld(writes);
         planDisplays(writes);
         planBehaviors(writes);
+        planInventories(writes);
         planMedia(writes);
         planNativeAttributes(writes);
+        writes.addAll(rotations);
         return List.copyOf(writes);
     }
 
@@ -80,7 +85,16 @@ final class CanvasEffectPlanner {
         }
     }
 
+    private final List<Write> rotations = new ArrayList<>();
+
     private void collect(CanvasEventProgram.Effect effect, Holders receiver) {
+            if (effect.rotation() != null) {
+                var holder = receiver.resolve(effect.subject());
+                if (!(holder instanceof PlayerRotationTarget player)) throw new IllegalArgumentException("转向需要实际触发玩家");
+                var change = player.planRotation(effect.rotation());
+                rotations.add(new Write(holder,null,null,null,null,null,List.of(),null,false,change,null));
+                return;
+            }
             if(effect.operation().equals("object_stage")){
                 var holder=receiver.resolve(effect.subject());if(!(holder instanceof ObjectStageTarget target))throw new IllegalArgumentException("事件缺少可切换阶段的实际对象");
                 effect.target().require(holder.type());
@@ -92,6 +106,7 @@ final class CanvasEffectPlanner {
                 var account=target.triggerQuota(CanvasTriggerQuota.parse(effect.variable()));quotaAccounts.putIfAbsent(account.identity(),account);quotas.computeIfAbsent(account.identity(),k->new ArrayList<>()).add(effect);return;
             }
             if(effect.mediaAction()!=null){var holder=receiver.resolve(effect.subject());if(!(holder instanceof PlayerMediaTarget))throw new IllegalArgumentException("媒体播放缺少实际玩家");var key=new Key(holder.type(),holder.holderId(),"");mediaHolders.putIfAbsent(key,holder);media.computeIfAbsent(key,k->new ArrayList<>()).add(effect);return;}
+            if(effect.inventoryAction()!=null){var holder=receiver.resolve(effect.subject());if(!(holder instanceof PlayerInventoryTarget))throw new IllegalArgumentException("背包切换缺少实际玩家");var key=new Key(holder.type(),holder.holderId(),"");inventoryHolders.put(key,holder);inventories.computeIfAbsent(key,k->new ArrayList<>()).add(effect);return;}
             if(effect.behaviorAction()!=null){var holder=receiver.resolve(effect.subject());if(!(holder instanceof PlayerBehaviorTarget))throw new IllegalArgumentException("定时行为缺少实际玩家");var key=new Key(holder.type(),holder.holderId(),"");behaviorHolders.put(key,holder);behaviors.computeIfAbsent(key,k->new ArrayList<>()).add(effect);return;}
             if(effect.displayAction()!=null){var holder=receiver.resolve(effect.subject());if(!(holder instanceof PlayerDisplayTarget))throw new IllegalArgumentException("事件显示缺少实际玩家");var key=new Key(holder.type(),holder.holderId(),"");displayHolders.put(key,holder);displays.computeIfAbsent(key,k->new ArrayList<>()).add(effect);return;}
             if(effect.worldAction()!=null){worldActions.add(effect);return;}
@@ -208,11 +223,15 @@ final class CanvasEffectPlanner {
     }
 
     private void planDisplays(List<Write> writes) {
-        for(var entry:displays.entrySet()){var holder=displayHolders.get(entry.getKey());writes.add(new Write(holder,null,null,null,null,null,List.of(),null,false,((PlayerDisplayTarget)holder).planPlayerDisplays(List.copyOf(entry.getValue())),null));}
+        for(var entry:displays.entrySet()){var holder=displayHolders.get(entry.getKey());writes.add(new Write(holder,null,null,null,null,null,List.of(),null,false,((PlayerDisplayTarget)holder).planPlayerDisplays(List.copyOf(entry.getValue()),holders.statusSource()),null));}
+    }
+
+    private void planInventories(List<Write> writes){
+        for(var entry:inventories.entrySet()){var holder=inventoryHolders.get(entry.getKey());writes.add(new Write(holder,null,null,null,null,null,List.of(),null,false,((PlayerInventoryTarget)holder).planPlayerInventory(List.copyOf(entry.getValue()),holders.statusSource()),null));}
     }
 
     private void planBehaviors(List<Write> writes) {
-        for(var entry:behaviors.entrySet()){var holder=behaviorHolders.get(entry.getKey());writes.add(new Write(holder,null,null,null,null,null,List.of(),null,false,((PlayerBehaviorTarget)holder).planPlayerBehaviors(List.copyOf(entry.getValue())),null));}
+        for(var entry:behaviors.entrySet()){var holder=behaviorHolders.get(entry.getKey());writes.add(new Write(holder,null,null,null,null,null,List.of(),null,false,((PlayerBehaviorTarget)holder).planPlayerBehaviors(List.copyOf(entry.getValue()),holders.statusSource()),null));}
     }
 
     private void planMedia(List<Write> writes) {
@@ -221,7 +240,7 @@ final class CanvasEffectPlanner {
 
     private void planNativeAttributes(List<Write> writes) {
         // One-shot health actions are last; validate all recipient plans before mutating any.
-        for(var entry:nativeAttributes.entrySet()){var holder=attributeHolders.get(entry.getKey());var actions=CanvasNativeAttributes.resolve(entry.getValue());writes.add(new Write(holder,null,null,null,null,null,List.of(),null,false,((NativeAttributeTarget)holder).planNativeAttributes(actions),null));}
+        for(var entry:nativeAttributes.entrySet()){var holder=attributeHolders.get(entry.getKey());var actions=CanvasNativeAttributes.resolve(entry.getValue());writes.add(new Write(holder,null,null,null,null,null,List.of(),null,false,((NativeAttributeTarget)holder).planNativeAttributes(actions,holders.statusSource()),null));}
     }
 
     private static boolean sameHolder(VariableHolder a, VariableHolder b) {

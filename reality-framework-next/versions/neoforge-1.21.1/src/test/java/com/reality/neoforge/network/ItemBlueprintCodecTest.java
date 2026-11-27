@@ -15,6 +15,22 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 class ItemBlueprintCodecTest {
+    @Test void stoppedContentKeepsIntrinsicTextWithoutReactivatingCapabilities(){
+        var id=java.util.UUID.randomUUID();var owner=java.util.UUID.randomUUID();
+        var text=new com.reality.core.creator.content.ObjectText("§e太空餐","说明");
+        var caps=new ItemBlueprint.Capabilities(null,null,null,java.util.Set.of(),null,null,null,null,null,16);
+        var node=new CanvasItemProgram.Node(owner,"编辑卡片名","minecraft:apple",null,true,List.of(),0,List.of(),caps,null,"minecraft:apple",null,text);
+        var item=new ItemBlueprint(id,"画板名","minecraft:apple","",caps,List.of(),java.util.Map.of(),java.util.Map.of(),new CanvasItemProgram(List.of(node)));
+        var p=new ItemBlueprintsPayload(new ItemBlueprintStore.Catalog(ItemBlueprintStore.FORMAT,List.of(item)),java.util.Set.of(id));
+        var b=new FriendlyByteBuf(Unpooled.buffer());
+        try{
+            ItemBlueprintsPayload.STREAM_CODEC.encode(b,p);var decoded=ItemBlueprintsPayload.STREAM_CODEC.decode(b);
+            ClientItemBlueprintCache.replace(decoded.catalog().items());ClientItemBlueprintCache.setInactive(java.util.Set.of(id));
+            assertTrue(ClientItemBlueprintCache.find(id).isEmpty());assertEquals(text,ClientItemBlueprintCache.baseText(id,"").orElseThrow());
+            assertEquals(16,decoded.catalog().items().getFirst().capabilities().stackLimit());
+            assertTrue(ClientItemBlueprintCache.baseText(id,"unknown-instance").isEmpty());
+        }finally{b.release();ClientItemBlueprintCache.clear();}
+    }
     @Test void physicalCodeNeverAppearsInTemplateOrInstanceWire(){
         var owner=java.util.UUID.randomUUID();var script=new CanvasJavaScript(java.util.UUID.randomUUID(),"// private-wire-marker\nself.add('secret:charge', -1);",java.util.Map.of("self",new CanvasJavaScript.Access(java.util.Map.of("secret:charge",new CanvasJavaScript.Binding("secret:charge",com.reality.core.variable.VariableDomain.ITEM)),java.util.Set.of("secret:charge"),java.util.Set.of("secret:charge"),java.util.Set.of(),java.util.Set.of())));
         var program=new CanvasEventProgram(owner,com.reality.core.event.EventType.ON_USE_AIR,List.of(new CanvasEventProgram.Node(List.of(),true,0,null,List.of(new CanvasItemProgram.Edge(1,true)),null,true,null),new CanvasEventProgram.Node(List.of(),true,0,null,List.of(),null,false,script)),java.util.UUID.randomUUID(),null);

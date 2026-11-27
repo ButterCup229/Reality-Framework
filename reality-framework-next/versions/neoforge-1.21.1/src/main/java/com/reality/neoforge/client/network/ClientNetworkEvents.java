@@ -17,6 +17,8 @@ public class ClientNetworkEvents {
 
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        com.reality.neoforge.client.refresh.ClientBuildingSchedule.clear();
+        com.reality.neoforge.client.render.block.ClientLightScheduler.clear();
         com.reality.neoforge.client.refresh.BuildingRefreshBatch.clear();
         com.reality.neoforge.client.buildingcache.ClientBuildingCache.clear();
         com.reality.neoforge.client.state.ClientBudgetDisplays.clear();
@@ -45,7 +47,12 @@ public class ClientNetworkEvents {
         RealityMod.LOGGER.debug("[RealityFramework] Cleared client Reality caches on logout");
     }
 
+    @SubscribeEvent public static void frame(net.neoforged.neoforge.client.event.RenderFrameEvent.Pre event) {
+        com.reality.neoforge.client.buildingcache.ClientBuildingCache.continueApplication();
+    }
+
     @SubscribeEvent public static void tick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+        com.reality.neoforge.client.refresh.ClientBuildingSchedule.tick();
         com.reality.neoforge.client.buildingcache.ClientBuildingCache.tick();
         com.reality.neoforge.client.state.ClientBudgetDisplays.tick();
         com.reality.neoforge.client.render.block.ClientBlockVisualManager.getInstance().syncLevel();

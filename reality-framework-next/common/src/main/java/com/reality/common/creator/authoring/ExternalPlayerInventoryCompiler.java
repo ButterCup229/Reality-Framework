@@ -70,7 +70,7 @@ public final class ExternalPlayerInventoryCompiler {
         }
         return new Result(new CanvasPlayerInventory(identity("reality:external-rule:"+boardId),text(b,"name","背包切换"),flag(b,"enabled",true),compiled).forPlayer(ExternalPlayerIdentity.read(nodes.get(root))),List.copyOf(used));
     }
-    private static CanvasPlayerInventory.Selection selection(JsonObject n) {
+    static CanvasPlayerInventory.Selection selection(JsonObject n) {
         var death = CanvasPlayerInventory.Death.VANILLA;
         if (n.has("inventoryDeath")) {
             var d = n.getAsJsonObject("inventoryDeath");

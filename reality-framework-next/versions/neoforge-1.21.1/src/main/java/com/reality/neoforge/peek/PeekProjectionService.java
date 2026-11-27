@@ -22,12 +22,15 @@ public final class PeekProjectionService {
     public static Source source(ServerPlayer player,PeekRequestPayload request){
         if(player.isRemoved()||!player.isAlive()||player.isSpectator())return null;
         if(request.source()<2){
-            var stack=request.source()==0?player.getMainHandItem():player.getOffhandItem();var d=BlueprintItem.definition(stack,player.level()).orElse(null);if(d==null)return null;
+            var stack=request.source()==0?player.getMainHandItem():player.getOffhandItem();
+            if(stack.getItem() instanceof com.reality.neoforge.item.animation.TimepieceItem&&!com.reality.neoforge.item.animation.TimepieceItem.isOpen(stack))return null;
+            var d=BlueprintItem.definition(stack,player.level()).orElse(null);if(d==null)return null;
             var selected=d.resolve(new BlueprintContext(stack,player.level(),player,d.references()));var peek=selected.capabilities().peek();
             return peek==null?null:new Source(peek,d.id()+":"+selected.stateId()+":"+d.hashCode());
         }
         var pos=request.position();var level=player.serverLevel();
-        if(pos.distToCenterSqr(player.position())>32*32||!level.hasChunkAt(pos)||!(level.getBlockEntity(pos) instanceof BlueprintBlockEntity block))return null;
+        if(pos.distToCenterSqr(player.position())>32*32||!level.hasChunkAt(pos)||!com.reality.neoforge.creator.building.BuildingSceneService.nativeVisible(player,pos))return null;
+        if(!(level.getBlockEntity(pos) instanceof BlueprintBlockEntity block))return NativePeekWindows.source(player,pos);
         var d=BlueprintBlockOverrides.preview(block).orElse(null);if(d==null)return null;var selected=d.canvas().resolve("","",block.context(player,d));var peek=selected.capabilities().peek();
         return peek==null?null:new Source(peek,pos.asLong()+":"+d.id()+":"+selected.stateId()+":"+d.hashCode());
     }
@@ -39,8 +42,14 @@ public final class PeekProjectionService {
         var textures=new LinkedHashMap<Long,VisualAssetReference>();
         var items=new LinkedHashMap<UUID,PeekProjectionPayload.ItemVisual>();
         var players=new LinkedHashMap<UUID,PeekProjectionPayload.PlayerVisual>();
+        var buildings=com.reality.neoforge.creator.building.BuildingSceneService.peekView(player,source.profile());
         for(var pos:new LinkedHashSet<>(request.blocks())){
             if(pos.distToCenterSqr(player.position())>squared||!level.hasChunkAt(pos))continue;
+            var actual=level.getBlockState(pos);
+            if(buildings.differs()){
+                var alternate=buildings.at(pos,actual);
+                if(alternate.getBlock()!=actual.getBlock()){blocks.put(pos.asLong(),Block.getId(alternate));continue;}
+            }
             if(level.getBlockEntity(pos) instanceof BlueprintBlockEntity block){
                 var d=BlueprintBlockOverrides.preview(block).orElse(null);
                 if(d==null){blocks.put(pos.asLong(),Block.getId(Blocks.BARRIER.defaultBlockState()));continue;}
@@ -62,7 +71,7 @@ public final class PeekProjectionService {
         for(var id:new LinkedHashSet<>(request.entities()))if(level.getEntity(id) instanceof net.minecraft.world.entity.item.ItemEntity entity&&entity.distanceToSqr(player)<=squared){
             items.put(id,item(player,entity.getItem(),source.profile(),ItemBlueprint.Form.GROUND));
         }
-        for(var id:new LinkedHashSet<>(request.entities()))if(level.getEntity(id) instanceof ServerPlayer target&&target.distanceToSqr(player)<=squared)players.put(id,new PeekProjectionPayload.PlayerVisual(com.reality.neoforge.creator.player.PlayerViewTracker.preview(player,target,source.profile()),equipment(player,target,source.profile())));
+        for(var id:new LinkedHashSet<>(request.entities()))if(level.getEntity(id) instanceof ServerPlayer target&&target.distanceToSqr(player)<=squared)players.put(id,new PeekProjectionPayload.PlayerVisual(com.reality.neoforge.creator.player.PlayerViewTracker.supported(player,com.reality.neoforge.creator.player.PlayerViewTracker.preview(player,target,source.profile())),equipment(player,target,source.profile())));
         var result=new PeekProjectionPayload(request.token(),dimension,source.identity(),source.profile(),blocks,entities,textures,items,players);
         if(com.reality.common.creator.schema.CreatorJson.JSON.toJson(result).length()>196608)throw new IllegalArgumentException("窥视显示超过单次同步容量，请减少同屏显示的数值标签");
         return result;

@@ -35,6 +35,12 @@ function harness(kind='item'){
   batch.context.failEntry=null;await batch.click('data-c-reload');assert.deepEqual(batch.sent.slice(-2).map(p=>[p.entryId,p.operation]),[['root','reload'],['second','apply']]);assert.equal(batch.rows.size,2);
   await batch.click('data-c-publish');assert.deepEqual(batch.sent.slice(-2).map(p=>[p.entryId,p.operation]),[['root','withdraw'],['second','withdraw']]);assert.equal(batch.rows.size,0);
   const invalid=harness();invalid.board.nodes.push({id:'stray',type:'effect',effect:'heal'});await invalid.click('data-c-publish');assert.equal(invalid.sent.length,0,'check all disconnected components before publishing any');
+  const items=harness();items.board.nodes.push({id:'second',type:'object',kind:'item'}, {id:'later',type:'object',kind:'item',entry:false});items.board.edges.push({from:'root',to:'later',port:'next'});
+  await items.click('data-c-publish');items.context.persist=async()=>{throw Error('give must not save or apply a draft');};
+  await items.click('data-c-deliver');assert.deepEqual(items.sent.filter(p=>p.type==='reality-give-content').map(p=>p.entryId),['root','second'],'all independent entries, never a later form');assert.match(items.dialogs.at(-1).message,/2 件/);
+  items.rows.delete('second');let count=items.sent.length;await items.click('data-c-deliver');assert.equal(items.sent.length,count,'all entries must be applied before sending any give');
+  items.rows.set('second',{entryId:'second',applied:true});items.context.failEntry='second';await items.click('data-c-deliver');assert.equal(items.sent.length,count+2,'one request per entry without retry');assert.match(items.dialogs.at(-1).message,/1\/2/);
+  const mixed=harness('player');mixed.board.nodes.push({id:'item',type:'object',kind:'item'});await mixed.click('data-c-publish');await mixed.click('data-c-deliver');assert.deepEqual(mixed.sent.filter(p=>p.type==='reality-give-content').map(p=>p.entryId),['item'],'mixed board generation ignores player rules');
   const navigation=fs.readFileSync(__dirname+'/features/workspace/canvas-navigation.js','utf8');assert.ok(navigation.includes('data-c-publish'));assert.ok(navigation.includes('data-c-deliver'));
   const standalone=fs.readFileSync(__dirname+'/editor-host-template.html','utf8');assert.ok(standalone.includes("['reality-give-content','reality-publish-content']"));
   console.log('DELIVERY_ACTIONS_PASS separate publish/give, stable identity, rules publish only, draft/ground protection');

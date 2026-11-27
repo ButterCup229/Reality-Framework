@@ -24,6 +24,11 @@ public final class BuildingRefreshBatch {
         return mc != null && mc.isSameThread() && STATE.receiving(mc.level);
     }
 
+    /** The last accepted BEGIN remains identifiable after its matching END. */
+    public static long version(Object level) {
+        return STATE.version(level);
+    }
+
     public static void clear() {
         STATE.clear();
     }
@@ -50,6 +55,10 @@ public final class BuildingRefreshBatch {
 
         boolean receiving(Object currentWorld) {
             return currentWorld != null && currentWorld == world && receiving;
+        }
+
+        long version(Object currentWorld) {
+            return currentWorld != null && currentWorld == world ? version : 0;
         }
 
         void clear() {

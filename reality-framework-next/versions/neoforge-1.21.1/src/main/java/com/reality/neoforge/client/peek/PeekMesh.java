@@ -35,13 +35,15 @@ final class PeekMesh implements AutoCloseable {
         var level = mc.level;
         var states = new HashMap<BlockPos, BlockState>();
         var textures = new HashMap<BlockPos,VisualAssetReference>();
+        var sourceBlocks=Collections.newSetFromMap(new IdentityHashMap<net.minecraft.world.level.block.Block,Boolean>());
         for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-1,-1,-1), origin.offset(16,16,16))) {
             if (!level.hasChunkAt(pos) || level.isOutsideBuildHeight(pos)) continue;
             var stable=pos.immutable();
-            var original=level.getBlockState(pos);sourceTypes.add(BuiltInRegistries.BLOCK.getKey(original.getBlock()));
+            var original=level.getBlockState(pos);sourceBlocks.add(original.getBlock());
             states.put(stable, snapshot.visual(pos, original));
             var texture=snapshot.textures().get(pos);if(texture!=null)textures.put(stable,texture);
         }
+        for(var block:sourceBlocks)sourceTypes.add(BuiltInRegistries.BLOCK.getKey(block));
         for (var object : snapshot.objects()) {
             var state = PeekSceneSnapshot.state(object.renderDefinitionRef());
             if (state == null) continue;
@@ -60,6 +62,7 @@ final class PeekMesh implements AutoCloseable {
         bytes=128L+64L*sourceTypes.size();
         var view = new PeekBlockView(level, states);
         var pose = new PoseStack();
+        var random=RandomSource.create(0);
         var allocators = new LinkedHashMap<RenderType, ByteBufferBuilder>();
         var builders = new LinkedHashMap<RenderType, BufferBuilder>();
         var consumers = new HashMap<RenderType,VertexConsumer>();
@@ -67,7 +70,7 @@ final class PeekMesh implements AutoCloseable {
         try {
             for (BlockPos pos : BlockPos.betweenClosed(origin, origin.offset(15,15,15))) {
                 var state = states.get(pos);
-                if (state == null) continue;
+                if (state == null || state.isAir() && state.getFluidState().isEmpty() && !textures.containsKey(pos)) continue;
                 var fluid=state.getFluidState();
                 if(!fluid.isEmpty()){
                     var layer=net.minecraft.client.renderer.ItemBlockRenderTypes.getRenderLayer(fluid);
@@ -87,7 +90,8 @@ final class PeekMesh implements AutoCloseable {
                 long seed = state.getSeed(pos);
                 pose.pushPose();
                 pose.translate(pos.getX()-origin.getX(), pos.getY()-origin.getY(), pos.getZ()-origin.getZ());
-                for (var layer : model.getRenderTypes(state, RandomSource.create(seed), data)) {
+                random.setSeed(seed);
+                for (var layer : model.getRenderTypes(state, random, data)) {
                     var builder = builders.computeIfAbsent(layer, key -> {
                         var allocator = new ByteBufferBuilder(262144);
                         allocators.put(key, allocator);
@@ -95,8 +99,9 @@ final class PeekMesh implements AutoCloseable {
                     });
                     var consumer=consumers.computeIfAbsent(layer,key->iris?builder:new PeekVertexConsumer(builder));
                     if(iris)PeekIrisPipeline.beginBlock(builder,state,pos,origin);
+                    random.setSeed(seed);
                     mc.getBlockRenderer().getModelRenderer().tesselateBlock(view, model, state, pos, pose,
-                            consumer, true, RandomSource.create(seed), seed, OverlayTexture.NO_OVERLAY, data, layer);
+                            consumer, true, random, seed, OverlayTexture.NO_OVERLAY, data, layer);
                     if(iris)PeekIrisPipeline.endBlock(builder);
                 }
                 pose.popPose();

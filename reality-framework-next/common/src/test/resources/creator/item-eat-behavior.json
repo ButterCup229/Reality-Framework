@@ -1,0 +1,330 @@
+{
+  "id": "dd11af85-a872-4dfd-af25-7578f14c4358",
+  "name": "主世界05规则（无编号餐） · 背包 / 手持",
+  "enabled": false,
+  "nodes": [
+    {
+      "id": "ab9b3775-6f0e-4ba1-83ca-de71299aa320",
+      "type": "object",
+      "name": "安全太空餐",
+      "x": 108.8953963569973,
+      "y": 58.13451352326767,
+      "kind": "item",
+      "props": {
+        "appearance": "minecraft:suspicious_stew",
+        "handSkin": "minecraft:suspicious_stew"
+      },
+      "slots": [],
+      "entry": true,
+      "collapsed": false,
+      "values": {},
+      "groupId": "ab9b3775-6f0e-4ba1-83ca-de71299aa320",
+      "draftChildren": [],
+      "mountsCollapsed": false,
+      "childrenCollapsed": false
+    },
+    {
+      "id": "34e20dc7-0a4c-47e0-a549-450599918115",
+      "type": "function",
+      "name": "外观",
+      "x": 290,
+      "y": 60,
+      "ability": "appearance",
+      "enabled": true,
+      "params": {
+        "modelInventory": "",
+        "modelHeld": "$inherit",
+        "modelGround": "$inherit",
+        "textureInventory": "",
+        "textureHeld": "$inherit",
+        "textureGround": "$inherit"
+      },
+      "parentId": "ab9b3775-6f0e-4ba1-83ca-de71299aa320"
+    },
+    {
+      "id": "4bd77d5b-b3d0-49e4-9fff-b70b1598f111",
+      "type": "function",
+      "name": "太空餐",
+      "x": 292.1043730362602,
+      "y": 59.29851551885191,
+      "ability": "name",
+      "enabled": true,
+      "params": {
+        "displayName": "§e太空餐",
+        "description": "§e兼顾安全、营养、工程约束和人间烟火气的航天保障"
+      },
+      "parentId": "ab9b3775-6f0e-4ba1-83ca-de71299aa320"
+    },
+    {
+      "id": "3188950a-3fcd-4e0c-a7d9-ce423d534c7c",
+      "type": "function",
+      "name": "食用",
+      "x": 292.1041803774626,
+      "y": 59.29167613153873,
+      "ability": "eat",
+      "enabled": true,
+      "params": {
+        "food": 6,
+        "saturation": 7.2,
+        "useTicks": 32,
+        "alwaysEdible": true,
+        "consumeItem": true
+      },
+      "parentId": "ab9b3775-6f0e-4ba1-83ca-de71299aa320"
+    },
+    {
+      "id": "41653aeb-8f6b-4e0f-b846-8eb2ce3f3cfa",
+      "type": "function",
+      "name": "堆叠数量",
+      "x": 368.8953963569973,
+      "y": 58.13451352326767,
+      "ability": "stack",
+      "enabled": true,
+      "params": {
+        "maxStackSize": 1
+      },
+      "parentId": "ab9b3775-6f0e-4ba1-83ca-de71299aa320"
+    },
+    {
+      "id": "53c7091c-03c6-49af-839c-3d0e2bd97150",
+      "type": "object",
+      "name": "危险太空餐",
+      "x": 101.88779335921578,
+      "y": 493.4531617753535,
+      "kind": "item",
+      "props": {
+        "appearance": "minecraft:suspicious_stew",
+        "handSkin": "minecraft:suspicious_stew"
+      },
+      "slots": [],
+      "entry": true,
+      "collapsed": false,
+      "values": {},
+      "groupId": "c1df223c-bf03-4004-9c73-6f72d27a47bb",
+      "draftChildren": [],
+      "mountsCollapsed": false,
+      "childrenCollapsed": false
+    },
+    {
+      "id": "67710f16-71c7-4506-828d-3a7093138e4a",
+      "type": "function",
+      "name": "外观",
+      "x": 330,
+      "y": 100,
+      "ability": "appearance",
+      "enabled": true,
+      "params": {
+        "modelInventory": "",
+        "modelHeld": "$inherit",
+        "modelGround": "$inherit",
+        "textureInventory": "",
+        "textureHeld": "$inherit",
+        "textureGround": "$inherit"
+      },
+      "parentId": "53c7091c-03c6-49af-839c-3d0e2bd97150"
+    },
+    {
+      "id": "93bfa750-357b-43e8-914d-9d3abacefab3",
+      "type": "function",
+      "name": "太空餐",
+      "x": 332.1043730362602,
+      "y": 99.2985155188519,
+      "ability": "name",
+      "enabled": true,
+      "params": {
+        "displayName": "§e太空餐2",
+        "description": "§e兼顾安全、营养、工程约束和人间烟火气的航天保障"
+      },
+      "parentId": "53c7091c-03c6-49af-839c-3d0e2bd97150"
+    },
+    {
+      "id": "5c8e5f3c-095d-4d16-907d-f3841f986f1c",
+      "type": "function",
+      "name": "食用",
+      "x": 111.88545028277854,
+      "y": 767.9749749346394,
+      "ability": "eat",
+      "enabled": true,
+      "params": {
+        "food": -6,
+        "saturation": -7.2,
+        "useTicks": 32,
+        "alwaysEdible": true,
+        "consumeItem": true
+      },
+      "parentId": "53c7091c-03c6-49af-839c-3d0e2bd97150"
+    },
+    {
+      "id": "c98e49d1-4ffd-4c4b-bc0c-b7629eb412e4",
+      "type": "function",
+      "name": "堆叠数量",
+      "x": 408.8953963569973,
+      "y": 98.13451352326767,
+      "ability": "stack",
+      "enabled": true,
+      "params": {
+        "maxStackSize": 1
+      },
+      "parentId": "53c7091c-03c6-49af-839c-3d0e2bd97150"
+    },
+    {
+      "id": "83b4fe60-970e-425d-96cd-c4950b322432",
+      "type": "effect",
+      "name": "效果卡",
+      "x": 419.65628239496647,
+      "y": 630.882747258805,
+      "effect": "native_value",
+      "target": "actor",
+      "ref": "player.a1d3df37-edc8-44a0-a155-1cbbd73dfa12",
+      "value": 4,
+      "text": "minecraft:poison",
+      "enabled": true,
+      "color": "#ffffff",
+      "audience": "observer",
+      "range": "loaded",
+      "distance": 32,
+      "requireSight": false,
+      "behaviorAction": "break_block",
+      "behaviorDecision": "deny",
+      "duration": 300,
+      "nativeOperation": "damage",
+      "draftChildren": [],
+      "collapsed": false,
+      "mountsCollapsed": false,
+      "childrenCollapsed": false
+    },
+    {
+      "id": "b7fd7d9c-a596-4d90-98f4-d429bdd15be6",
+      "type": "effect",
+      "name": "属性修改 · 生命上限",
+      "x": 692.7481648212997,
+      "y": 697.6004889685855,
+      "effect": "attribute",
+      "target": "actor",
+      "ref": "player.a1d3df37-edc8-44a0-a155-1cbbd73dfa12",
+      "value": -0.025,
+      "text": "minecraft:strength",
+      "enabled": true,
+      "color": "#ffffff",
+      "audience": "observer",
+      "range": "loaded",
+      "distance": 32,
+      "requireSight": false,
+      "attribute": "movement_speed",
+      "attributeMode": "add",
+      "effectHostId": "83b4fe60-970e-425d-96cd-c4950b322432",
+      "attributeDurationMode": "timed",
+      "duration": 300
+    },
+    {
+      "id": "cf870e9c-eb8c-4a75-83e0-482c35170619",
+      "type": "effect",
+      "name": "效果卡",
+      "x": 415.54429423974375,
+      "y": 867.6290811563615,
+      "effect": "behavior",
+      "target": "actor",
+      "ref": "player.a1d3df37-edc8-44a0-a155-1cbbd73dfa12",
+      "value": 1,
+      "text": "minecraft:strength",
+      "enabled": false,
+      "color": "#ffffff",
+      "audience": "observer",
+      "range": "loaded",
+      "distance": 32,
+      "requireSight": false,
+      "behaviorAction": "sprint",
+      "behaviorDecision": "deny",
+      "behaviorMode": "timed",
+      "behaviorTicks": 300
+    }
+  ],
+  "edges": [
+    {
+      "id": "abd38c71-f781-49c8-be38-382cb2b191ef",
+      "from": "ab9b3775-6f0e-4ba1-83ca-de71299aa320",
+      "to": "34e20dc7-0a4c-47e0-a549-450599918115",
+      "port": "next",
+      "mount": true
+    },
+    {
+      "id": "699ec8b5-2c1b-4b70-b8aa-4d96dc420f86",
+      "from": "ab9b3775-6f0e-4ba1-83ca-de71299aa320",
+      "to": "4bd77d5b-b3d0-49e4-9fff-b70b1598f111",
+      "port": "next",
+      "mount": true
+    },
+    {
+      "id": "76c8890e-aed5-40e6-a4e4-b4ada37cebda",
+      "from": "ab9b3775-6f0e-4ba1-83ca-de71299aa320",
+      "to": "3188950a-3fcd-4e0c-a7d9-ce423d534c7c",
+      "port": "next",
+      "mount": true
+    },
+    {
+      "id": "4b9f592f-599a-4dcc-9455-b991be2482ba",
+      "from": "ab9b3775-6f0e-4ba1-83ca-de71299aa320",
+      "to": "41653aeb-8f6b-4e0f-b846-8eb2ce3f3cfa",
+      "port": "next",
+      "mount": true
+    },
+    {
+      "id": "58a90f5f-134b-4908-96fb-ec74b8ed0bbd",
+      "from": "53c7091c-03c6-49af-839c-3d0e2bd97150",
+      "to": "67710f16-71c7-4506-828d-3a7093138e4a",
+      "port": "next",
+      "mount": true
+    },
+    {
+      "id": "997d1b86-d503-4a1e-9321-9f860d60d47e",
+      "from": "53c7091c-03c6-49af-839c-3d0e2bd97150",
+      "to": "93bfa750-357b-43e8-914d-9d3abacefab3",
+      "port": "next",
+      "mount": true
+    },
+    {
+      "id": "25199692-5099-4ad5-a16a-2f35fbcd66b7",
+      "from": "53c7091c-03c6-49af-839c-3d0e2bd97150",
+      "to": "5c8e5f3c-095d-4d16-907d-f3841f986f1c",
+      "port": "next",
+      "mount": true
+    },
+    {
+      "id": "fc01ee4d-dbf2-4d85-b6bb-19c2d4ef58c2",
+      "from": "53c7091c-03c6-49af-839c-3d0e2bd97150",
+      "to": "c98e49d1-4ffd-4c4b-bc0c-b7629eb412e4",
+      "port": "next",
+      "mount": true
+    },
+    {
+      "id": "2a016485-4084-49c0-b68c-6782c1d25c00",
+      "from": "5c8e5f3c-095d-4d16-907d-f3841f986f1c",
+      "to": "83b4fe60-970e-425d-96cd-c4950b322432",
+      "port": "next"
+    },
+    {
+      "id": "aad03c51-2be3-4d73-9f17-d4430cffb16c",
+      "from": "5c8e5f3c-095d-4d16-907d-f3841f986f1c",
+      "to": "b7fd7d9c-a596-4d90-98f4-d429bdd15be6",
+      "port": "next"
+    },
+    {
+      "id": "bd41fb91-c60d-405a-a1e3-9174f9d14dca",
+      "from": "5c8e5f3c-095d-4d16-907d-f3841f986f1c",
+      "to": "cf870e9c-eb8c-4a75-83e0-482c35170619",
+      "port": "next"
+    }
+  ],
+  "camera": {
+    "x": 164.5658299290203,
+    "y": -83.0406666174265,
+    "zoom": 0.8088091040106409
+  },
+  "values": {},
+  "event": "change",
+  "ownerId": "cf646415-207d-4bd0-b61f-697fd3aee300",
+  "form": "held",
+  "kind": "player",
+  "sourceLabel": "主世界05规则（无编号餐）",
+  "primaryEntryId": "ab9b3775-6f0e-4ba1-83ca-de71299aa320"
+}

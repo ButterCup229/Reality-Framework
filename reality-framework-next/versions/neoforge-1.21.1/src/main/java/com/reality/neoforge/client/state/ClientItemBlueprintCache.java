@@ -17,6 +17,11 @@ public final class ClientItemBlueprintCache {
     private static int snapshotBytes;
     private ClientItemBlueprintCache() {}
     public static Optional<ItemBlueprint> find(UUID id) { return active(id)?Optional.ofNullable(items.get(id)):Optional.empty(); }
+    /** Text is intrinsic metadata, including while runtime abilities are stopped. Never exposes capabilities. */
+    public static Optional<com.reality.core.creator.content.ObjectText> baseText(UUID id, String reference) {
+        var definition = reference.isEmpty() ? items.get(id) : snapshots.get(reference);
+        return definition != null && definition.id().equals(id) ? Optional.of(definition.baseText()) : Optional.empty();
+    }
     public static String revision(UUID id){return revisions.get(id);}
     public static boolean requiresIndividual(UUID id){return individual.contains(id);}
     public static boolean predictsInteraction(UUID item,UUID flow,UUID owner){return owner!=null&&interactions.getOrDefault(item,Map.of()).getOrDefault(flow,Set.of()).contains(owner);}

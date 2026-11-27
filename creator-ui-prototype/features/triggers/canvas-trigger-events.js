@@ -46,7 +46,8 @@
     if(events.includes('change'))html+='<p>数值变化及其延迟沿用同一条防循环连锁；到点开窗不制造数值改变。后续条件检查当前值，不保留曾经达标的资格。</p>';
     if(events.includes('sustain'))html+='<p>只在当前条件满足时续加状态；条件失效或关窗后停止续加，已有状态自然到期。手动关闭规则会撤销该规则给予的持续效果。不执行普通数值加减或主动清除。</p>';
     if(events.includes('tick')){
-      if(global)html+='<p>全局单周期可叠加每日时段，不必改成事件组合。按世界累计 tick 的正整数倍到点；开窗不重置计时，不补发错过的周期。任意事件模式下每次周期到点都会执行一次，不是时间窗内连续通过。</p><p>游戏同刻先每天、后周期；模拟不会因经过 tick 自动发出每天事件。无需累计且无等待的纯周期不逐周期写组合进度。</p>';
+      if(RFConditionalClocks.plan(cBoard(),n,RFGraph))html+='<p>前置条件满足后开始完整间隔；条件持续满足时按此间隔重复，数值继续改变但仍满足不会重置。条件失效会取消本轮，重新满足后重新计时。每名玩家／每个实际对象分别计时。每日时段只限制到点后的新输入；已经接受的延迟仍按原设置结算。</p>';
+      else if(global)html+='<p>全局单周期可叠加每日时段，不必改成事件组合。按世界累计 tick 的正整数倍到点；开窗不重置计时，不补发错过的周期。任意事件模式下每次周期到点都会执行一次，不是时间窗内连续通过。</p><p>游戏同刻先每天、后周期；模拟不会因经过 tick 自动发出每天事件。无需累计且无等待的纯周期不逐周期写组合进度。</p>';
       else if(physical||!n.events)html+='<p>本对象周期按真实对象的本地计时，不是全局 gameTime；先到点，再检查时段、范围与数值。等待期间不收下一轮，原到期时间不重置。</p>';
       else html+='<p>周期到点（本物品）：从原件首次被游戏观察到时计时，不是世界 gameTime。网页切换发起者表示同件物品换持有人；监听不会赋予相关能力，也不借用上次命中目标。</p>';
     }
@@ -63,6 +64,7 @@
     if(['jump','sneak_start','sneak_end','sprint_start','sprint_end'].includes(event))html+='<p>监听实际动作的开始或结束；跳跃按成功起跳计算，不以空格代替。潜行和疾跑持续期间不会每 tick 重复触发。</p>';
     if(event==='change')html+=cWatchEditor(n);
     if(['enter','leave','world_load','weather_change'].includes(event))html+=cField('维度 ID','dimension',n.dimension||'*');
+    if(event==='death_intercepted')html+='<p>「死亡 → 禁止」成功时触发。操作玩家是被拦截死亡的玩家。需要回血或切换数值时，在本触发卡后连接相应效果。</p>';
     if(event==='tick'){
       html+=cTriggerClockEditor(n);
       html+='<p>周期到点产生一次事件，不制造吃东西或攻击等动作。组合中的周期和其他子卡共同满足完成方式；需要完成后再等待，可另加“触发后等待”子卡。</p>';
@@ -82,7 +84,7 @@
     if(next.events?.includes('tick'))next.ticks??=20;
     try{RFGraph.combinationConfig(next);}
     catch(error){if(element?.setCustomValidity){element.setCustomValidity(error.message);element.reportValidity();}else announce(error.message);return false;}
-    cCommit(()=>{delete n.events;delete n.eventMode;delete n.eventWindow;delete n.watchMode;delete n.watches;Object.assign(n,next);if(n.events&&cGlobalCombination(n))cBoard().scope='event';if(n.event==='sustain')cBoard().scope='all';delete cBoard().triggerRuntime;cTriggerEditing=selectedIndex!==null&&cTriggerEvents(n).length?{id:n.id,kind:'event',index:selectedIndex}:null;if(cSelectedSubcard?.owner===n.id&&cSelectedSubcard.kind==='event')cSelectedSubcard=cTriggerEditing?{owner:n.id,kind:'event',index:selectedIndex}:{owner:n.id,kind:'none'};});return true;
+    cCommit(()=>{delete n.events;delete n.eventMode;delete n.eventWindow;delete n.watchMode;delete n.watches;Object.assign(n,next);if(n.events&&cGlobalCombination(n))cBoard().scope='event';if(n.event==='sustain')cBoard().scope='all';delete cBoard().triggerRuntime;cTriggerEditing=selectedIndex!==null&&cTriggerEvents(n).length?{id:n.id,kind:'event',index:selectedIndex}:null;if(cSelectedSubcard?.owner===n.id&&cSelectedSubcard.kind==='event')cSelectedSubcard=cTriggerEditing?{owner:n.id,kind:'event',index:selectedIndex}:{owner:n.id,kind:'none'};});if(n.mounts?.range?.region?.dimension==='')cUseCurrentRangeDimension(n);return true;
   }
   function cTriggerAddEventMenu(n,button){
     cAddDraftChild(n);

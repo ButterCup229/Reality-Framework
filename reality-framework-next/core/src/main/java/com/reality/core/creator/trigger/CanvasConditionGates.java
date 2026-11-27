@@ -35,6 +35,20 @@ public final class CanvasConditionGates {
         default -> false;
     };}
     public boolean active(){return !checks.isEmpty();}
+    /** A plain interval after fully cached database prerequisites starts when they open.
+     * Mixed events, action/function clocks and dynamic prefixes retain their own schedulers. */
+    public long conditionalIntervalTicks(){
+        var timer=program.schedule();
+        if(!active()||program.sequence()!=null||program.combination()!=null||program.functionSource()!=null||program.delay()!=null
+                ||program.event()!=com.reality.core.event.EventType.INTERVAL||program.timeWindow()!=null||timer==null
+                ||!timer.timerMode().equals("interval")||!timer.timeUnit().equals("tick")||timer.delay()!=0||timer.repeat()!=0)return 0;
+        for(int i=0;i<program.nodes().size();i++){
+            var n=program.nodes().get(i);
+            if(n.region()!=null||!n.tests().isEmpty()&&!checks.contains(i)||n.effect()!=null||n.script()!=null)return 0;
+            if(n.trigger())return timer.interval();
+        }
+        return 0;
+    }
     public Set<StudioDataInput> references(){return references;}
     public List<StudioDataInput> liveReferences(){
         var live=new LinkedHashSet<>(program.references());live.removeAll(references);

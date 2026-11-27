@@ -71,6 +71,7 @@ public class RealityMod {
 
     public RealityMod(IEventBus modEventBus, net.neoforged.fml.ModContainer modContainer) {
         INSTANCE = this;
+        com.reality.neoforge.creator.building.BuildingMemoryConfig.register(modContainer);
         if (FMLEnvironment.dist == Dist.CLIENT) {
             com.reality.neoforge.client.refresh.ClientRenderConfig.register(modContainer);
         }
@@ -195,6 +196,7 @@ public class RealityMod {
     }
 
     private void onCommonSetup(FMLCommonSetupEvent event) {
+        event.enqueueWork(com.reality.neoforge.compat.SophisticatedBuildingInventoryCompat::initialize);
         LOGGER.info("[RealityFramework] Common setup complete. Data boundaries verified.");
     }
 

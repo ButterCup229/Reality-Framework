@@ -15,6 +15,7 @@ const b={id:'b',name:'range',enabled:true,camera:{x:0,y:0,zoom:1},timerElapsed:0
  {id:'e',type:'effect',name:'add',x:0,y:0,effect:'add',target:'actor',ref:'score',value:1,enabled:true}],edges:[{id:'a',from:'o',to:'c',port:'next'},{id:'b',from:'c',to:'t',port:'yes'},{id:'c',from:'t',to:'e',port:'next'}]};
 let score=1,x=10;const read=()=>score;read.acceptTrigger=()=>true;read.position=()=>({x,y:0,z:0,dimension:'minecraft:overworld'});
 const env={model:{actor:'a',view:'canvas'},cBoard:()=>b,cRead:read,RFTriggerMounts:engine,RFGraph:graph,document:{addEventListener(){}},clone:structuredClone,cRangeDefaults:()=>structuredClone(region),cCurrent:()=>b.nodes[2],cCommit:fn=>fn()};
+env.cUseCurrentRangeDimension=()=>{}; // Isolated trigger test; context hydration has its own integration coverage.
 vm.createContext(env);vm.runInContext(fs.readFileSync(path.join(__dirname,'features/triggers/canvas-trigger-mounts.js'),'utf8'),env);
 require('./test-trigger-ui.cjs')(env);
 function run(t){b.timerElapsed=t;vm.runInContext('cTriggerTransitions=new Map()',env);const result=graph.evaluate(b,read,'tick');b.triggerRuntime={...b.triggerRuntime,...Object.fromEntries(vm.runInContext('cTriggerTransitions',env))};vm.runInContext('cTriggerTransitions=null',env);return result.chosen.length;}

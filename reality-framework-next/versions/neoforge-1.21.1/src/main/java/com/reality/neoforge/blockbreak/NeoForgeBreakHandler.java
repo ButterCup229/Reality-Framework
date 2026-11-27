@@ -1,5 +1,6 @@
 package com.reality.neoforge.blockbreak;
 
+import com.reality.neoforge.rule.NeoForgeRuleLifecycleManager;
 import com.reality.common.blockbreak.BreakSettlementService;
 import com.reality.core.action.settlement.BreakSettlementResult;
 import com.reality.core.rule.context.ConditionEvaluationContext;
@@ -15,7 +16,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
-
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
@@ -74,7 +74,7 @@ public class NeoForgeBreakHandler {
         ConditionEvaluationContext context = EvaluationContextHelper.buildPlayerContext(player);
 
         // 2. Resolve active published rules
-        Collection<RuleDefinition> rules = getActiveRules();
+        Collection<RuleDefinition> rules = NeoForgeRuleLifecycleManager.activeRules();
 
         ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(event.getState().getBlock());
         TargetDescriptor target = new com.reality.neoforge.target.NeoForgeTargetAdapter().fromBlock(player.serverLevel(),event.getPos(),event.getState());
@@ -103,13 +103,4 @@ public class NeoForgeBreakHandler {
         pending.add(new PendingBreak(event,player.serverLevel(),replacement));
     }
 
-    private Collection<RuleDefinition> getActiveRules() {
-        if (RealityMod.getInstance() != null && RealityMod.getInstance().getRuleLifecycleManager() != null) {
-            var publishServiceOpt = RealityMod.getInstance().getRuleLifecycleManager().getPublishService();
-            if (publishServiceOpt.isPresent() && publishServiceOpt.get().getPublishedRuleSet() != null) {
-                return publishServiceOpt.get().getPublishedRuleSet().rules();
-            }
-        }
-        return List.of();
-    }
 }

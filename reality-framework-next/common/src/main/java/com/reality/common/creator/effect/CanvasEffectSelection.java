@@ -26,9 +26,11 @@ final class CanvasEffectSelection {
         return a.operation().equals(b.operation()) && a.subject().equals(b.subject())
                 && Objects.equals(a.variable(), b.variable()) && Double.compare(a.value(), b.value()) == 0
                 && Objects.equals(a.grantSource(), b.grantSource()) && Objects.equals(a.status(), b.status())
-                && Objects.equals(a.nativeStatus(), b.nativeStatus()) && Objects.equals(a.worldAction(), b.worldAction())
+                && Objects.equals(a.rotation(), b.rotation()) && Objects.equals(a.nativeStatus(), b.nativeStatus()) && Objects.equals(a.worldAction(), b.worldAction())
                 && Objects.equals(a.displayAction(), b.displayAction()) && Objects.equals(a.behaviorAction(), b.behaviorAction())
                 && Objects.equals(a.mediaAction(), b.mediaAction()) && Objects.equals(a.recipients(), b.recipients())
+                && Objects.equals(a.attributeDuration(), b.attributeDuration())
+                && Objects.equals(a.inventoryAction(), b.inventoryAction())
                 && a.timingValue() == b.timingValue();
     }
 }
